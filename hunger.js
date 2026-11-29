@@ -592,7 +592,16 @@ export function timelinesHtml(character, writable, now = Date.now()){
   }).join("");
 }
 
+function updateBars(now){
+  document.querySelectorAll("[data-hg-bar]").forEach((el) => {
+    const st = parseInt(el.dataset.start, 10), en = parseInt(el.dataset.end, 10);
+    const pct = Math.max(0, Math.min(100, ((en - now) / (en - st)) * 100));
+    const i = el.querySelector("i"); if (i) i.style.width = `${pct.toFixed(1)}%`;
+  });
+}
+
 function updateTimelines(now){
+  updateBars(now);
   document.querySelectorAll("[data-hg-tl]").forEach((el) => {
     const t0 = parseInt(el.dataset.t0, 10), end = parseInt(el.dataset.end, 10), nx = parseInt(el.dataset.next, 10);
     const pct = Math.max(0, Math.min(100, ((now - t0) / (end - t0)) * 100));

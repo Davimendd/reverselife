@@ -11,7 +11,7 @@ import { ARENA_EVENTS, EVENT_BY_ID, PLANTS, ZONES, buildBanquet, poisonResult, D
 import * as HE from "./hunger-engine.js";
 import { getCtx, toast, openModal, closeModal, modalBar, errMsg, hungerItemMeta } from "./hunger.js";
 import { esc, fmtMs } from "./percy.js";
-import { arenaMapHtml, parachuteFx, eventFx, bombImpactFx } from "./hunger-fx.js";
+import { arenaMapHtml, parachuteFx, eventFx, bombImpactFx, eventAlertFx } from "./hunger-fx.js";
 
 let ctx = null;
 let data = { stock: null, drops: [], loaded: false };
@@ -64,6 +64,7 @@ function detectNewEvents(){
   list.filter((e) => !seenEvents.has(e.id)).forEach((e) => {
     seenEvents.add(e.id);
     if (!isLive(e)) return;
+    eventAlertFx(EVENT_BY_ID[e.type], e);          // 2 s em tela cheia antes de virar o banner
     eventFx(e.type);
     if (e.type === "bomba") { const wait = e.startedAt + 60000 - Date.now(); if (wait > 0) setTimeout(bombImpactFx, wait); }
   });
@@ -123,13 +124,13 @@ export function renderArena(){
 
       <section class="hg-block hg-sponsor ${[...glow.values()].some((t) => Date.now() - t < GLOW_MS) ? "hg-glow" : ""}">
         <h3>🪂 Presentes de Patrocinadores <small>${sponsors.length ? `${sponsors.length} no ar` : "nada caiu ainda"}</small></h3>
-        <p class="hg-hint">Os patrocinadores enviam suprimentos por paraquedas. Cada presente fica no local onde caiu: reivindique-o como qualquer item da Cornucópia.</p>
+        <p class="hg-hint">Cada paraquedas fica no local onde caiu. Reivindique como na Cornucópia.</p>
         <div class="hg-loot">${sponsors.length ? sponsors.map((d) => lootRow(d, narr)).join("") : `<p class="empty-state">nenhum paraquedas prateado caiu. Fique de olho no céu.</p>`}</div>
       </section>
 
       ${dishes.length || (narr && eventsOf().some((e) => e.type === "ceia" && !e.endedAt)) ? `<section class="hg-block hg-banquet">
         <h3>🍽️ Banquete da Última Ceia <small>${esc(regionLabel(((eventsOf().find((e) => e.type === "ceia") || {}).region)))}</small></h3>
-        <p class="hg-hint">Um banquete oferecido pelos Idealizadores. Escolha um prato com o seu tributo… mas lembre que nada é de graça.</p>
+        <p class="hg-hint">Um banquete dos Idealizadores. Nada na arena é de graça…</p>
         <div class="hg-loot">${dishes.map((d) => dishRow(d, narr)).join("") || `<p class="empty-state">o banquete acabou.</p>`}</div>
       </section>` : ""}
 
@@ -163,16 +164,26 @@ const err = (m) => { const e = document.getElementById("hgError"); if (e) e.text
 function eventBanner(rec, narr, now){
   const ev = EVENT_BY_ID[rec.type];
   if (!ev) return "";
-  const left = rec.startedAt + rec.durationMin * 60000 - now;
-  return `<div class="hg-alert" style="--ev:${ev.color}" data-hg-event="${rec.id}">
+  const end = rec.startedAt + rec.durationMin * 60000;
+  const left = end - now;
+  const pct = Math.max(0, Math.min(100, (left / (rec.durationMin * 60000)) * 100));
+  const first = (ev.desc.match(/^[^.]+\./) || [ev.desc])[0];
+  return `<div class="hg-alert ${now - rec.startedAt < 2500 ? "fresh" : ""}" style="--ev:${ev.color}" data-hg-event="${rec.id}">
     <span class="hg-alert-ico">${ev.ico}</span>
     <div class="hg-alert-body">
-      <b class="hg-alert-title">ALERTA DA ARENA — ${esc(ev.name)}</b>
-      <span class="hg-alert-region">região <b>${esc(regionLabel(rec.region)).toUpperCase()}</b> · termina em <b class="hg-next" data-hg-next="${rec.startedAt + rec.durationMin * 60000}">${fmtMs(left)}</b></span>
-      <p>${esc(ev.desc)}</p>
-      <ul>${ev.cons.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
-      <details><summary>mecânicas e equipamentos que ajudam</summary><ul>${ev.mech.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>
-      ${narr ? `<div class="hg-alert-tools"><button class="btn-mini pz-use" data-hg-apply="${rec.id}">aplicar nas fichas da região</button><button class="btn-mini" data-hg-endev="${rec.id}">encerrar evento</button></div>` : `<small class="hg-hint">Quem estiver na região ${esc(regionLabel(rec.region))} sofre os efeitos. Procure abrigo!</small>`}
+      <div class="hg-alert-top">
+        <b class="hg-alert-title">${esc(ev.name)}</b>
+        <span class="hg-alert-region">região <b>${esc(regionLabel(rec.region)).toUpperCase()}</b></span>
+        <span class="hg-alert-left"><b class="hg-next" data-hg-next="${end}">${fmtMs(left)}</b> restantes</span>
+      </div>
+      <div class="hg-timebar" data-hg-bar data-start="${rec.startedAt}" data-end="${end}" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct.toFixed(1)}%"></i></div>
+      <p class="hg-alert-sum">${esc(first)}</p>
+      <details class="hg-alert-more"><summary>efeitos e equipamentos que ajudam</summary>
+        <p>${esc(ev.desc)}</p>
+        <h5>O que acontece</h5><ul>${ev.cons.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
+        <h5>Regras e proteções</h5><ul>${ev.mech.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
+      </details>
+      ${narr ? `<div class="hg-alert-tools"><button class="btn-mini pz-use" data-hg-apply="${rec.id}">aplicar nas fichas</button><button class="btn-mini" data-hg-endev="${rec.id}">encerrar</button></div>` : `<small class="hg-hint">Quem está na região ${esc(regionLabel(rec.region))} sofre os efeitos. Procure abrigo!</small>`}
     </div>
   </div>`;
 }
@@ -196,28 +207,89 @@ function dishRow(d, narr){
   </div>`;
 }
 
-function cornucopiaHtml(narr){
-  const stock = data.stock && data.stock.stock;
-  if (!stock) return `<p class="empty-state">${data.loaded ? "preparando a Cornucópia…" : "carregando…"}</p>`;
+// ---------- Cornucópia: prateleira com filtros e busca ----------
+const corn = { cat: "todos", q: "", onlyAvail: false };
+const CORN_CATS = [["todos", "Todos"], ["arma", "🗡️ Armas"], ["comida", "🍗 Comida e água"], ["cura", "💉 Cura"], ["equip", "🎒 Equipamento"]];
+const catOf = (x) => (x.atk ? "arma" : ({ alimento: "comida", bebida: "comida", cura: "cura" }[x.category] || "equip"));
+const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const shortName = (n) => String(n).replace(/\s*\(.*?\)\s*/g, " ").trim();
+
+function cardTags(x){
+  const t = [];
+  const chip = (c, h) => t.push(`<span class="item-tag ${c}">${h}</span>`);
+  if (x.atk) {
+    chip("dmg", `🎲 ${esc(x.atk.dmg)}`);
+    chip("", x.atk.range === "ranged" ? "🎯 distância" : "✊ corpo a corpo");
+    chip(x.atk.bleed > 0 ? "bleed" : "mute", x.atk.bleed > 0 ? `🩸 ${x.atk.bleed}%` : "sem sangue");
+    if (x.atk.ammo) chip("", `🏹 ${x.atk.ammo}`);
+  } else {
+    if (x.uses > 1) chip("", `🔸 ${x.uses} usos`);
+    if (x.heal) chip("good", `💉 +${x.heal} HP`);
+    if (x.capBonus) chip("good", `🎒 +${x.capBonus} espaço`);
+    if (x.def) chip("", `🛡️ ${x.def.absorb} · 🔧 ${x.def.hp}`);
+    if (x.unique) chip("warn", "única");
+    const ft = x.fn && x.fn.type;
+    if (ft === "drink" || ft === "eat") chip("warn", `⚠ ${HE.INFECTION_CHANCE}% infecção`);
+  }
+  return t.join("");
+}
+
+function shelfCards(){
+  const stock = (data.stock && data.stock.stock) || {};
   const init = HE.initialStock();
-  const row = (x, kind) => {
+  const q = norm(corn.q.trim());
+  const all = [...WEAPONS, ...SUPPLIES];
+  const list = all.filter((x) => (corn.cat === "todos" || catOf(x) === corn.cat) && (!q || norm(x.name).includes(q) || norm(x.desc).includes(q)) && (!corn.onlyAvail || (stock[x.key] ?? 0) > 0));
+  const cards = list.map((x) => {
     const n = stock[x.key] ?? 0, tot = init[x.key] ?? x.n;
-    const stat = kind === "w"
-      ? `${esc(x.atk.dmg)} · ${esc(x.atk.attr)} · ${x.atk.range === "ranged" ? "à distância" : "corpo a corpo"} · ${x.atk.bleed > 0 ? `🩸 ${x.atk.bleed}% sangra` : "não sangra"}${x.atk.ammo ? ` · 🏹 ${x.atk.ammo} cargas` : ""}`
-      : "";
-    return `<div class="hg-loot-row ${n <= 0 ? "out" : ""}">
-      <span class="hg-loot-ico">${HE.itemInfo(x.key).ico}</span>
-      <div class="hg-loot-info"><b>${esc(x.name)}</b>${stat ? `<small class="hg-stat">${stat}</small>` : ""}<small class="hg-desc">${esc(x.desc)}</small></div>
-      <span class="hg-qty ${n <= 0 ? "zero" : ""}">${n}/${tot}</span>
-      <button class="btn-mini pz-use" data-hg-claim="arena|${x.key}" ${n <= 0 ? "disabled" : ""}>reivindicar</button>
-    </div>`;
-  };
+    const out = n <= 0;
+    const dots = Array.from({ length: tot }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("");
+    return `<article class="hg-card cat-${catOf(x)} ${out ? "out" : ""}" title="${esc(x.name)}">
+      <div class="hg-card-ico">${HE.itemInfo(x.key).ico}</div>
+      <b class="hg-card-name">${esc(shortName(x.name))}</b>
+      <div class="item-tags">${cardTags(x)}</div>
+      <p class="hg-card-desc">${esc(x.desc)}</p>
+      <div class="hg-card-foot">
+        <span class="hg-dots" title="${n} de ${tot} disponíveis" aria-label="${n} de ${tot} disponíveis">${dots}</span>
+        <button class="btn-mini pz-use" data-hg-claim="arena|${x.key}" ${out ? "disabled" : ""}>${out ? "esgotado" : "pegar"}</button>
+      </div>
+    </article>`;
+  }).join("");
+  return { html: cards || `<p class="empty-state hg-shelf-empty">nada encontrado com esse filtro.</p>`, shown: list.length, total: all.length };
+}
+
+function cornucopiaHtml(narr){
+  if (!(data.stock && data.stock.stock)) return `<p class="empty-state">${data.loaded ? "preparando a Cornucópia…" : "carregando…"}</p>`;
+  const sc = shelfCards();
   return `<div class="hg-corn-body">
-    <p class="hg-hint">A Cornucópia é a estrutura em forma de chifre no centro da arena, repleta de armas e suprimentos no início de cada edição. Para pegar um item, escreva (ou cole) um trecho da cena com pelo menos 10 letras: quem reivindicar primeiro leva, e o item precisa caber no inventário.</p>
-    <h4>🗡️ Armas</h4><div class="hg-loot">${WEAPONS.map((w) => row(w, "w")).join("")}</div>
-    <h4>🎒 Suprimentos</h4><div class="hg-loot">${SUPPLIES.map((s) => row(s, "s")).join("")}</div>
-    ${narr ? `<div class="hg-corn-tools"><button class="btn-mini" data-hg-reset>↺ resetar a Cornucópia</button><small class="hg-hint">volta o estoque ao início da edição (não mexe nas fichas)</small></div>` : ""}
+    <details class="hg-howto"><summary>como pegar um item</summary>
+      <p>Toque em <b>pegar</b>, escolha a ficha e escreva (ou cole) um trecho da cena com pelo menos 10 letras. Quem reivindicar primeiro leva, e o item precisa caber no inventário.</p>
+    </details>
+    <div class="hg-filters">
+      <input type="search" class="modal-input hg-search" data-hg-q placeholder="🔍 buscar item…" value="${esc(corn.q)}" autocomplete="off">
+      <div class="hg-chips" role="tablist">${CORN_CATS.map(([id, l]) => `<button type="button" class="hg-chip ${corn.cat === id ? "on" : ""}" data-hg-cat="${id}">${l}</button>`).join("")}</div>
+      <label class="hg-check"><input type="checkbox" data-hg-avail ${corn.onlyAvail ? "checked" : ""}> só disponíveis</label>
+      <small class="hg-hint" data-hg-shown>${sc.shown} de ${sc.total} itens</small>
+    </div>
+    <div class="hg-shelf" data-hg-shelf>${sc.html}</div>
+    ${narr ? `<div class="hg-corn-tools"><button class="btn-mini" data-hg-reset>↺ resetar a Cornucópia</button><small class="hg-hint">volta o estoque ao início (as fichas não mudam)</small></div>` : ""}
   </div>`;
+}
+
+// atualiza só a prateleira (a busca não perde o foco nem o texto)
+function refreshShelf(){
+  const host = hostEl();
+  if (!host) return;
+  const shelf = host.querySelector("[data-hg-shelf]");
+  if (!shelf) return;
+  const sc = shelfCards();
+  shelf.innerHTML = sc.html;
+  const c = host.querySelector("[data-hg-shown]"); if (c) c.textContent = `${sc.shown} de ${sc.total} itens`;
+  host.querySelectorAll("[data-hg-cat]").forEach((b) => b.classList.toggle("on", b.dataset.hgCat === corn.cat));
+  bindClaims(shelf);
+}
+function bindClaims(root){
+  root.querySelectorAll("[data-hg-claim]").forEach((b) => b.addEventListener("click", () => { const [col, id] = b.dataset.hgClaim.split("|"); openClaim(col, id); }));
 }
 
 function locsHtml(narr){
@@ -286,10 +358,12 @@ function guideHtml(){
 // ligações
 // ============================================================
 function bind(host){
-  host.querySelectorAll("[data-hg-claim]").forEach((b) => b.addEventListener("click", () => {
-    const [col, id] = b.dataset.hgClaim.split("|");
-    openClaim(col, id);
-  }));
+  bindClaims(host);
+  host.querySelectorAll("[data-hg-cat]").forEach((b) => b.addEventListener("click", () => { corn.cat = b.dataset.hgCat; refreshShelf(); }));
+  const qi = host.querySelector("[data-hg-q]");
+  if (qi) qi.addEventListener("input", () => { corn.q = qi.value; refreshShelf(); });
+  const av = host.querySelector("[data-hg-avail]");
+  if (av) av.addEventListener("change", () => { corn.onlyAvail = av.checked; refreshShelf(); });
   host.querySelectorAll("[data-hg-eat]").forEach((b) => b.addEventListener("click", () => openEat(b.dataset.hgEat)));
   host.querySelectorAll("[data-hg-dropdel]").forEach((b) => b.addEventListener("click", async () => { try { await ctx.api.deleteDrop(cid(), b.dataset.hgDropdel); } catch (e) { err(errMsg(e)); } }));
   host.querySelectorAll("[data-hg-reveal]").forEach((b) => b.addEventListener("click", async () => {

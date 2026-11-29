@@ -291,3 +291,22 @@ export function popDamages(deltas){
     if (card) damagePop(card, delta);
   });
 }
+
+
+// ============================================================
+// alerta de evento em tela cheia (2 s) antes de virar banner
+// ============================================================
+export const EVENT_ALERT_MS = 2000;
+export function eventAlertFx(ev, rec){
+  if (!ev || !fxEnabled()) return;
+  const el = layer("hgfx-evalert", `
+    <div class="hgfx-evalert-card" style="--ev:${ev.color}">
+      <small>ALERTA DA ARENA</small>
+      <span class="ico">${ev.ico}</span>
+      <b class="nm">${esc(ev.name)}</b>
+      <span class="rg">REGIÃO ${esc(regionLabel(rec.region)).toUpperCase()}</span>
+      <div class="bar"><i></i></div>
+    </div>`, EVENT_ALERT_MS, `--ev:${ev.color}`);
+  el.style.zIndex = "9200";
+  return el;
+}

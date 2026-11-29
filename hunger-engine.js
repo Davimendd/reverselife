@@ -41,7 +41,7 @@ export function groupByDistrict(chars){
 // dano de sanidade depois da passiva (Distrito 9)
 export const cutSanity = (ch, n) => Math.max(0, Math.round(n * (100 - sanityCutPct(ch)) / 100));
 
-export { passiveWeaponBonus };
+export { passiveWeaponBonus, INFECTION_CHANCE };
 
 // ---------- itens ----------
 const iid = () => `i_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
