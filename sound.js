@@ -284,3 +284,15 @@ export function playEventAmbient(id){
     default: break;
   }
 }
+
+// fanfarra curta de abertura da arena (metais sintetizados, bem suave)
+export function playFanfare(){
+  if (muted) return;
+  const c = ctx();
+  const now = c.currentTime;
+  [[392, 0, 0.35], [392, 0.4, 0.2], [523, 0.65, 0.35], [659, 1.05, 0.9], [784, 1.05, 0.9]].forEach(([f, d, dur]) => {
+    tone(c, now, { type: "sawtooth", f, dur, g: 0.045, delay: d, vib: 4 });
+    tone(c, now, { type: "triangle", f: f / 2, dur, g: 0.05, delay: d });
+  });
+  noise(c, now, 0.5, { type: "lowpass", f: 400, to: 60, g: 0.12 });
+}

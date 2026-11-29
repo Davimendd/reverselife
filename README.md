@@ -416,3 +416,7 @@ Seção própria no fim da página da campanha, só existe com o sistema Percy J
 - **Filtros e busca:** Todos, Armas, Comida e água, Cura e Equipamento, mais busca por nome (ignora acentos) e "só disponíveis". A busca atualiza só a prateleira, sem perder o foco.
 - **Alerta de evento:** ao lançar um evento, todos veem 2 segundos em tela cheia (ícone, nome, região e uma barra que esvazia) antes de aparecer o banner. O banner agora é compacto: nome, região, tempo restante, **barra de tempo que esvazia** e um resumo de uma frase; os detalhes (efeitos e proteções) ficam recolhidos.
 - **Textos enxutos:** todas as descrições dos itens da Cornucópia foram reescritas em uma frase curta (valem para itens novos; fichas antigas mantêm o texto de quando o item foi pego). Corrigido também o "undefined%" na etiqueta de infecção dos itens.
+
+### Jogos Vorazes — tela de entrada
+
+Ao abrir uma campanha com o sistema ligado, aparece uma tela cheia antes das fichas: emblema, título "Jogos Vorazes", nome da campanha, o **distrito do jogador** (selo, nome da ficha, setor e passiva; vários tributos são listados), a frase "Que a sorte esteja sempre a seu favor." e o botão **ENTRAR NA ARENA** (também fecha com clique em qualquer lugar, Enter ou Esc). O narrador sem ficha vê "Narrador da arena" com a contagem de tributos vivos; quem não tem ficha vê um convite para criar a sua. A fanfarra é sintetizada e a tela respeita "movimento reduzido". Aparece toda vez que a campanha é aberta pela lista.

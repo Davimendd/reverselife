@@ -3885,3 +3885,54 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
 .hg-hint{ font-size:.7rem; line-height:1.35; }
 .hg-loot-info .hg-desc{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .hg-block h3{ font-size:.9rem; }
+
+/* ============================================================
+   TELA DE ENTRADA NA ARENA (Jogos Vorazes)
+   ============================================================ */
+.hgfx-intro{
+  --acc:#d4af37;
+  position:fixed; inset:0; z-index:9600; display:flex; align-items:center; justify-content:center; padding:20px; overflow:auto; cursor:pointer;
+  background:radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--acc) 16%, #0a0805), #000 72%);
+  animation:hgiIn .8s ease-out both;
+}
+.hgfx-intro.out{ animation:hgiOut .7s ease-in forwards; }
+@keyframes hgiIn{ from{ opacity:0; } to{ opacity:1; } }
+@keyframes hgiOut{ to{ opacity:0; transform:scale(1.04); } }
+.hgi-rays{
+  position:absolute; left:50%; top:34%; width:150vmax; height:150vmax; transform:translate(-50%,-50%); pointer-events:none; opacity:.22;
+  background:repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--acc) 55%, transparent) 0 4deg, transparent 4deg 15deg);
+  -webkit-mask-image:radial-gradient(circle, #000 0, transparent 62%); mask-image:radial-gradient(circle, #000 0, transparent 62%);
+  animation:hgiSpin 90s linear infinite;
+}
+@keyframes hgiSpin{ to{ transform:translate(-50%,-50%) rotate(360deg); } }
+.hgi-card{ position:relative; display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; max-width:560px; width:100%; margin:auto; }
+.hgi-card > *{ animation:hgiRise .9s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes hgiRise{ from{ opacity:0; transform:translateY(22px); } to{ opacity:1; transform:none; } }
+.hgi-emblem{ width:92px; height:92px; color:var(--acc); filter:drop-shadow(0 0 18px color-mix(in srgb, var(--acc) 60%, transparent)); animation-delay:.1s; }
+.hgi-pre{ font-family:var(--mono); font-size:.72rem; letter-spacing:.5em; color:var(--mute); animation-delay:.35s; }
+.hgi-title{
+  margin:0; font-family:var(--disp); font-weight:700; font-size:clamp(2.2rem, 10vw, 4.4rem); line-height:1.05; letter-spacing:.12em; text-transform:uppercase;
+  color:#fff1c9; text-shadow:0 0 34px color-mix(in srgb, var(--acc) 70%, transparent), 0 3px 0 #000; animation-delay:.5s;
+}
+.hgi-camp{ font-family:var(--mono); font-size:.78rem; letter-spacing:.24em; text-transform:uppercase; color:var(--acc); animation-delay:.75s; }
+.hgi-who{ display:flex; flex-direction:column; gap:8px; width:100%; margin-top:14px; animation-delay:1s; }
+.hgi-label{ font-family:var(--mono); font-size:.62rem; letter-spacing:.34em; text-transform:uppercase; color:var(--mute); }
+.hgi-tribute{
+  --dist:#d4af37; display:flex; align-items:center; gap:14px; padding:12px 16px; text-align:left; border-radius:8px;
+  border:1px solid color-mix(in srgb, var(--dist) 55%, #222); border-left:4px solid var(--dist);
+  background:linear-gradient(100deg, color-mix(in srgb, var(--dist) 20%, rgba(0,0,0,.7)), rgba(0,0,0,.7) 75%);
+}
+.hgi-tribute.out{ opacity:.55; filter:grayscale(.8); }
+.hgi-medal{
+  flex:none; width:54px; height:54px; display:flex; align-items:center; justify-content:center; font-size:1.8rem; border-radius:50%;
+  border:2px solid var(--dist); background:#050505; box-shadow:0 0 16px color-mix(in srgb, var(--dist) 55%, transparent);
+}
+.hgi-tribute small{ display:block; font-family:var(--mono); font-size:.62rem; letter-spacing:.3em; color:var(--dist); }
+.hgi-tribute b{ display:block; font-family:var(--disp); font-size:1.25rem; letter-spacing:.08em; color:#fff; line-height:1.2; }
+.hgi-tribute em{ display:block; font-style:normal; font-size:.76rem; color:#b9b0b0; margin-top:1px; }
+.hgi-quote{ margin:18px 0 4px; font-family:var(--disp); font-size:clamp(1.05rem, 4.2vw, 1.5rem); letter-spacing:.08em; color:var(--acc); animation-delay:1.5s; text-shadow:0 0 16px color-mix(in srgb, var(--acc) 40%, transparent); }
+.hgi-go{ margin-top:6px; min-width:240px; animation-delay:1.9s; }
+.hgi-skip{ font-family:var(--mono); font-size:.64rem; color:var(--mute); animation-delay:2.2s; }
+@media (prefers-reduced-motion: reduce){
+  .hgfx-intro, .hgi-card > *, .hgi-rays{ animation:none; }
+}

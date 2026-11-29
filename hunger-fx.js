@@ -12,7 +12,7 @@ import { maxDamageOf } from "./rules.js";
 import { DISTRICT_BY_N, REGIONS, regionLabel } from "./hunger-data.js";
 import { EVENT_BY_ID } from "./hunger-events.js";
 import { fxEnabled } from "./percy-fx.js";
-import { playCannon, playParachute, playEventAmbient } from "./sound.js";
+import { playCannon, playParachute, playEventAmbient, playFanfare } from "./sound.js";
 
 const reduced = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -309,4 +309,68 @@ export function eventAlertFx(ev, rec){
     </div>`, EVENT_ALERT_MS, `--ev:${ev.color}`);
   el.style.zIndex = "9200";
   return el;
+}
+
+
+// ============================================================
+// tela de entrada na campanha: título, o distrito do jogador e a frase da arena
+// ============================================================
+export function showArenaIntro({ campaign, chars = [], mine = [], isNarrator = false }){
+  if (document.querySelector(".hgfx-intro")) return;
+  safe(playFanfare);
+  const alive = chars.filter((c) => (c.damage || 0) < maxDamageOf(c)).length;
+  const first = mine.find((c) => c.district && DISTRICT_BY_N[c.district]);
+  const accent = first ? DISTRICT_BY_N[first.district].color : "#d4af37";
+
+  const tribute = (c) => {
+    const d = c.district ? DISTRICT_BY_N[c.district] : null;
+    const out = (c.damage || 0) >= maxDamageOf(c);
+    return `<div class="hgi-tribute ${out ? "out" : ""}" style="--dist:${d ? d.color : "#777"}">
+      <span class="hgi-medal">${d ? d.ico : "?"}</span>
+      <div>
+        <small>${d ? `DISTRITO ${d.n}` : "SEM DISTRITO"}</small>
+        <b>${esc(c.fullName)}</b>
+        <em>${d ? `${esc(d.sector)} · ★ ${esc(d.passive.name)}` : "escolha o distrito em ✎ na ficha"}</em>
+      </div>
+    </div>`;
+  };
+  let who = "";
+  if (mine.length) who = `<div class="hgi-who"><span class="hgi-label">${mine.length > 1 ? "seus tributos" : "seu tributo"}</span>${mine.map(tribute).join("")}</div>`;
+  else if (isNarrator) who = `<div class="hgi-who"><span class="hgi-label">você é</span><div class="hgi-tribute" style="--dist:#d4af37"><span class="hgi-medal">🎙️</span><div><small>IDEALIZADOR</small><b>Narrador da arena</b><em>${chars.length} tributo${chars.length === 1 ? "" : "s"} em jogo · ${alive} vivo${alive === 1 ? "" : "s"}</em></div></div></div>`;
+  else who = `<div class="hgi-who"><span class="hgi-label">espectador</span><div class="hgi-tribute" style="--dist:#777"><span class="hgi-medal">👁️</span><div><small>SEM TRIBUTO</small><b>Crie a sua ficha</b><em>escolha um distrito e entre na arena</em></div></div></div>`;
+
+  const el = document.createElement("div");
+  el.className = "hgfx-intro";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Entrada na arena");
+  el.style.setProperty("--acc", accent);
+  el.innerHTML = `
+    <div class="hgi-rays" aria-hidden="true"></div>
+    <div class="hgi-card">
+      <svg class="hgi-emblem" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2.4"/>
+        <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 4"/>
+        <path d="M50 18 C58 30 70 36 70 52 C70 66 61 76 50 78 C39 76 30 66 30 52 C30 44 34 40 38 36 C38 44 42 46 44 46 C42 36 44 26 50 18Z" fill="currentColor" opacity=".9"/>
+        <path d="M20 70 L80 70 M26 78 L74 78" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <small class="hgi-pre">PANEM APRESENTA</small>
+      <h1 class="hgi-title">Jogos Vorazes</h1>
+      <span class="hgi-camp">${esc(campaign.name || "")}</span>
+      ${who}
+      <p class="hgi-quote">Que a sorte esteja sempre a seu favor.</p>
+      <button type="button" class="roll-btn hgi-go" data-intro-go><span class="roll-btn-text">ENTRAR NA ARENA</span></button>
+      <small class="hgi-skip">toque em qualquer lugar ou aperte Enter</small>
+    </div>`;
+  document.body.appendChild(el);
+  let closed = false;
+  const close = () => {
+    if (closed) return; closed = true;
+    document.removeEventListener("keydown", onKey);
+    el.classList.add("out");
+    setTimeout(() => el.remove(), 700);
+  };
+  const onKey = (e) => { if (e.key === "Enter" || e.key === "Escape" || e.key === " ") { e.preventDefault(); close(); } };
+  document.addEventListener("keydown", onKey);
+  el.addEventListener("click", close);
+  el.querySelector("[data-intro-go]").focus({ preventScroll: true });
 }
