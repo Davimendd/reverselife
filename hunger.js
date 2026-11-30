@@ -190,7 +190,7 @@ export function bindHungerCard(card, character){
   const mut = (fn) => mutate(character, fn).catch((e) => { console.error("hunger:", e); toast(`⚠ ${esc(errMsg(e))}`); });
 
   const loc = card.querySelector("[data-hg-loc]");
-  if (loc) loc.addEventListener("change", () => { const v = loc.value; mut(() => ({ region: v })); if (v) log("🧭", `${name()} agora está em <b>${esc(regionLabel(v))}</b>.`); });
+  if (loc) loc.addEventListener("change", () => { setTributeRegion(fresh(character), loc.value); });
 
   card.querySelectorAll("[data-hg-use]").forEach((b) => b.addEventListener("click", () => useItem(fresh(character), b.dataset.hgUse)));
   card.querySelectorAll("[data-hg-black]").forEach((b) => b.addEventListener("click", () => {
@@ -609,4 +609,14 @@ function updateTimelines(now){
     const eta = el.querySelector("[data-hg-eta]"); if (eta) eta.textContent = fmtMs(Math.max(0, nx - now));
     el.querySelectorAll(".mk").forEach((m) => { const left = parseFloat(m.style.left); m.classList.toggle("past", left <= pct); });
   });
+}
+
+
+// muda a posição do tributo na arena (guarda de onde ele veio para o rastro do mapa)
+export function setTributeRegion(character, region){
+  const cur = character.region || "";
+  if (cur === (region || "")) return Promise.resolve();
+  return mutate(character, (d) => ({ region: region || "", prevRegion: d.region || "", regionAt: Date.now() }))
+    .then(() => { if (region) ctx.log("🧭", `<b>${esc(character.fullName)}</b> ${cur ? `foi de <b>${esc(regionLabel(cur))}</b> para` : "agora está em"} <b>${esc(regionLabel(region))}</b>.`); })
+    .catch((e) => { console.error("mover tributo:", e); toast(`⚠ ${esc(errMsg(e))}`); });
 }

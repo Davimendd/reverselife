@@ -420,3 +420,18 @@ Seção própria no fim da página da campanha, só existe com o sistema Percy J
 ### Jogos Vorazes — tela de entrada
 
 Ao abrir uma campanha com o sistema ligado, aparece uma tela cheia antes das fichas: emblema, título "Jogos Vorazes", nome da campanha, o **distrito do jogador** (selo, nome da ficha, setor e passiva; vários tributos são listados), a frase "Que a sorte esteja sempre a seu favor." e o botão **ENTRAR NA ARENA** (também fecha com clique em qualquer lugar, Enter ou Esc). O narrador sem ficha vê "Narrador da arena" com a contagem de tributos vivos; quem não tem ficha vê um convite para criar a sua. A fanfarra é sintetizada e a tela respeita "movimento reduzido". Aparece toda vez que a campanha é aberta pela lista.
+
+### Jogos Vorazes — mapa da arena (versão interativa)
+
+O mapa fica em `hunger-map.js` e mostra a Cornucópia no centro e as regiões Norte, Leste, Sul e Oeste.
+
+- **Biomas e tema:** cada região tem um bioma (floresta, deserto, pântano, montanha, gelo ou ruínas) com textura, ícones espalhados e curvas de nível. No bloco **🎨 tema do mapa** (só o narrador) há 4 temas prontos (Floresta Clássica, Terras Geladas, Cidade em Ruínas, Selva e Fogo) e dá para escolher o bioma de cada região, onde ficam o **vulcão**, o **rio** e o **lago**. O tema fica salvo na campanha (`arenaMap`).
+- **Vulcão:** desenhado na região escolhida. Ao lançar o **Vulcão em Erupção** sem escolher a região, o evento acontece onde o vulcão está, e a lava escorre dele pelo mapa enquanto o evento durar.
+- **Neblina de guerra:** para os jogadores, uma região fica escura ("???") até algum tributo marcar posição nela (ou um evento acontecer ali). O narrador vê tudo com uma névoa clara e pode revelar ou ocultar regiões no painel; as regiões descobertas são salvas pelo navegador do narrador (os jogadores não gravam na campanha), então vale ele estar com a campanha aberta quando alguém chega a uma região nova.
+- **Cúpula:** anel de campo de força que pulsa e falha de vez em quando.
+- **Fichas no mapa:** círculos com a foto (ou o brasão do distrito) e borda na cor do distrito. Ferido (50% ou mais do limite) pisca em vermelho, crítico (80%) pisca mais rápido, e quem cai vira ✕ cinza que continua marcado na região onde caiu.
+- **Rastro de movimento:** quando um tributo muda de região, uma linha tracejada com seta mostra de onde ele veio, na cor do distrito, por 15 minutos.
+- **Toque e painel:** tocar numa região, num local ou numa ficha abre o painel com tributos, locais, presentes e eventos ativos (e o bloqueio de rota do local, para o narrador).
+- **Arrastar fichas (narrador):** arraste uma ficha para outra região (ou da bandeja "sem posição" para o mapa). O seletor "mover" do painel faz a mesma coisa sem arrastar. O jogador continua mudando a própria posição no campo "posição na arena" da ficha.
+- **Zoom e tela cheia:** botões − ⌂ + (e roda do mouse, pinça e arrastar o fundo no celular) e **⛶ tela cheia**, com contador de tributos e eventos ativos, para projetar na mesa. Enquanto o mapa está em tela cheia o painel da arena não é redesenhado.
+- **Filtros:** 👥 tributos, 🪂 presentes e 📍 locais (a escolha fica salva no navegador).

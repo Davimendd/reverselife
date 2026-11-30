@@ -7,11 +7,11 @@
 // rolagens em tempo real ou dados das campanhas.
 //
 // Ao publicar uma nova versão do site, aumente o número em
-// CACHE_NAME (ex: "reverse-life-v24") pra forçar os navegadores
+// CACHE_NAME (ex: "reverse-life-v25") pra forçar os navegadores
 // a buscarem os arquivos atualizados em vez de usar o cache antigo.
 // ============================================================
 
-const CACHE_NAME = "reverse-life-v24";
+const CACHE_NAME = "reverse-life-v25";
 
 const APP_SHELL = [
   "./",
@@ -39,6 +39,7 @@ const APP_SHELL = [
   "./hunger.js",
   "./hunger-arena.js",
   "./hunger-fx.js",
+  "./hunger-map.js",
   "./dice-data.js",
   "./pwa.js",
   "./manifest.json",

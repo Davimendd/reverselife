@@ -9,7 +9,7 @@
 // ============================================================
 
 import { maxDamageOf } from "./rules.js";
-import { DISTRICT_BY_N, REGIONS, regionLabel } from "./hunger-data.js";
+import { DISTRICT_BY_N, regionLabel } from "./hunger-data.js";
 import { EVENT_BY_ID } from "./hunger-events.js";
 import { fxEnabled } from "./percy-fx.js";
 import { playCannon, playParachute, playEventAmbient, playFanfare } from "./sound.js";
@@ -155,75 +155,6 @@ export function renderCounter(chars, active){
       <b>${fallen.length}</b>
       ${fallen.length ? `<small>${fallen.slice(-4).map((c) => `☠ ${esc(c.fullName)}${c.district ? ` (D${c.district})` : ""}`).join(" · ")}</small>` : `<small>nenhum canhão soou ainda</small>`}
     </div>`;
-}
-
-// ============================================================
-// mapa circular da arena
-// ============================================================
-const CX = 200, CY = 200, R_OUT = 186, R_IN = 52;
-const pol = (r, deg) => { const a = (deg * Math.PI) / 180; return [CX + r * Math.cos(a), CY + r * Math.sin(a)]; };
-function sector(a0, a1, r0, r1){
-  const [x0, y0] = pol(r1, a0), [x1, y1] = pol(r1, a1), [x2, y2] = pol(r0, a1), [x3, y3] = pol(r0, a0);
-  return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r1} ${r1} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)} A${r0} ${r0} 0 0 0 ${x3.toFixed(1)} ${y3.toFixed(1)}Z`;
-}
-// norte em cima, leste à direita, sul embaixo, oeste à esquerda
-const SECT = { norte: [-135, -45], leste: [-45, 45], sul: [45, 135], oeste: [135, 225] };
-
-export function arenaMapHtml({ locs = [], drops = [], events = [], chars = [], liveEventIds = [] } = {}){
-  const liveByRegion = {};
-  events.filter((e) => liveEventIds.includes(e.id)).forEach((e) => { (liveByRegion[e.region] = liveByRegion[e.region] || []).push(e); });
-
-  const sectors = REGIONS.map((r) => {
-    const [a0, a1] = SECT[r.id];
-    const live = liveByRegion[r.id];
-    const ev = live && EVENT_BY_ID[live[0].type];
-    const mid = (a0 + a1) / 2, [lx, ly] = pol(R_OUT - 14, mid);
-    const here = chars.filter((c) => c.region === r.id);
-    const [tx, ty] = pol(R_OUT - 38, mid);
-    return `<g class="map-sec ${ev ? "ev" : ""}" ${ev ? `style="--ev:${ev.color}"` : ""}>
-      <path d="${sector(a0 + 1, a1 - 1, R_IN + 6, R_OUT)}"/>
-      <text class="map-rname" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle">${r.label.toUpperCase()}</text>
-      ${ev ? `<text class="map-evico" x="${tx.toFixed(1)}" y="${(ty + 6).toFixed(1)}" text-anchor="middle">${ev.ico}</text>` : ""}
-      ${here.length ? `<g class="map-people"><title>${esc(here.map((c) => c.fullName).join(", "))}</title>${here.slice(0, 6).map((c, i) => { const d = c.district ? DISTRICT_BY_N[c.district] : null; const [px, py] = pol(R_OUT - 62, mid - 14 + i * 5.6); return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.6" fill="${d ? d.color : "#999"}" stroke="#000" stroke-width="1"/>`; }).join("")}${here.length > 6 ? `<text class="map-more" x="${pol(R_OUT - 62, mid + 22)[0].toFixed(1)}" y="${pol(R_OUT - 62, mid + 22)[1].toFixed(1)}">+${here.length - 6}</text>` : ""}</g>` : ""}
-    </g>`;
-  }).join("");
-
-  // locais cadastrados: espalhados dentro do quadrante
-  const pins = {};
-  REGIONS.forEach((r) => {
-    const list = locs.filter((l) => l.region === r.id);
-    const [a0, a1] = SECT[r.id];
-    list.forEach((l, k) => {
-      const ang = a0 + ((k + 1) / (list.length + 1)) * (a1 - a0);
-      const rad = 96 + (k % 2) * 34;
-      const [x, y] = pol(rad, ang);
-      pins[l.id] = { x, y, name: l.name, blocked: !!l.blocked };
-    });
-  });
-  const cornDrops = drops.filter((d) => d.locId === "cornucopia");
-  const pinSvg = Object.entries(pins).map(([id, p]) => {
-    const ds = drops.filter((d) => d.locId === id);
-    return `<g class="map-pin ${ds.length ? "has" : ""} ${p.blocked ? "blocked" : ""}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})">
-      <title>${esc(p.name)}${ds.length ? ` — ${ds.length} presente(s)` : ""}</title>
-      <circle r="5" class="dot"/>${p.blocked ? `<text class="map-block" y="4" text-anchor="middle">✕</text>` : ""}
-      <text class="map-lname" y="16" text-anchor="middle">${esc(p.name.length > 14 ? p.name.slice(0, 13) + "…" : p.name)}</text>
-      ${ds.length ? `<text class="map-chute" y="-9" text-anchor="middle">🪂${ds.length > 1 ? `<tspan class="map-cnt" dx="1">×${ds.length}</tspan>` : ""}</text>` : ""}
-    </g>`;
-  }).join("");
-  const cornHere = chars.filter((c) => c.region === "cornucopia");
-
-  return `<svg class="hg-map-svg" viewBox="0 0 400 400" role="img" aria-label="Mapa da arena: Cornucópia no centro e quatro regiões">
-    <circle cx="${CX}" cy="${CY}" r="${R_OUT + 6}" class="map-ring"/>
-    ${sectors}
-    <g class="map-corn ${cornDrops.length ? "has" : ""}">
-      <circle cx="${CX}" cy="${CY}" r="${R_IN}"/>
-      <text x="${CX}" y="${CY - 2}" text-anchor="middle" class="map-cico">🏺</text>
-      <text x="${CX}" y="${CY + 20}" text-anchor="middle" class="map-clabel">CORNUCÓPIA</text>
-      ${cornDrops.length ? `<text x="${CX + 34}" y="${CY - 30}" class="map-chute">🪂<tspan class="map-cnt" dx="1">×${cornDrops.length}</tspan></text>` : ""}
-      ${cornHere.length ? `<text x="${CX - 40}" y="${CY - 30}" class="map-chute" text-anchor="end">👥${cornHere.length}</text>` : ""}
-    </g>
-    ${pinSvg}
-  </svg>`;
 }
 
 // ============================================================

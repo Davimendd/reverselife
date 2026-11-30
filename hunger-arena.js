@@ -11,7 +11,8 @@ import { ARENA_EVENTS, EVENT_BY_ID, PLANTS, ZONES, buildBanquet, poisonResult, D
 import * as HE from "./hunger-engine.js";
 import { getCtx, toast, openModal, closeModal, modalBar, errMsg, hungerItemMeta } from "./hunger.js";
 import { esc, fmtMs } from "./percy.js";
-import { arenaMapHtml, parachuteFx, eventFx, bombImpactFx, eventAlertFx } from "./hunger-fx.js";
+import { parachuteFx, eventFx, bombImpactFx, eventAlertFx } from "./hunger-fx.js";
+import { getMapRoot, updateMap, isMapFullscreen, mapCfg } from "./hunger-map.js";
 
 let ctx = null;
 let data = { stock: null, drops: [], loaded: false };
@@ -27,6 +28,7 @@ const GLOW_MS = 7000;
 export function initArena(){
   ctx = getCtx();
   autoTimer = setInterval(autoTick, 5000);
+  document.addEventListener("hg-map-fs-exit", () => renderArena());      // painel pendente enquanto o mapa estava em tela cheia
 }
 const camp = () => ctx.campaign();
 const active = () => !!(ctx && HE.isHungerCampaign(camp()));
@@ -72,12 +74,7 @@ function detectNewEvents(){
 
 // o mapa acompanha a posição dos tributos sem redesenhar o painel todo
 export function refreshMap(){
-  const w = document.querySelector(".hg-map-wrap");
-  if (w && active()) w.innerHTML = mapHtml();
-}
-function mapHtml(){
-  const live = eventsOf().filter(isLive);
-  return arenaMapHtml({ locs: locsOf(), drops: data.drops.filter((d) => d.kind !== "dish" && !d.hidden && d.qty > 0), events: live, liveEventIds: live.map((e) => e.id), chars: ctx.characters() });
+  if (active()) updateMap({ drops: data.drops });
 }
 
 // primeira vez com o sistema ligado: monta o estoque inicial da Cornucópia
@@ -101,6 +98,7 @@ export function renderArena(){
   const host = hostEl();
   if (!host) return;
   if (!active()) { host.hidden = true; host.innerHTML = ""; return; }
+  if (isMapFullscreen()) { updateMap({ drops: data.drops }); return; }     // não derruba a tela cheia do mapa
   const narr = ctx.isNarrator();
   const c = camp();
   host.hidden = false;
@@ -117,9 +115,8 @@ export function renderArena(){
       ${live.map((e) => eventBanner(e, narr, now)).join("")}
 
       <details class="hg-block hg-map" open>
-        <summary><h3>🗺️ Mapa da arena <small>Cornucópia no centro · quatro regiões</small></h3></summary>
-        <div class="hg-map-wrap">${mapHtml()}</div>
-        <p class="hg-hint hg-map-legend">🪂 presente caído · 👥 tributos na região (pontos coloridos = distrito) · a região <b>pisca</b> durante um evento · marque sua posição na ficha.</p>
+        <summary><h3>🗺️ Mapa da arena <small>toque, arraste e use o zoom</small></h3></summary>
+        <div data-hg-map-slot></div>
       </details>
 
       <section class="hg-block hg-sponsor ${[...glow.values()].some((t) => Date.now() - t < GLOW_MS) ? "hg-glow" : ""}">
@@ -157,6 +154,8 @@ export function renderArena(){
       <p class="rules-error" id="hgError"></p>
     </div>`;
   bind(host);
+  const slot = host.querySelector("[data-hg-map-slot]");
+  if (slot) { slot.replaceWith(getMapRoot()); updateMap({ drops: data.drops }); }
 }
 
 const err = (m) => { const e = document.getElementById("hgError"); if (e) e.textContent = m || ""; if (m) toast(`⚠ ${esc(m)}`); };
@@ -411,7 +410,8 @@ function bind(host){
   const go = q("[data-hg-evgo]");
   if (go) go.addEventListener("click", () => {
     const type = q("[data-hg-evtype]").value || ARENA_EVENTS[Math.floor(Math.random() * ARENA_EVENTS.length)].id;
-    const region = q("[data-hg-evregion]").value || REGIONS[Math.floor(Math.random() * REGIONS.length)].id;
+    const cfgMap = mapCfg(camp());
+    const region = q("[data-hg-evregion]").value || (type === "vulcao" && cfgMap.volcano ? cfgMap.volcano : REGIONS[Math.floor(Math.random() * REGIONS.length)].id);   // a erupção acontece onde o vulcão do mapa está
     const min = parseInt(q("[data-hg-evmin]").value, 10) || null;
     startEvent(type, region, min).catch((e) => err(errMsg(e)));
   });
