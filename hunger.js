@@ -31,6 +31,7 @@ export function errMsg(err, fallback = "não foi possível concluir."){
   if (m === "INVENTORY_FULL") return "o inventário não tem espaço (limite: 5 + 2 por ponto de Força, +5 com mochila).";
   if (m === "UNIQUE_ITEM") return "este item é único: só pode haver um por inventário.";
   if (m === "SOLD_OUT") return "acabou: alguém reivindicou esse item antes.";
+  if (m === "TOO_FAR") return "o tributo precisa estar na região onde o presente caiu.";
   return ctx.describeError(err, fallback);
 }
 

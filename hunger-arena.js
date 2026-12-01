@@ -5,11 +5,11 @@
 // banquete da Última Ceia. Reivindicar um item exige colar um texto de cena (mín. 10 letras).
 // ============================================================
 
-import { D20_TESTS } from "./rules.js";
+import { D20_TESTS, maxDamageOf, carryCapacity, itemsCarried } from "./rules.js";
 import { REGIONS, REGION_BY_ID, CORNUCOPIA, regionLabel, WEAPONS, SUPPLIES, SPONSOR_POOL, THREAT_BY_ID, DISTRICT_BY_N } from "./hunger-data.js";
 import { ARENA_EVENTS, EVENT_BY_ID, PLANTS, ZONES, buildBanquet, poisonResult, DISHES } from "./hunger-events.js";
 import * as HE from "./hunger-engine.js";
-import { getCtx, toast, openModal, closeModal, modalBar, errMsg, hungerItemMeta } from "./hunger.js";
+import { getCtx, toast, openModal, closeModal, modalBar, errMsg, hungerItemMeta, setTributeRegion } from "./hunger.js";
 import { esc, fmtMs } from "./percy.js";
 import { parachuteFx, eventFx, bombImpactFx, eventAlertFx } from "./hunger-fx.js";
 import { getMapRoot, updateMap, isMapFullscreen, mapCfg } from "./hunger-map.js";
@@ -33,7 +33,7 @@ const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignora *
 
 export function initArena(){
   ctx = getCtx();
-  autoTimer = setInterval(autoTick, 5000);
+  autoTimer = setInterval(() => { autoTick(); needsTick(); }, 5000);
   document.addEventListener("hg-map-fs-exit", () => renderArena());      // painel pendente enquanto o mapa estava em tela cheia
 }
 const camp = () => ctx.campaign();
@@ -338,12 +338,15 @@ function narratorTools(c){
   const auto = c.hgAuto || {};
   const hist = eventsOf();
   const liveNow = hist.filter(isLive);
-  const tab = ["presentes", "eventos", "historico"].includes(narrTab) ? narrTab : "presentes";
+  const tab = ["presentes", "eventos", "fome", "historico"].includes(narrTab) ? narrTab : "presentes";
+  const nd = c.hgNeeds || {};
+  const ndUnit = nd.unit === "h" ? "h" : "min";
+  const ndVal = nd.every || (ndUnit === "h" ? 1 : 30);
   const tabBtn = (id, label) => `<button type="button" class="ctl-tab ${tab === id ? "on" : ""}" role="tab" data-ntab-btn="${id}">${label}</button>`;
   const pane = (id, html) => `<div class="hg-ntab" data-ntab="${id}" ${tab === id ? "" : "hidden"}>${html}</div>`;
   return `<details class="hg-block hg-narr" data-hg-narr ${narrOpen ? "open" : ""}>
     <summary><h3>🎛️ Painel do narrador <small>${liveNow.length ? `${liveNow.length} evento${liveNow.length > 1 ? "s" : ""} ativo${liveNow.length > 1 ? "s" : ""} · ` : ""}presentes · eventos · histórico</small></h3></summary>
-    <div class="ctl-tabs" role="tablist">${tabBtn("presentes", "🪂 Presentes")}${tabBtn("eventos", `⚡ Eventos${liveNow.length ? ` (${liveNow.length})` : ""}`)}${tabBtn("historico", "📜 Histórico")}</div>
+    <div class="ctl-tabs" role="tablist">${tabBtn("presentes", "🪂 Presentes")}${tabBtn("eventos", `⚡ Eventos${liveNow.length ? ` (${liveNow.length})` : ""}`)}${tabBtn("fome", "🍗 Fome e sede")}${tabBtn("historico", "📜 Histórico")}</div>
 
     ${pane("presentes", `
       <div class="nf-grid">
@@ -366,6 +369,36 @@ function narratorTools(c){
         <label class="nf nf-min"><span>minutos</span><input type="number" class="damage-input" min="1" max="240" data-hg-evmin placeholder="padrão" title="duração (vazio = padrão do evento)"></label>
       </div>
       <button class="roll-btn nf-go" data-hg-evgo><span class="roll-btn-text">⚡ LANÇAR EVENTO</span></button>`)}
+
+    ${pane("fome", `
+      <div class="nd-block">
+        <b>⚡ Ajuste imediato <small>(todas as fichas vivas, ao mesmo tempo)</small></b>
+        <div class="nf-grid">
+          <label class="nf"><span>o que muda</span><select class="modal-select" data-nd-what><option value="both">🍗💧 fome e sede</option><option value="hunger">🍗 só fome</option><option value="thirst">💧 só sede</option></select></label>
+          <label class="nf"><span>quantos níveis</span><select class="modal-select" data-nd-amt><option>1</option><option>2</option><option>3</option></select></label>
+        </div>
+        <div class="nd-btns">
+          <button class="roll-btn nd-down" data-nd-apply="-1"><span class="roll-btn-text">− DIMINUIR EM TODOS</span></button>
+          <button class="btn-mini nd-up" data-nd-apply="1">+ aumentar em todos</button>
+        </div>
+      </div>
+      <div class="nd-block">
+        <b>⏱️ Queda automática <small>(a cada tanto tempo, em todas as fichas)</small></b>
+        <label class="hg-check"><input type="checkbox" data-nd-on ${nd.on ? "checked" : ""}> ligar a queda automática</label>
+        <div class="nd-auto">
+          <span>a cada</span>
+          <input type="number" class="damage-input" min="1" max="999" value="${ndVal}" data-nd-every>
+          <select class="modal-select nd-unit" data-nd-unit><option value="min" ${ndUnit === "min" ? "selected" : ""}>minutos</option><option value="h" ${ndUnit === "h" ? "selected" : ""}>horas</option></select>
+        </div>
+        <div class="nd-auto">
+          <span>cada ficha perde</span>
+          <label class="nd-lvl">🍗 <select class="modal-select" data-nd-h>${[0, 1, 2, 3].map((n) => `<option ${(nd.hunger ?? 1) === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+          <label class="nd-lvl">💧 <select class="modal-select" data-nd-t>${[0, 1, 2, 3].map((n) => `<option ${(nd.thirst ?? 1) === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+          <span>níveis</span>
+        </div>
+        <button class="btn-mini pz-use" data-nd-save>salvar queda automática</button>
+        <small class="hg-hint">${nd.on ? `Próxima queda às ${new Date(nd.nextAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Roda enquanto a aba de algum narrador estiver aberta; se ficar fechada por muito tempo, recupera no máximo 3 quedas de uma vez.` : "Queda automática desligada."}</small>
+      </div>`)}
 
     ${pane("historico", hist.length ? hist.slice(0, 8).map((e) => { const ev = EVENT_BY_ID[e.type]; return `<div class="hg-hist"><span>${ev ? ev.ico : "•"} ${esc(ev ? ev.name : e.type)} <small>${esc(regionLabel(e.region))}</small></span><small>${isLive(e) ? "ativo" : "encerrado"}</small>${ev ? `<button class="btn-mini" data-hg-apply="${e.id}">aplicar</button>` : ""}</div>`; }).join("") : `<p class="hg-hint">nenhum evento ainda.</p>`)}
   </details>`;
@@ -449,6 +482,23 @@ function bind(host){
       ctx.log("⏱️", `<b>${esc(ctx.handle())}</b> ${on ? `ligou o sorteio automático de presentes: um paraquedas a cada <b>${every} min</b>` : "desligou o sorteio automático de presentes"}.`);
     } catch (e) { err(errMsg(e)); }
   });
+  host.querySelectorAll("[data-nd-apply]").forEach((b) => b.addEventListener("click", async () => {
+    const sign = parseInt(b.dataset.ndApply, 10), amt = parseInt(q("[data-nd-amt]").value, 10) || 1, what = q("[data-nd-what]").value;
+    b.disabled = true;
+    try { await adjustNeeds(what === "thirst" ? 0 : sign * amt, what === "hunger" ? 0 : sign * amt, "narrador"); } catch (e) { err(errMsg(e)); }
+    b.disabled = false;
+  }));
+  const ndSave = q("[data-nd-save]");
+  if (ndSave) ndSave.addEventListener("click", async () => {
+    const on = q("[data-nd-on]").checked, unit = q("[data-nd-unit]").value, every = Math.max(1, Math.min(999, parseInt(q("[data-nd-every]").value, 10) || 1));
+    const h = parseInt(q("[data-nd-h]").value, 10) || 0, t = parseInt(q("[data-nd-t]").value, 10) || 0;
+    if (on && !h && !t) { err("escolha pelo menos 1 nível de fome ou de sede para cair."); return; }
+    const everyMin = unit === "h" ? every * 60 : every;
+    try {
+      await ctx.api.patchCampaign(cid(), { hgNeeds: { on, every, unit, everyMin, hunger: h, thirst: t, nextAt: Date.now() + everyMin * 60000 } });
+      ctx.log("⏳", on ? `<b>${esc(ctx.handle())}</b> ligou a queda automática: a cada <b>${every} ${unit === "h" ? "hora(s)" : "min"}</b>, cada ficha perde ${h ? `${h} de fome` : ""}${h && t ? " e " : ""}${t ? `${t} de sede` : ""}.` : `<b>${esc(ctx.handle())}</b> desligou a queda automática de fome e sede.`);
+    } catch (e) { err(errMsg(e)); }
+  });
   const go = q("[data-hg-evgo]");
   if (go) go.addEventListener("click", () => {
     const type = q("[data-hg-evtype]").value || ARENA_EVENTS[Math.floor(Math.random() * ARENA_EVENTS.length)].id;
@@ -471,6 +521,44 @@ async function doDrop(key, locId, source){
   return loc;
 }
 
+// ---------- fome e sede de todas as fichas ----------
+async function adjustNeeds(dh, dt, origin){
+  const targets = ctx.characters().filter((c) => (c.damage || 0) < maxDamageOf(c));
+  if (!targets.length) { toast("⚠ Não há fichas vivas para ajustar."); return; }
+  const empty = [];
+  for (const c of targets) {
+    let after = null;
+    await ctx.api.mutateCharacter(cid(), c.id, (d) => {
+      const h = Math.max(0, Math.min(3, (d.hunger ?? 3) + dh)), t = Math.max(0, Math.min(3, (d.thirst ?? 3) + dt));
+      after = { h, t };
+      const patch = {};
+      if (h !== (d.hunger ?? 3)) patch.hunger = h;
+      if (t !== (d.thirst ?? 3)) patch.thirst = t;
+      return Object.keys(patch).length ? patch : null;
+    });
+    if (after && (after.h === 0 || after.t === 0)) empty.push(`${c.fullName} (${after.h === 0 ? "🍗0" : ""}${after.h === 0 && after.t === 0 ? " " : ""}${after.t === 0 ? "💧0" : ""})`);
+  }
+  const part = (n, ico, nome) => (n ? `${n > 0 ? "recuperaram" : "perderam"} ${Math.abs(n)} ${Math.abs(n) > 1 ? "níveis" : "nível"} de ${nome}` : "");
+  const what = [part(dh, "🍗", "fome"), part(dt, "💧", "sede")].filter(Boolean).join(" e ");
+  ctx.log((dh < 0 || dt < 0) ? "🥀" : "🍽️", `${origin === "auto" ? "<b>A arena cobra seu preço:</b>" : `<b>${esc(ctx.handle())}</b> ajustou:`} todas as fichas vivas ${what}.${empty.length ? ` ⚠ No limite: ${empty.map(esc).join(", ")}.` : ""}`);
+  toast(`🍗💧 ${targets.length} ficha${targets.length > 1 ? "s" : ""} atualizada${targets.length > 1 ? "s" : ""}.`);
+}
+
+let needsBusy = false;
+async function needsTick(){
+  if (!active() || !ctx.isNarrator() || needsBusy) return;
+  const n = camp().hgNeeds;
+  if (!n || !n.on || !n.everyMin || Date.now() < n.nextAt) return;
+  needsBusy = true;
+  try {
+    const every = n.everyMin * 60000;
+    const missed = Math.min(3, Math.floor((Date.now() - n.nextAt) / every) + 1);
+    await ctx.api.patchCampaign(cid(), { hgNeeds: { ...n, nextAt: Date.now() + every } });       // marca antes: evita cair duas vezes
+    await adjustNeeds(-(n.hunger || 0) * missed, -(n.thirst || 0) * missed, "auto");
+  } catch (e) { console.error("queda automática:", e); }
+  needsBusy = false;
+}
+
 let autoBusy = false;
 async function autoTick(){
   if (!active() || !ctx.isNarrator() || autoBusy) return;
@@ -489,90 +577,179 @@ async function autoTick(){
 // ============================================================
 const letters = (s) => (s.match(/\S/g) || []).length;
 
-function characterSelect(){
-  const list = mine();
-  if (!list.length) return "";
-  return `<label class="modal-label">quem pega o item</label>
-    <select class="modal-select" data-hg-char>${list.map((c) => `<option value="${c.id}">${esc(c.fullName)}${c.district ? ` (D${c.district})` : ""}</option>`).join("")}</select>`;
+// ---------- escolha da ficha em cards (só as fichas criadas pelo próprio usuário) ----------
+const lastPick = {};
+const ownChars = () => ctx.characters().filter((c) => ctx.isMine(c));
+const letters_ = letters;
+
+// por que esta ficha NÃO pode pegar o item (vazio = pode)
+function whyNot(c, proto){
+  if ((c.damage || 0) >= maxDamageOf(c)) return "caiu na arena";
+  if (proto && proto.unique && (c.items || []).some((x) => x.key === proto.key)) return "já tem este item (único)";
+  if (proto && !proto.noSlot && itemsCarried(c.items || []) + (proto.quantity || 1) > carryCapacity(c)) return "inventário cheio";
+  return "";
+}
+function pickCard(c, o = {}){
+  const d = c.district ? DISTRICT_BY_N[c.district] : null;
+  const max = maxDamageOf(c), dmg = c.damage || 0, pct = Math.min(100, Math.round((dmg / max) * 100));
+  const used = itemsCarried(c.items || []), cap = carryCapacity(c);
+  const reg = o.region !== undefined ? o.region : (c.region || "");
+  return `<button type="button" class="hg-pc ${o.selected ? "on" : ""} ${o.reason ? "off" : ""} ${o.far ? "far" : ""}" data-pc="${esc(c.id)}" aria-pressed="${!!o.selected}" ${o.reason ? 'aria-disabled="true"' : ""} style="--dist:${d ? d.color : "#888"}">
+    <span class="pc-av">${c.photoUrl ? `<img src="${esc(c.photoUrl)}" alt="">` : (d ? d.ico : "?")}</span>
+    <span class="pc-main">
+      <b>${esc(c.fullName)}</b>
+      <small>${d ? `Distrito ${d.n} · ${esc(d.sector)}` : "sem distrito"}</small>
+      <span class="pc-bar" title="dano ${pct}%"><i class="${pct >= 80 ? "crit" : pct >= 50 ? "hurt" : ""}" style="width:${pct}%"></i></span>
+      <span class="pc-chips">
+        <em class="${o.far ? "bad" : (o.needRegion ? "ok" : "")}">📍 ${reg ? esc(regionLabel(reg)) : "sem posição"}</em>
+        <em class="${used >= cap ? "bad" : ""}">🎒 ${used}/${cap}</em>
+        <em>🍗 ${c.hunger ?? 3}</em><em>💧 ${c.thirst ?? 3}</em>
+      </span>
+      ${o.far ? `<span class="pc-note bad">🧭 longe do presente: toque para ir até lá</span>` : ""}
+      ${o.reason ? `<span class="pc-note bad">⛔ ${esc(o.reason)}</span>` : ""}
+    </span>
+    <span class="pc-check" aria-hidden="true">✔</span>
+  </button>`;
 }
 
+// ============================================================
+// reivindicar (Cornucópia e presentes). Presentes só podem ser pegos por quem está na região onde caíram.
+// ============================================================
 function openClaim(col, id){
-  let key, name, desc;
-  if (col === "arena") { key = id; }
-  else { const d = data.drops.find((x) => x.id === id); if (!d) return; key = d.key; }
+  const drop = col === "drops" ? data.drops.find((x) => x.id === id) : null;
+  if (col === "drops" && !drop) return;
+  const key = col === "arena" ? id : drop.key;
   const info = HE.itemInfo(key);
-  name = info.name; desc = info.desc;
-  const list = mine();
-  if (!list.length) { toast("⚠ Você precisa de uma ficha nesta campanha para reivindicar itens."); return; }
-  const m = openModal(`${modalBar(`/bin/reivindicar — ${name}`)}<div class="modal-body">
-    <h3 class="pz-modal-title">${info.ico} ${esc(name)}</h3>
-    <p class="modal-rules">${esc(desc)}</p>
-    ${characterSelect()}
-    <label class="modal-label">cena (escreva ou cole o trecho em que o seu tributo pega o item — mínimo 10 letras)</label>
-    <textarea class="modal-textarea" data-hg-scene maxlength="600" placeholder="Corro até a boca da Cornucópia, desvio de um tributo e agarro…"></textarea>
-    <small class="hg-hint"><span data-hg-count>0</span>/10 letras</small>
-    <p class="modal-error" data-hg-err></p>
-    <button class="roll-btn" data-hg-go><span class="roll-btn-text">REIVINDICAR</span></button>
-  </div>`);
-  const ta = m.querySelector("[data-hg-scene]"), cnt = m.querySelector("[data-hg-count]");
-  ta.addEventListener("input", () => { cnt.textContent = letters(ta.value); });
-  m.querySelector("[data-hg-go]").addEventListener("click", async (ev) => {
-    const btn = ev.currentTarget, e = m.querySelector("[data-hg-err]");
-    const scene = ta.value.trim();
-    if (letters(scene) < 10) { e.textContent = "escreva uma cena com pelo menos 10 letras."; return; }
-    const charId = m.querySelector("[data-hg-char]").value;
-    const ch = ctx.characters().find((c) => c.id === charId);
-    btn.disabled = true; e.textContent = "reivindicando…";
-    try {
-      await ctx.api.claimLoot(cid(), {
-        col, id: col === "arena" ? "cornucopia" : id, key, characterId: charId,
-        fn: (charData, srcData) => {
-          const item = HE.buildItem(key, 1);
-          return { items: HE.addItemChecked(charData, item) };
-        },
+  const proto = HE.buildItem(key, 1);
+  const list = ownChars();
+  if (!list.length) { toast("⚠ Você precisa de uma ficha sua nesta campanha para reivindicar itens."); return; }
+
+  const moved = {};                                   // posição já alterada pelo botão "ir até lá" (antes do site atualizar)
+  const regionOf = (c) => (moved[c.id] !== undefined ? moved[c.id] : (c.region || ""));
+  const needRegion = drop ? drop.region : null;
+  let sel = lastPick.claim && list.some((c) => c.id === lastPick.claim) ? lastPick.claim : (list.length === 1 ? list[0].id : null);
+  let scene = "", step = "pick", farId = null, flash = "";
+
+  const draw = () => {
+    if (step === "far") {
+      const c = list.find((x) => x.id === farId);
+      const here = regionOf(c);
+      const m = openModal(`${modalBar("/bin/reivindicar — longe demais")}<div class="modal-body hg-far">
+        <div class="hg-far-ico">📍</div>
+        <h3 class="pz-modal-title">Está longe!</h3>
+        <p class="modal-rules"><b>${esc(c.fullName)}</b> está ${here ? `em <b>${esc(regionLabel(here))}</b>` : "sem posição na arena"}, mas o presente <b>${esc(info.name)}</b> caiu em <b>${esc(drop.locName || "?")}</b>, na região <b>${esc(regionLabel(needRegion))}</b>.</p>
+        <p class="modal-rules">Vá até lá para poder reivindicar. A mudança de posição vale para o mapa e para a ficha.</p>
+        <button class="roll-btn" data-hg-go-region><span class="roll-btn-text">🧭 IR PARA ${esc(regionLabel(needRegion)).toUpperCase()} AGORA</span></button>
+        <button class="btn-mini hg-far-back" data-hg-back>‹ voltar à escolha da ficha</button>
+        <p class="modal-error" data-hg-err></p>
+      </div>`, "hg-claim-card");
+      m.querySelector("[data-hg-back]").addEventListener("click", () => { step = "pick"; draw(); });
+      m.querySelector("[data-hg-go-region]").addEventListener("click", async (ev) => {
+        const btn = ev.currentTarget; btn.disabled = true;
+        try {
+          await setTributeRegion(c, needRegion);
+          moved[c.id] = needRegion; sel = c.id; lastPick.claim = c.id;
+          flash = `✅ ${c.fullName} chegou em ${regionLabel(needRegion)}. Agora é só pegar!`;
+          step = "pick"; draw();
+        } catch (e) { m.querySelector("[data-hg-err]").textContent = errMsg(e); btn.disabled = false; }
       });
-      closeModal();
-      const where = col === "arena" ? "da Cornucópia" : "do presente de patrocinador";
-      ctx.log("🏺", `<b>${esc(ch.fullName)}</b> reivindicou <b>${esc(name)}</b> ${where}: <i>“${esc(scene.length > 140 ? scene.slice(0, 140) + "…" : scene)}”</i>`);
-      toast(`✅ ${esc(ch.fullName)} pegou ${esc(name)}.`);
-    } catch (er) { e.textContent = errMsg(er); btn.disabled = false; }
-  });
+      return;
+    }
+
+    const cards = list.map((c) => {
+      const reason = whyNot(c, proto);
+      const far = !!needRegion && !reason && regionOf(c) !== needRegion;
+      return pickCard(c, { selected: sel === c.id, reason, far, needRegion: !!needRegion && !far, region: regionOf(c) });
+    }).join("");
+    const m = openModal(`${modalBar(`/bin/reivindicar — ${info.name}`)}<div class="modal-body">
+      <h3 class="pz-modal-title">${info.ico} ${esc(info.name)}</h3>
+      <p class="modal-rules">${esc(info.desc)}</p>
+      ${drop ? `<p class="hg-claim-where">📍 Caiu em <b>${esc(drop.locName || "?")}</b> · região <b>${esc(regionLabel(drop.region))}</b>. Só quem está lá consegue pegar.</p>` : ""}
+      <span class="modal-label">quem pega o item (suas fichas)</span>
+      <div class="hg-pick-grid" role="group">${cards}</div>
+      ${flash ? `<p class="hg-claim-flash">${esc(flash)}</p>` : ""}
+      <label class="modal-label">cena (escreva ou cole o trecho em que o seu tributo pega o item — mínimo 10 letras)</label>
+      <textarea class="modal-textarea" data-hg-scene maxlength="600" placeholder="Corro até a boca da Cornucópia, desvio de um tributo e agarro…">${esc(scene)}</textarea>
+      <small class="hg-hint"><span data-hg-count>${letters_(scene)}</span>/10 letras</small>
+      <p class="modal-error" data-hg-err></p>
+      <button class="roll-btn" data-hg-go><span class="roll-btn-text">REIVINDICAR</span></button>
+    </div>`, "hg-claim-card");
+    const ta = m.querySelector("[data-hg-scene]"), cnt = m.querySelector("[data-hg-count]");
+    ta.addEventListener("input", () => { scene = ta.value; cnt.textContent = letters_(scene); });
+    m.querySelectorAll("[data-pc]").forEach((b) => b.addEventListener("click", () => {
+      const c = list.find((x) => x.id === b.dataset.pc);
+      if (whyNot(c, proto)) { m.querySelector("[data-hg-err]").textContent = `${c.fullName}: ${whyNot(c, proto)}.`; return; }
+      flash = "";
+      if (needRegion && regionOf(c) !== needRegion) { farId = c.id; step = "far"; draw(); return; }     // longe: abre a tela "ir até a região"
+      sel = c.id; draw();
+    }));
+    m.querySelector("[data-hg-go]").addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget, e = m.querySelector("[data-hg-err]");
+      scene = ta.value.trim();
+      if (!sel) { e.textContent = "escolha qual ficha vai pegar o item."; return; }
+      if (letters_(scene) < 10) { e.textContent = "escreva uma cena com pelo menos 10 letras."; return; }
+      const ch = list.find((c) => c.id === sel);
+      btn.disabled = true; e.textContent = "reivindicando…";
+      try {
+        await ctx.api.claimLoot(cid(), {
+          col, id: col === "arena" ? "cornucopia" : id, key, characterId: sel,
+          fn: (charData, srcData) => {
+            if (col === "drops" && srcData.region && charData.region !== srcData.region) throw new Error("TOO_FAR");     // confere de novo na hora de gravar
+            return { items: HE.addItemChecked(charData, HE.buildItem(key, 1)) };
+          },
+        });
+        lastPick.claim = sel;
+        closeModal();
+        const where = col === "arena" ? "da Cornucópia" : "do presente de patrocinador";
+        ctx.log("🏺", `<b>${esc(ch.fullName)}</b> reivindicou <b>${esc(info.name)}</b> ${where}: <i>“${esc(scene.length > 140 ? scene.slice(0, 140) + "…" : scene)}”</i>`);
+        toast(`✅ ${esc(ch.fullName)} pegou ${esc(info.name)}.`);
+      } catch (er) { e.textContent = errMsg(er); btn.disabled = false; }
+    });
+  };
+  draw();
 }
 
 function openEat(dropId){
   const d = data.drops.find((x) => x.id === dropId);
   if (!d) return;
-  const list = mine();
-  if (!list.length) { toast("⚠ Você precisa de uma ficha para comer no banquete."); return; }
-  const m = openModal(`${modalBar("/bin/banquete")}<div class="modal-body">
-    <h3 class="pz-modal-title">${esc(d.ico || "🍽️")} ${esc(d.name)}</h3>
-    <p class="modal-rules">Um prato dos Idealizadores. Cheira bem… mas nada na arena é de graça.</p>
-    ${characterSelect()}
-    <p class="modal-error" data-hg-err></p>
-    <button class="roll-btn" data-hg-go><span class="roll-btn-text">COMER</span></button></div>`);
-  m.querySelector("[data-hg-go]").addEventListener("click", async (ev) => {
-    const btn = ev.currentTarget, e = m.querySelector("[data-hg-err]");
-    const charId = m.querySelector("[data-hg-char]").value;
-    const ch = ctx.characters().find((c) => c.id === charId);
-    btn.disabled = true;
-    let res = null, ap = null;
-    try {
-      await ctx.api.claimLoot(cid(), {
-        col: "drops", id: dropId, key: d.key, characterId: charId,
-        fn: (charData, src) => {
-          const now = Date.now();
-          res = src.poison ? poisonResult(src.poison, src.evId || "") : { dmg: 0, fx: [], lines: [] };
-          res.src = "A Última Ceia";
-          ap = HE.applyResult(charData, res, now);
-          return { ...ap.patch, hunger: 3 };
-        },
-      });
-      closeModal();
-      ctx.log("🍽️", `<b>${esc(ch.fullName)}</b> comeu <b>${esc(d.name)}</b> do banquete.`);
-      if (res && res.fx && res.fx.length) { ctx.log("🤢", `<b>${esc(ch.fullName)}</b> começa a passar mal… ${esc(res.lines.join(" "))}`); toast("🤢 Algo está errado com esse prato…"); }
-      else toast("😋 Delicioso. Fome saciada.");
-    } catch (er) { e.textContent = errMsg(er); btn.disabled = false; }
-  });
+  const list = ownChars();
+  if (!list.length) { toast("⚠ Você precisa de uma ficha sua para comer no banquete."); return; }
+  let sel = lastPick.eat && list.some((c) => c.id === lastPick.eat) ? lastPick.eat : (list.length === 1 ? list[0].id : null);
+  const draw = () => {
+    const m = openModal(`${modalBar("/bin/banquete")}<div class="modal-body">
+      <h3 class="pz-modal-title">${esc(d.ico || "🍽️")} ${esc(d.name)}</h3>
+      <p class="modal-rules">Um prato dos Idealizadores. Cheira bem… mas nada na arena é de graça.</p>
+      <span class="modal-label">quem vai comer (suas fichas)</span>
+      <div class="hg-pick-grid" role="group">${list.map((c) => pickCard(c, { selected: sel === c.id, reason: (c.damage || 0) >= maxDamageOf(c) ? "caiu na arena" : "" })).join("")}</div>
+      <p class="modal-error" data-hg-err></p>
+      <button class="roll-btn" data-hg-go><span class="roll-btn-text">COMER</span></button></div>`, "hg-claim-card");
+    m.querySelectorAll("[data-pc]").forEach((b) => b.addEventListener("click", () => { const c = list.find((x) => x.id === b.dataset.pc); if ((c.damage || 0) >= maxDamageOf(c)) return; sel = c.id; draw(); }));
+    m.querySelector("[data-hg-go]").addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget, e = m.querySelector("[data-hg-err]");
+      if (!sel) { e.textContent = "escolha qual ficha vai comer."; return; }
+      const ch = list.find((c) => c.id === sel);
+      btn.disabled = true;
+      let res = null, ap = null;
+      try {
+        await ctx.api.claimLoot(cid(), {
+          col: "drops", id: dropId, key: d.key, characterId: sel,
+          fn: (charData, src) => {
+            const now = Date.now();
+            res = src.poison ? poisonResult(src.poison, src.evId || "") : { dmg: 0, fx: [], lines: [] };
+            res.src = "A Última Ceia";
+            ap = HE.applyResult(charData, res, now);
+            return { ...ap.patch, hunger: 3 };
+          },
+        });
+        lastPick.eat = sel;
+        closeModal();
+        ctx.log("🍽️", `<b>${esc(ch.fullName)}</b> comeu <b>${esc(d.name)}</b> do banquete.`);
+        if (res && res.fx && res.fx.length) { ctx.log("🤢", `<b>${esc(ch.fullName)}</b> começa a passar mal… ${esc(res.lines.join(" "))}`); toast("🤢 Algo está errado com esse prato…"); }
+        else toast("😋 Delicioso. Fome saciada.");
+      } catch (er) { e.textContent = errMsg(er); btn.disabled = false; }
+    });
+  };
+  draw();
 }
 
 // ============================================================

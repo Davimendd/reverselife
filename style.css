@@ -4160,3 +4160,60 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
   .ctl-tab{ padding:8px 12px; }
   .ctl-lbl{ flex-basis:100%; }
 }
+
+/* ============================================================
+   ESCOLHA DE FICHA EM CARDS, TELA "ESTÁ LONGE" E FOME/SEDE DO NARRADOR
+   ============================================================ */
+.hg-claim-card{ max-width:560px; }
+.hg-pick-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:8px; margin:6px 0 12px; }
+.hg-pc{
+  --dist:#888; position:relative; display:flex; align-items:flex-start; gap:10px; width:100%; padding:10px 34px 10px 10px; text-align:left; cursor:pointer;
+  color:var(--off); background:#0d0d0d; border:1px solid var(--line); border-left:4px solid var(--dist); border-radius:8px; font:inherit;
+  transition:border-color .15s, background .15s, transform .15s;
+}
+.hg-pc:hover:not(.off){ border-color:var(--dist); background:color-mix(in srgb, var(--dist) 9%, #0d0d0d); transform:translateY(-1px); }
+.hg-pc.on{ border-color:var(--gold); border-left-color:var(--dist); background:color-mix(in srgb, var(--gold) 10%, #0d0d0d); box-shadow:0 0 14px rgba(212,175,55,.2); }
+.hg-pc.far{ border-style:dashed; }
+.hg-pc.off{ opacity:.5; cursor:not-allowed; filter:grayscale(.6); }
+.pc-av{
+  flex:none; width:50px; height:50px; border-radius:50%; overflow:hidden; display:flex; align-items:center; justify-content:center; font-size:1.5rem;
+  background:#050505; border:2px solid var(--dist); box-shadow:0 0 10px color-mix(in srgb, var(--dist) 40%, transparent);
+}
+.pc-av img{ width:100%; height:100%; object-fit:cover; }
+.pc-main{ display:flex; flex-direction:column; gap:3px; min-width:0; flex:1; }
+.pc-main b{ font-family:var(--disp); font-size:.98rem; letter-spacing:.05em; color:#fff; line-height:1.2; overflow-wrap:anywhere; }
+.pc-main small{ color:var(--dist); font-size:.7rem; }
+.pc-bar{ height:5px; border-radius:3px; background:#151515; border:1px solid var(--line); overflow:hidden; }
+.pc-bar i{ display:block; height:100%; background:#46c27a; }
+.pc-bar i.hurt{ background:#e0a23c; }
+.pc-bar i.crit{ background:#d83a3a; }
+.pc-chips{ display:flex; flex-wrap:wrap; gap:4px; }
+.pc-chips em{ font-style:normal; font-family:var(--mono); font-size:.64rem; padding:1px 6px; border-radius:4px; background:#141414; border:1px solid var(--line); color:var(--off); }
+.pc-chips em.ok{ color:#8fe3a8; border-color:#245a36; background:#0c1a11; }
+.pc-chips em.bad{ color:#ff9a9a; border-color:#5a2020; background:#1a0c0c; }
+.pc-note{ font-size:.68rem; line-height:1.35; }
+.pc-note.bad{ color:#ffb08a; }
+.pc-check{ position:absolute; right:10px; top:10px; width:22px; height:22px; border-radius:50%; display:none; align-items:center; justify-content:center; font-size:.8rem; color:#000; background:var(--gold); }
+.hg-pc.on .pc-check{ display:flex; }
+.hg-claim-where{ margin:8px 0; padding:8px 10px; border-left:3px solid var(--gold); background:rgba(212,175,55,.08); font-size:.8rem; line-height:1.45; color:var(--off); }
+.hg-claim-flash{ margin:0 0 10px; padding:8px 10px; border-radius:5px; background:#0c1a11; border:1px solid #245a36; color:#8fe3a8; font-size:.8rem; }
+.hg-far{ text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px; }
+.hg-far-ico{ font-size:3.4rem; line-height:1; animation:hgBlink 1.4s ease-in-out infinite; }
+.hg-far .roll-btn{ width:100%; }
+.hg-far-back{ margin-top:2px; }
+
+/* fome e sede (painel do narrador) */
+.nd-block{ display:flex; flex-direction:column; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:6px; background:#0c0c0c; }
+.nd-block > b{ font-size:.86rem; color:var(--off); }
+.nd-block > b small{ color:var(--mute); font-weight:400; }
+.nd-btns{ display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; }
+.nd-btns .roll-btn{ flex:1 1 200px; }
+.nd-btns .nd-up{ flex:1 1 150px; padding:10px; }
+.nd-auto{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:.8rem; color:var(--off); }
+.nd-auto .damage-input{ width:78px; }
+.nd-unit{ width:auto; min-width:104px; }
+.nd-lvl{ display:inline-flex; align-items:center; gap:4px; }
+.nd-lvl .modal-select{ width:auto; min-width:56px; }
+@media (max-width:520px){
+  .hg-pick-grid{ grid-template-columns:1fr; }
+}
