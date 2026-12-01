@@ -173,12 +173,10 @@ export function hungerItemActions(item, character){
 
 export function hungerControls(character){
   if (!active()) return "";
-  return `<div class="damage-tool"><span class="damage-tool-label">infecção</span>
-    ${character.infection
-      ? `<button class="btn-mini" data-hg-infect="stop">curar infecção</button>`
-      : `<button class="btn-mini" data-hg-infect="start">🦠 infectar</button>`}
-    <span class="damage-tool-label">munição</span>
-    <button class="btn-mini" data-hg-reload title="repõe a munição de todas as armas da ficha">↺ repor munição</button></div>`;
+  return `<div class="ctl-row"><span class="ctl-lbl">infecção</span>${character.infection
+      ? `<button class="btn-mini" data-hg-infect="stop">curar</button>`
+      : `<button class="btn-mini" data-hg-infect="start">🦠 infectar</button>`}</div>
+    <div class="ctl-row"><span class="ctl-lbl">munição</span><button class="btn-mini" data-hg-reload title="repõe a munição de todas as armas da ficha">↺ repor tudo</button></div>`;
 }
 
 // ============================================================

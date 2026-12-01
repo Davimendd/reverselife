@@ -1237,7 +1237,7 @@ function renderNarratorsPanel(campaign){
         <button class="btn-mini pz-use" type="submit">+ dar cargo de narrador</button>
       </form>` : ""}
     ${imCo ? `<button class="btn-mini" id="narrLeave">deixar de ser narrador</button>` : ""}
-    <span class="narr-hint">${owner ? "Co-narradores têm as mesmas funções que você: fichas, itens, regras, arena, eventos e Ameaças. Só você nomeia ou remove." : "Narradores têm acesso a todas as funções de administração da campanha."}</span>
+    <span class="narr-hint">${owner ? "Co-narradores têm as mesmas funções que você. Só você nomeia ou remove." : "Narradores têm acesso a todas as funções de administração da campanha."}</span>
     <span class="narr-err" id="narrErr"></span>`;
   const err = (m) => { const e = document.getElementById("narrErr"); if (e) e.textContent = m || ""; };
   const form = document.getElementById("narrAddForm");
@@ -2002,6 +2002,7 @@ function damageTicks(extra){
 
 // ids de personagens com os controles do narrador abertos — persiste entre re-renders
 const expandedControlIds = new Set();
+const ctrlTabs = new Map();          // aba aberta nos controles do narrador de cada ficha
 
 // ids de personagens com a ficha expandida — persiste entre re-renders
 // (toda mudança de dado/kit/ferimento re-renderiza a lista inteira)
@@ -2295,38 +2296,34 @@ function renderCharacterCard(character){
             <span class="controls-chev">▾</span>
           </button>
           <div class="controls-body" ${ctrlOpen ? "" : "hidden"}>
-            <div class="damage-tool">
-              <span class="damage-tool-label">ajuste rápido de dano</span>
-              <div class="damage-quick">
-                <button class="btn-mini" data-action="dmg" data-delta="-10">-10%</button>
-                <button class="btn-mini" data-action="dmg" data-delta="-5">-5%</button>
-                <button class="btn-mini" data-action="dmg" data-delta="5">+5%</button>
-                <button class="btn-mini" data-action="dmg" data-delta="10">+10%</button>
-              </div>
-              <div class="damage-exact">
-                <span class="damage-exact-label">definir valor exato:</span>
-                <input type="number" class="damage-input" min="0" max="${maxDmg}" placeholder="0-${maxDmg}" data-action="dmg-input">
-                <button class="btn-mini damage-apply-btn" data-action="dmg-apply">aplicar</button>
-              </div>
-            </div>
-            ${sanityOn ? `
-              <div class="damage-tool">
-                <span class="damage-tool-label">ajuste de sanidade</span>
-                <div class="damage-quick sanity-quick">
-                  <button class="btn-mini" data-action="san" data-delta="-10">-10%</button>
-                  <button class="btn-mini" data-action="san" data-delta="-5">-5%</button>
-                  <button class="btn-mini" data-action="san" data-delta="5">+5%</button>
-                  <button class="btn-mini" data-action="san" data-delta="10">+10%</button>
-                </div>
-              </div>
-            ` : ""}
-            ${percyOn ? percyControls(character) : ""}${hgOn ? hungerControls(character) : ""}
-            ${(bleedingOn && !dead && !bleedNow) ? `
-              <div class="damage-tool">
-                <span class="damage-tool-label">sangramento</span>
-                <button class="btn-mini" data-action="bleed-start">${icon("droplet")} iniciar sangramento</button>
-              </div>
-            ` : ""}
+            ${(() => {
+              const panes = [];
+              panes.push(["vida", "❤️ Vida", `
+                <div class="ctl-row"><span class="ctl-lbl">dano</span>
+                  <span class="damage-quick">
+                    <button class="btn-mini" data-action="dmg" data-delta="-10">-10%</button>
+                    <button class="btn-mini" data-action="dmg" data-delta="-5">-5%</button>
+                    <button class="btn-mini" data-action="dmg" data-delta="5">+5%</button>
+                    <button class="btn-mini" data-action="dmg" data-delta="10">+10%</button>
+                  </span></div>
+                <div class="ctl-row"><span class="ctl-lbl">exato</span>
+                  <input type="number" class="damage-input" min="0" max="${maxDmg}" placeholder="0-${maxDmg}" data-action="dmg-input">
+                  <button class="btn-mini damage-apply-btn" data-action="dmg-apply">aplicar</button></div>`]);
+              if (sanityOn) panes.push(["san", "🌀 Sanidade", `
+                <div class="ctl-row"><span class="ctl-lbl">sanidade</span>
+                  <span class="damage-quick sanity-quick">
+                    <button class="btn-mini" data-action="san" data-delta="-10">-10%</button>
+                    <button class="btn-mini" data-action="san" data-delta="-5">-5%</button>
+                    <button class="btn-mini" data-action="san" data-delta="5">+5%</button>
+                    <button class="btn-mini" data-action="san" data-delta="10">+10%</button>
+                  </span></div>`]);
+              const estado = `${(bleedingOn && !dead && !bleedNow) ? `<div class="ctl-row"><span class="ctl-lbl">sangramento</span><button class="btn-mini" data-action="bleed-start">${icon("droplet")} iniciar</button></div>` : ""}${hgOn ? hungerControls(character) : ""}`;
+              if (estado.trim()) panes.push(["estado", hgOn ? "🏹 Estado" : "🩸 Estado", estado]);
+              if (percyOn) panes.push(["percy", "✨ Poderes", percyControls(character)]);
+              const cur = panes.some((p) => p[0] === ctrlTabs.get(character.id)) ? ctrlTabs.get(character.id) : panes[0][0];
+              return `${panes.length > 1 ? `<div class="ctl-tabs" role="tablist">${panes.map(([id, label]) => `<button type="button" class="ctl-tab ${id === cur ? "on" : ""}" role="tab" data-ctl-tab="${id}">${label}</button>`).join("")}</div>` : ""}
+              ${panes.map(([id, , html]) => `<div class="ctl-pane" data-ctl-pane="${id}" ${id === cur ? "" : "hidden"}>${html}</div>`).join("")}`;
+            })()}
           </div>
         </section>
       ` : ""}
@@ -2360,6 +2357,12 @@ function renderCharacterCard(character){
   });
 
   card.querySelectorAll('[data-action="toggle-desc"]').forEach((d) => d.addEventListener("click", () => d.classList.toggle("open")));
+  card.querySelectorAll("[data-ctl-tab]").forEach((b) => b.addEventListener("click", () => {
+    const t = b.dataset.ctlTab;
+    ctrlTabs.set(character.id, t);
+    card.querySelectorAll("[data-ctl-tab]").forEach((x) => x.classList.toggle("on", x === b));
+    card.querySelectorAll("[data-ctl-pane]").forEach((p) => { p.hidden = p.dataset.ctlPane !== t; });
+  }));
   const ctrlToggle = card.querySelector('[data-action="toggle-controls"]');
   if (ctrlToggle) {
     ctrlToggle.addEventListener("click", () => {
@@ -2844,7 +2847,8 @@ function renderAttrBlock(){
 }
 
 // ---------- painel de regras (narrador liga/desliga; pode ser recolhido) ----------
-let rulesCollapsed = localStorage.getItem("rl_rules_collapsed") === "1";
+// no celular o painel de regras começa recolhido (a menos que o narrador já tenha escolhido)
+let rulesCollapsed = (() => { const v = localStorage.getItem("rl_rules_collapsed"); return v === null ? !!(window.matchMedia && matchMedia("(max-width: 640px)").matches) : v === "1"; })();
 
 function renderRulesPanel(campaign){
   const isNarrator = isCurrentUserCampaignCreator(campaign);
@@ -2909,6 +2913,7 @@ function renderRulesPanel(campaign){
   const errEl = rulesPanelEl.querySelector("#htError");
 
   // recolher / expandir
+  rulesPanelEl.querySelectorAll(".rule-desc").forEach((d) => d.addEventListener("click", () => d.classList.toggle("open")));
   const bar = rulesPanelEl.querySelector("[data-rules-toggle]");
   const toggleCollapse = () => {
     rulesCollapsed = !rulesCollapsed;

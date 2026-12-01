@@ -24,6 +24,12 @@ const seenEvents = new Set();
 const seenDrops = new Set();
 const glow = new Map();        // id do presente -> quando caiu (brilho dourado por alguns segundos)
 const GLOW_MS = 7000;
+// menus recolhíveis: lembram o que o usuário deixou aberto (a Cornucópia começa fechada)
+const store = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
+let cornOpen = store("rl_corn_open", "0") === "1";
+let narrOpen = store("rl_narr_open", "0") === "1";
+let narrTab = store("rl_narr_tab", "presentes");
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignora */ } };
 
 export function initArena(){
   ctx = getCtx();
@@ -114,16 +120,18 @@ export function renderArena(){
     <div class="ht-panel-body hg-body">
       ${live.map((e) => eventBanner(e, narr, now)).join("")}
 
-      <details class="hg-block hg-map" open>
-        <summary><h3>🗺️ Mapa da arena <small>toque, arraste e use o zoom</small></h3></summary>
-        <div data-hg-map-slot></div>
-      </details>
-
       <section class="hg-block hg-sponsor ${[...glow.values()].some((t) => Date.now() - t < GLOW_MS) ? "hg-glow" : ""}">
         <h3>🪂 Presentes de Patrocinadores <small>${sponsors.length ? `${sponsors.length} no ar` : "nada caiu ainda"}</small></h3>
         <p class="hg-hint">Cada paraquedas fica no local onde caiu. Reivindique como na Cornucópia.</p>
         <div class="hg-loot">${sponsors.length ? sponsors.map((d) => lootRow(d, narr)).join("") : `<p class="empty-state">nenhum paraquedas prateado caiu. Fique de olho no céu.</p>`}</div>
       </section>
+
+      ${cornucopiaBox(narr)}
+
+      <details class="hg-block hg-map" open>
+        <summary><h3>🗺️ Mapa da arena <small>toque, arraste e use o zoom</small></h3></summary>
+        <div data-hg-map-slot></div>
+      </details>
 
       ${dishes.length || (narr && eventsOf().some((e) => e.type === "ceia" && !e.endedAt)) ? `<section class="hg-block hg-banquet">
         <h3>🍽️ Banquete da Última Ceia <small>${esc(regionLabel(((eventsOf().find((e) => e.type === "ceia") || {}).region)))}</small></h3>
@@ -134,11 +142,6 @@ export function renderArena(){
       ${hidden.length ? `<section class="hg-block hg-hidden"><h3>🕵️ Escondidos (só o narrador vê)</h3><div class="hg-loot">${hidden.map((d) => `
         <div class="hg-loot-row"><span class="hg-loot-ico">${HE.itemInfo(d.key).ico}</span><div class="hg-loot-info"><b>${esc(d.name)}</b><small>${esc(d.locName || "")} · ${esc(regionLabel(d.region))} · x${d.qty}</small></div>
         <button class="btn-mini" data-hg-reveal="${d.id}">revelar aos jogadores</button><button class="btn-mini" data-hg-dropdel="${d.id}">🗑️</button></div>`).join("")}</div></section>` : ""}
-
-      <details class="hg-block hg-corn" open>
-        <summary><h3>🏺 Cornucópia <small>estoque limitado do início da edição</small></h3></summary>
-        ${cornucopiaHtml(narr)}
-      </details>
 
       <details class="hg-block hg-locs">
         <summary><h3>🗺️ Locais da arena <small>norte · sul · leste · oeste</small></h3></summary>
@@ -308,36 +311,64 @@ function locsHtml(narr){
   </div>`;
 }
 
+// Cornucópia em destaque: cartão dourado que abre e fecha (começa fechada para não cansar a rolagem)
+function cornucopiaBox(narr){
+  const stock = data.stock && data.stock.stock;
+  let sub = data.loaded ? "preparando…" : "carregando…", pct = 0;
+  if (stock) {
+    const init = HE.initialStock();
+    const tot = Object.values(init).reduce((a, b) => a + b, 0), have = Object.keys(init).reduce((a, k) => a + Math.max(0, stock[k] ?? 0), 0);
+    pct = tot ? Math.round((have / tot) * 100) : 0;
+    sub = `${have} de ${tot} itens disponíveis · ${WEAPONS.length} armas · ${SUPPLIES.length} suprimentos`;
+  }
+  return `<details class="hg-corn-box" data-hg-corn ${cornOpen ? "open" : ""}>
+    <summary class="hg-corn-head">
+      <span class="hg-corn-ico">🏺</span>
+      <span class="hg-corn-title"><b>Cornucópia</b><small>${esc(sub)}</small></span>
+      <span class="hg-corn-meter" aria-hidden="true" title="${pct}% do estoque"><i style="width:${pct}%"></i></span>
+      <span class="hg-corn-act"><em class="when-closed">abrir</em><em class="when-open">recolher</em><i>▾</i></span>
+    </summary>
+    ${cornucopiaHtml(narr)}
+    <button type="button" class="hg-corn-close" data-hg-corn-close>▲ recolher a Cornucópia</button>
+  </details>`;
+}
+
+// painel do narrador: um menu só, com abas (presentes, eventos e histórico)
 function narratorTools(c){
   const auto = c.hgAuto || {};
   const hist = eventsOf();
-  return `<section class="hg-block hg-narr">
-    <h3>🎛️ Controles do narrador</h3>
-    <div class="hg-tool">
-      <b>🪂 Sortear presente de patrocinador</b>
-      <div class="hg-tool-row">
-        <select class="modal-select" data-hg-dropitem><option value="">item sorteado (erva, bebida ou alimento)</option>${SPONSOR_POOL.map((p) => `<option value="${p.key}">${esc(HE.itemInfo(p.key).name)}</option>`).join("")}</select>
-        <select class="modal-select" data-hg-droploc><option value="">local sorteado</option>${HE.dropLocations(locsOf()).map((l) => `<option value="${l.id}">${esc(l.name)}${l.region !== "cornucopia" ? ` (${esc(regionLabel(l.region))})` : ""}</option>`).join("")}</select>
-        <button class="btn-mini pz-use" data-hg-dropnow>🪂 soltar agora</button>
+  const liveNow = hist.filter(isLive);
+  const tab = ["presentes", "eventos", "historico"].includes(narrTab) ? narrTab : "presentes";
+  const tabBtn = (id, label) => `<button type="button" class="ctl-tab ${tab === id ? "on" : ""}" role="tab" data-ntab-btn="${id}">${label}</button>`;
+  const pane = (id, html) => `<div class="hg-ntab" data-ntab="${id}" ${tab === id ? "" : "hidden"}>${html}</div>`;
+  return `<details class="hg-block hg-narr" data-hg-narr ${narrOpen ? "open" : ""}>
+    <summary><h3>🎛️ Painel do narrador <small>${liveNow.length ? `${liveNow.length} evento${liveNow.length > 1 ? "s" : ""} ativo${liveNow.length > 1 ? "s" : ""} · ` : ""}presentes · eventos · histórico</small></h3></summary>
+    <div class="ctl-tabs" role="tablist">${tabBtn("presentes", "🪂 Presentes")}${tabBtn("eventos", `⚡ Eventos${liveNow.length ? ` (${liveNow.length})` : ""}`)}${tabBtn("historico", "📜 Histórico")}</div>
+
+    ${pane("presentes", `
+      <div class="nf-grid">
+        <label class="nf"><span>item</span><select class="modal-select" data-hg-dropitem><option value="">sorteado (erva, bebida ou comida)</option>${SPONSOR_POOL.map((p) => `<option value="${p.key}">${esc(HE.itemInfo(p.key).name)}</option>`).join("")}</select></label>
+        <label class="nf"><span>local</span><select class="modal-select" data-hg-droploc><option value="">sorteado</option>${HE.dropLocations(locsOf()).map((l) => `<option value="${l.id}">${esc(l.name)}${l.region !== "cornucopia" ? ` (${esc(regionLabel(l.region))})` : ""}</option>`).join("")}</select></label>
       </div>
-      <div class="hg-tool-row">
+      <button class="roll-btn nf-go" data-hg-dropnow><span class="roll-btn-text">🪂 SOLTAR PRESENTE AGORA</span></button>
+      <div class="nf-auto">
         <label class="hg-check"><input type="checkbox" data-hg-auto ${auto.on ? "checked" : ""}> sorteio automático a cada</label>
         <input type="number" class="damage-input" min="1" max="1440" value="${auto.everyMin || 60}" data-hg-everymin> <span>min</span>
         <button class="btn-mini" data-hg-autosave>salvar</button>
-        <small class="hg-hint">${auto.on ? `próximo drop: ${new Date(auto.nextAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Roda enquanto a sua aba estiver aberta.` : "desligado."}</small>
       </div>
-    </div>
-    <div class="hg-tool">
-      <b>⚡ Sortear evento da arena</b>
-      <div class="hg-tool-row">
-        <select class="modal-select" data-hg-evtype><option value="">evento sorteado</option>${ARENA_EVENTS.map((e) => `<option value="${e.id}">${e.ico} ${esc(e.name)}</option>`).join("")}</select>
-        <select class="modal-select" data-hg-evregion><option value="">região sorteada</option>${REGIONS.map((r) => `<option value="${r.id}">${r.label}</option>`).join("")}</select>
-        <input type="number" class="damage-input" min="1" max="240" data-hg-evmin placeholder="min" title="duração em minutos (vazio = padrão do evento)">
-        <button class="btn-mini pz-use" data-hg-evgo>⚡ lançar evento</button>
+      <small class="hg-hint">${auto.on ? `Próximo drop às ${new Date(auto.nextAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Roda enquanto a sua aba estiver aberta.` : "Sorteio automático desligado."}</small>`)}
+
+    ${pane("eventos", `
+      ${liveNow.length ? `<div class="nf-live">${liveNow.map((e) => { const ev = EVENT_BY_ID[e.type]; return ev ? `<div class="nf-live-row" style="--ev:${ev.color}"><span>${ev.ico} <b>${esc(ev.name)}</b> <small>${esc(regionLabel(e.region))}</small></span><span><button class="btn-mini pz-use" data-hg-apply="${e.id}">aplicar</button><button class="btn-mini" data-hg-endev="${e.id}">encerrar</button></span></div>` : ""; }).join("")}</div>` : ""}
+      <div class="nf-grid">
+        <label class="nf"><span>evento</span><select class="modal-select" data-hg-evtype><option value="">sorteado</option>${ARENA_EVENTS.map((e) => `<option value="${e.id}">${e.ico} ${esc(e.name)}</option>`).join("")}</select></label>
+        <label class="nf"><span>região</span><select class="modal-select" data-hg-evregion><option value="">sorteada</option>${REGIONS.map((r) => `<option value="${r.id}">${r.label}</option>`).join("")}</select></label>
+        <label class="nf nf-min"><span>minutos</span><input type="number" class="damage-input" min="1" max="240" data-hg-evmin placeholder="padrão" title="duração (vazio = padrão do evento)"></label>
       </div>
-    </div>
-    ${hist.length ? `<div class="hg-tool"><b>📜 Eventos recentes</b>${hist.slice(0, 6).map((e) => { const ev = EVENT_BY_ID[e.type]; return `<div class="hg-hist"><span>${ev ? ev.ico : "•"} ${esc(ev ? ev.name : e.type)} — ${esc(regionLabel(e.region))}</span><small>${isLive(e) ? "ativo" : "encerrado"}</small>${ev ? `<button class="btn-mini" data-hg-apply="${e.id}">aplicar</button>` : ""}</div>`; }).join("")}</div>` : ""}
-  </section>`;
+      <button class="roll-btn nf-go" data-hg-evgo><span class="roll-btn-text">⚡ LANÇAR EVENTO</span></button>`)}
+
+    ${pane("historico", hist.length ? hist.slice(0, 8).map((e) => { const ev = EVENT_BY_ID[e.type]; return `<div class="hg-hist"><span>${ev ? ev.ico : "•"} ${esc(ev ? ev.name : e.type)} <small>${esc(regionLabel(e.region))}</small></span><small>${isLive(e) ? "ativo" : "encerrado"}</small>${ev ? `<button class="btn-mini" data-hg-apply="${e.id}">aplicar</button>` : ""}</div>`; }).join("") : `<p class="hg-hint">nenhum evento ainda.</p>`)}
+  </details>`;
 }
 
 function guideHtml(){
@@ -358,6 +389,17 @@ function guideHtml(){
 // ============================================================
 function bind(host){
   bindClaims(host);
+  const cornBox = host.querySelector("[data-hg-corn]");
+  if (cornBox) cornBox.addEventListener("toggle", () => { cornOpen = cornBox.open; save("rl_corn_open", cornOpen ? "1" : "0"); });
+  const cornClose = host.querySelector("[data-hg-corn-close]");
+  if (cornClose) cornClose.addEventListener("click", () => { cornBox.open = false; if (cornBox.scrollIntoView) cornBox.scrollIntoView({ block: "center", behavior: "smooth" }); });
+  const narrBox = host.querySelector("[data-hg-narr]");
+  if (narrBox) narrBox.addEventListener("toggle", () => { narrOpen = narrBox.open; save("rl_narr_open", narrOpen ? "1" : "0"); });
+  host.querySelectorAll("[data-ntab-btn]").forEach((b) => b.addEventListener("click", () => {
+    narrTab = b.dataset.ntabBtn; save("rl_narr_tab", narrTab);
+    host.querySelectorAll("[data-ntab-btn]").forEach((x) => x.classList.toggle("on", x === b));
+    host.querySelectorAll("[data-ntab]").forEach((p) => { p.hidden = p.dataset.ntab !== narrTab; });
+  }));
   host.querySelectorAll("[data-hg-cat]").forEach((b) => b.addEventListener("click", () => { corn.cat = b.dataset.hgCat; refreshShelf(); }));
   const qi = host.querySelector("[data-hg-q]");
   if (qi) qi.addEventListener("input", () => { corn.q = qi.value; refreshShelf(); });

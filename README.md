@@ -435,3 +435,10 @@ O mapa fica em `hunger-map.js` e mostra a Cornucópia no centro e as regiões No
 - **Arrastar fichas (narrador):** arraste uma ficha para outra região (ou da bandeja "sem posição" para o mapa). O seletor "mover" do painel faz a mesma coisa sem arrastar. O jogador continua mudando a própria posição no campo "posição na arena" da ficha.
 - **Zoom e tela cheia:** botões − ⌂ + (e roda do mouse, pinça e arrastar o fundo no celular) e **⛶ tela cheia**, com contador de tributos e eventos ativos, para projetar na mesa. Enquanto o mapa está em tela cheia o painel da arena não é redesenhado.
 - **Filtros:** 👥 tributos, 🪂 presentes e 📍 locais (a escolha fica salva no navegador).
+
+### Menus do narrador mais enxutos e Cornucópia em destaque
+
+- **Controles da ficha em abas:** ❤️ Vida (ajuste rápido e valor exato na mesma tela), 🌀 Sanidade, 🩸/🏹 Estado (sangramento, infecção e munição) e ✨ Poderes (Percy Jackson). Só aparecem as abas que existem no sistema da campanha, e a aba escolhida é lembrada em cada ficha.
+- **Painel do narrador da arena** é um menu único, recolhido por padrão, com abas 🪂 Presentes, ⚡ Eventos (com os eventos ativos no topo, com botões aplicar/encerrar) e 📜 Histórico. Campos com rótulo em cima e botões de largura total para o celular. Abertura e aba ficam salvas no navegador.
+- **Cornucópia em destaque:** cartão dourado com ícone, estoque total ("100 de 100 itens"), barra de estoque e botão abrir/recolher. **Começa fechada** para não cansar a rolagem, lembra se você deixou aberta e tem um botão "▲ recolher a Cornucópia" no fim da lista. Fica logo abaixo dos presentes de patrocinadores, antes do mapa.
+- **Regras:** o painel começa recolhido no celular e as descrições longas ficam em 2 linhas (toque para ler tudo).
