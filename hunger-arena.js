@@ -29,6 +29,8 @@ const store = (k, d) => { try { const v = localStorage.getItem(k); return v === 
 let cornOpen = store("rl_corn_open", "0") === "1";
 let narrOpen = store("rl_narr_open", "0") === "1";
 let narrTab = store("rl_narr_tab", "presentes");
+let bqClosedEv = store("rl_bq_closed", "");      // banquete recolhido na tela (só para este usuário)
+let bqOpenEv = store("rl_bq_open", "");
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignora */ } };
 
 export function initArena(){
@@ -213,14 +215,29 @@ function bqCard(d){
 function banquetSection(dishes){
   if (!dishes.length) return "";
   const rec = eventsOf().find((e) => e.type === "ceia");
-  const foods = dishes.filter((d) => !(d.drink || (BANQUET_BY_ID[d.dishId] || {}).drink)), drinks = dishes.filter((d) => d.drink || (BANQUET_BY_ID[d.dishId] || {}).drink);
-  return `<section class="hg-block hg-banquet">
-    <header class="bq-head"><span class="bq-candle">🕯️</span><div><h3>Banquete da Última Ceia</h3><small>${rec ? `região ${esc(regionLabel(rec.region))} · ` : ""}oferecido pelos Idealizadores</small></div><span class="bq-candle">🕯️</span></header>
+  const evId = dishes[0].evId || (rec && rec.id) || "ceia";
+  const isDrink = (d) => d.drink || (BANQUET_BY_ID[d.dishId] || {}).drink;
+  const foods = dishes.filter((d) => !isDrink(d)), drinks = dishes.filter(isDrink);
+  const left = dishes.reduce((a, d) => a + Math.max(0, d.qty), 0), total = dishes.reduce((a, d) => a + (d.portions || d.qty || 0), 0);
+  const allOut = left <= 0;
+  // fechado se o usuário recolheu esse banquete (ou se acabou tudo e ele não o reabriu)
+  const closed = bqClosedEv === evId || (allOut && bqOpenEv !== evId);
+  return `<details class="hg-block hg-banquet" data-hg-bq data-ev="${esc(evId)}" ${closed ? "" : "open"}>
+    <summary class="bq-sum">
+      <span class="bq-candle">🕯️</span>
+      <div class="bq-sum-title"><h3>Banquete da Última Ceia</h3><small>${rec ? `região ${esc(regionLabel(rec.region))} · ` : ""}${allOut ? "todas as porções foram servidas" : `${left} de ${total} porções restantes`}</small></div>
+      <span class="bq-pill"><em class="when-closed">abrir</em><em class="when-open">recolher</em><i>▾</i></span>
+    </summary>
     <p class="bq-tag">Tudo parece delicioso e promete fortalecer. Mas nada na arena é de graça… e ninguém sabe o que há em cada porção.</p>
+    ${allOut ? `<p class="bq-over">🍽️ O banquete acabou: não sobrou nenhuma porção.</p>` : ""}
     <div class="bq-sec"><span>🍽️ Pratos</span></div>
     <div class="bq-grid">${foods.map(bqCard).join("")}</div>
     ${drinks.length ? `<div class="bq-sec"><span>🥂 Bebidas</span></div><div class="bq-grid">${drinks.map(bqCard).join("")}</div>` : ""}
-  </section>`;
+    <div class="bq-tools">
+      <button type="button" class="bq-close" data-hg-bq-close>▲ recolher o banquete</button>
+      ${ctx.isNarrator() ? `<button type="button" class="bq-remove" data-hg-bq-remove title="apaga o banquete para todos">🗑️ remover o banquete</button>` : ""}
+    </div>
+  </details>`;
 }
 
 // ---------- Cornucópia: prateleira com filtros e busca ----------
@@ -440,6 +457,18 @@ function bind(host){
   if (cornBox) cornBox.addEventListener("toggle", () => { cornOpen = cornBox.open; save("rl_corn_open", cornOpen ? "1" : "0"); });
   const cornClose = host.querySelector("[data-hg-corn-close]");
   if (cornClose) cornClose.addEventListener("click", () => { cornBox.open = false; if (cornBox.scrollIntoView) cornBox.scrollIntoView({ block: "center", behavior: "smooth" }); });
+  const bq = host.querySelector("[data-hg-bq]");
+  if (bq) {
+    bq.addEventListener("toggle", () => {
+      const ev = bq.dataset.ev;
+      if (bq.open) { bqOpenEv = ev; bqClosedEv = ""; } else { bqClosedEv = ev; bqOpenEv = ""; }
+      save("rl_bq_closed", bqClosedEv); save("rl_bq_open", bqOpenEv);
+    });
+    const bc = bq.querySelector("[data-hg-bq-close]");
+    if (bc) bc.addEventListener("click", () => { bq.open = false; if (bq.scrollIntoView) bq.scrollIntoView({ block: "center", behavior: "smooth" }); });
+    const br = bq.querySelector("[data-hg-bq-remove]");
+    if (br) br.addEventListener("click", removeBanquet);
+  }
   const narrBox = host.querySelector("[data-hg-narr]");
   if (narrBox) narrBox.addEventListener("toggle", () => { narrOpen = narrBox.open; save("rl_narr_open", narrOpen ? "1" : "0"); });
   host.querySelectorAll("[data-ntab-btn]").forEach((b) => b.addEventListener("click", () => {
@@ -533,6 +562,19 @@ async function doDrop(key, locId, source){
   await ctx.api.createDrop(cid(), { key: k, kind: "item", name: info.name, qty: 1, locId: loc.id, locName: loc.name, region: loc.region, source: "sponsor", hidden: false });
   ctx.log("🪂", `<b>PRESENTE DE PATROCINADOR!</b> Um paraquedas prateado desce com <b>${esc(info.name)}</b> em <b>${esc(loc.name)}</b>${loc.region !== "cornucopia" ? ` (região ${esc(regionLabel(loc.region))})` : ""}. Corra para reivindicar!`);
   return loc;
+}
+
+// o narrador tira o banquete da tela de todos quando quiser (os efeitos já aplicados nas fichas continuam)
+async function removeBanquet(){
+  const dishes = data.drops.filter((d) => d.kind === "dish");
+  if (!dishes.length) return;
+  const left = dishes.reduce((a, d) => a + Math.max(0, d.qty), 0);
+  if (!confirm(`Remover o banquete da Última Ceia?\n\n${left ? `Ainda há ${left} porções que ninguém comeu: elas somem para todos.` : "Todas as porções já foram servidas."}\nOs efeitos já aplicados nas fichas continuam, e os antídotos escondidos não são afetados.`)) return;
+  try {
+    for (const d of dishes) await ctx.api.deleteDrop(cid(), d.id);
+    ctx.log("🧹", `<b>${esc(ctx.handle())}</b> mandou recolher o <b>banquete</b>: a mesa foi levada pelos Idealizadores.`);
+    toast("🧹 Banquete removido.");
+  } catch (e) { err(errMsg(e)); }
 }
 
 // ---------- fome e sede de todas as fichas ----------

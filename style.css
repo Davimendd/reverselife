@@ -4278,3 +4278,30 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
   .bq-modal-dish{ flex-direction:column; text-align:center; }
 }
 @media (prefers-reduced-motion: reduce){ .bq-candle, .bq-card.hot .steam, .bq-modal-dish.hot .steam{ animation:none; } }
+
+/* banquete recolhível e removível */
+.hg-banquet > summary{ list-style:none; cursor:pointer; }
+.hg-banquet > summary::-webkit-details-marker{ display:none; }
+.bq-sum{ display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+.bq-sum-title{ flex:1; min-width:0; text-align:center; }
+.bq-sum-title h3{ margin:0; justify-content:center; font-family:var(--disp); font-size:1.1rem; letter-spacing:.18em; text-transform:uppercase; color:#ffe9a0; text-shadow:0 0 18px rgba(212,175,55,.5); }
+.bq-sum-title small{ display:block; margin-top:2px; color:#b9a97a; font-size:.7rem; letter-spacing:.05em; }
+.bq-pill{ display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid #b8902c; background:rgba(0,0,0,.4); color:#ffe9a0; font-family:var(--mono); font-size:.7rem; white-space:nowrap; }
+.bq-pill em{ font-style:normal; }
+.bq-pill i{ font-style:normal; transition:transform .2s; }
+.hg-banquet[open] .bq-pill i{ transform:rotate(180deg); }
+.bq-pill .when-open, .hg-banquet[open] .bq-pill .when-closed{ display:none; }
+.hg-banquet[open] .bq-pill .when-open{ display:inline; }
+.hg-banquet:not([open]){ padding-bottom:10px; }
+.hg-banquet:not([open]) .bq-sum{ margin-bottom:0; }
+.bq-over{ margin:8px 0; padding:10px; text-align:center; border:1px dashed #b8902c; border-radius:8px; color:#e6c866; font-size:.84rem; background:rgba(0,0,0,.35); }
+.bq-tools{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.bq-close, .bq-remove{ flex:1 1 180px; padding:10px; cursor:pointer; text-align:center; font-family:var(--mono); font-size:.76rem; letter-spacing:.06em; border-radius:6px; }
+.bq-close{ color:#ffe9a0; background:rgba(0,0,0,.4); border:1px dashed #b8902c; }
+.bq-close:hover{ background:rgba(212,175,55,.14); }
+.bq-remove{ color:#ffb0a0; background:rgba(60,10,10,.55); border:1px solid #7a2a22; }
+.bq-remove:hover{ background:rgba(110,20,16,.7); }
+@media (max-width:520px){
+  .bq-sum{ gap:8px; } .bq-sum-title h3{ font-size:.9rem; letter-spacing:.1em; }
+  .bq-sum > .bq-candle{ display:none; }
+}

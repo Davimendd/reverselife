@@ -332,7 +332,7 @@ export const ARENA_EVENTS = [
       "Este é o único evento que NÃO causa dano de sanidade.",
     ],
     mech: [
-      "🍽️ Ao iniciar, o banquete aparece para todos com 10 pratos e 6 bebidas (3 a 4 porções de cada). A cura é pequena (2% a 8%) e cada item tem um bônus próprio.",
+      "🍽️ Ao iniciar, o banquete aparece para todos com 10 pratos e 6 bebidas (3 a 4 porções de cada). A cura é pequena (2% a 8%) e cada item tem um bônus próprio que dura de 2 a 4 horas.",
       "☠️ Chance de veneno por porção: cerca de 32%, sorteada ao comer. Pequeno: 5 HP + náuseas (-1 Vigor, 30 min). Médio: 10 HP + intoxicação (-2 Vigor e Força, 1 h) + 5 HP a cada 10 min por 30 min. Grande: 15 HP + envenenamento severo (-3 Vigor e Força, alucinações) + 8 HP a cada 5 min, e só o Antídoto cura.",
       "💉 O Antídoto fica escondido em 2 locais da arena. O narrador revela quando alguém o encontrar.",
       "👀 Quem passa mal pode alertar os outros, mas ninguém tem como saber qual porção estava envenenada.",
@@ -448,23 +448,23 @@ export const PLANT_BY_ID = Object.fromEntries(PLANTS.map((p) => [p.id, p]));
 const buff = (l, min, m, tag) => ({ l, min, m, ...(tag ? { tag } : {}) });
 export const BANQUET_MENU = [
   // pratos
-  { id: "pernil", name: "Pernil assado com mel", ico: "🍖", heal: 6, portions: 3, hot: true, bonus: { text: "Energia de lutador: +1 Força por 30 min", fx: buff("Energia de lutador (+1 Força)", 30, { forca: 1 }) } },
+  { id: "pernil", name: "Pernil assado com mel", ico: "🍖", heal: 6, portions: 3, hot: true, bonus: { text: "Energia de lutador: +1 Força por 3 h", fx: buff("Energia de lutador (+1 Força)", 180, { forca: 1 }) } },
   { id: "torta", name: "Torta de maçã e canela", ico: "🥧", heal: 4, portions: 3, bonus: { text: "Doce conforto: -8% de sanidade", sanity: -8 } },
-  { id: "sopa", name: "Sopa cremosa de cogumelos", ico: "🍲", heal: 5, portions: 3, hot: true, bonus: { text: "Aquecido por 30 min (como o cobertor térmico)", fx: buff("Aquecido (sopa)", 30, null, "aquecido") } },
+  { id: "sopa", name: "Sopa cremosa de cogumelos", ico: "🍲", heal: 5, portions: 3, hot: true, bonus: { text: "Aquecido por 2 h (como o cobertor térmico)", fx: buff("Aquecido (sopa)", 120, null, "aquecido") } },
   { id: "pao", name: "Pão trançado quente", ico: "🥖", heal: 3, portions: 4, hot: true, bonus: { text: "Pão fresco: recupera toda a sede", thirst: true } },
   { id: "pudim", name: "Pudim de chocolate", ico: "🍮", heal: 5, portions: 3, bonus: { text: "Chocolate: -10% de sanidade", sanity: -10 } },
-  { id: "peixe", name: "Peixe grelhado com limão", ico: "🐟", heal: 4, portions: 3, hot: true, bonus: { text: "Limão: protege contra infecção por 1 h", fx: buff("Desinfetado (limão)", 60, null, "antisseptico") } },
+  { id: "peixe", name: "Peixe grelhado com limão", ico: "🐟", heal: 4, portions: 3, hot: true, bonus: { text: "Limão: protege contra infecção por 4 h", fx: buff("Desinfetado (limão)", 240, null, "antisseptico") } },
   { id: "cordeiro", name: "Cordeiro com ervas finas", ico: "🍗", heal: 7, portions: 3, hot: true, bonus: { text: "Ervas finas: estanca o sangramento", stopBleed: true } },
-  { id: "salada", name: "Salada de frutas do Capitólio", ico: "🍓", heal: 3, portions: 4, bonus: { text: "Vitaminas: +1 Vigor por 30 min", fx: buff("Vitaminas (+1 Vigor)", 30, { vigor: 1 }) } },
-  { id: "faisao", name: "Faisão recheado", ico: "🦃", heal: 8, portions: 3, hot: true, bonus: { text: "Banquete de rei: +1 Carisma por 30 min", fx: buff("Banquete de rei (+1 Carisma)", 30, { carisma: 1 }) } },
-  { id: "bolo", name: "Bolo de mel e nozes", ico: "🍰", heal: 5, portions: 3, bonus: { text: "Açúcar: +1 Agilidade por 20 min", fx: buff("Açúcar (+1 Agilidade)", 20, { agilidade: 1 }) } },
+  { id: "salada", name: "Salada de frutas do Capitólio", ico: "🍓", heal: 3, portions: 4, bonus: { text: "Vitaminas: +1 Vigor por 3 h", fx: buff("Vitaminas (+1 Vigor)", 180, { vigor: 1 }) } },
+  { id: "faisao", name: "Faisão recheado", ico: "🦃", heal: 8, portions: 3, hot: true, bonus: { text: "Banquete de rei: +1 Carisma por 4 h", fx: buff("Banquete de rei (+1 Carisma)", 240, { carisma: 1 }) } },
+  { id: "bolo", name: "Bolo de mel e nozes", ico: "🍰", heal: 5, portions: 3, bonus: { text: "Açúcar: +1 Agilidade por 2 h", fx: buff("Açúcar (+1 Agilidade)", 120, { agilidade: 1 }) } },
   // bebidas
-  { id: "vinho", name: "Vinho dourado do Capitólio", ico: "🍷", drink: true, heal: 2, portions: 4, bonus: { text: "Coragem líquida: +1 Carisma por 20 min e -10% de sanidade", sanity: -10, fx: buff("Coragem líquida (+1 Carisma)", 20, { carisma: 1 }) } },
+  { id: "vinho", name: "Vinho dourado do Capitólio", ico: "🍷", drink: true, heal: 2, portions: 4, bonus: { text: "Coragem líquida: +1 Carisma por 2 h e -10% de sanidade", sanity: -10, fx: buff("Coragem líquida (+1 Carisma)", 120, { carisma: 1 }) } },
   { id: "suco", name: "Suco de frutas geladas", ico: "🧃", drink: true, heal: 3, portions: 4, bonus: { text: "Refrescante: recupera toda a sede", thirst: true } },
   { id: "cha", name: "Chá calmante de ervas", ico: "🍵", drink: true, hot: true, heal: 4, portions: 4, bonus: { text: "Calmante: -12% de sanidade", sanity: -12 } },
-  { id: "nectar", name: "Néctar dos Idealizadores", ico: "🍯", drink: true, heal: 2, portions: 3, bonus: { text: "Energia dourada: +1 Força e +1 Agilidade por 15 min", fx: buff("Néctar (+1 Força e Agilidade)", 15, { forca: 1, agilidade: 1 }) } },
-  { id: "agua", name: "Água gelada com hortelã", ico: "🫗", drink: true, heal: 2, portions: 4, bonus: { text: "Gelada: recupera a sede e dá +1 Vigor por 20 min", thirst: true, fx: buff("Hortelã (+1 Vigor)", 20, { vigor: 1 }) } },
-  { id: "chocolate", name: "Chocolate quente", ico: "☕", drink: true, hot: true, heal: 4, portions: 4, bonus: { text: "Aquecido por 30 min e -6% de sanidade", sanity: -6, fx: buff("Aquecido (chocolate quente)", 30, null, "aquecido") } },
+  { id: "nectar", name: "Néctar dos Idealizadores", ico: "🍯", drink: true, heal: 2, portions: 3, bonus: { text: "Energia dourada: +1 Força e +1 Agilidade por 2 h", fx: buff("Néctar (+1 Força e Agilidade)", 120, { forca: 1, agilidade: 1 }) } },
+  { id: "agua", name: "Água gelada com hortelã", ico: "🫗", drink: true, heal: 2, portions: 4, bonus: { text: "Gelada: recupera a sede e dá +1 Vigor por 2 h", thirst: true, fx: buff("Hortelã (+1 Vigor)", 120, { vigor: 1 }) } },
+  { id: "chocolate", name: "Chocolate quente", ico: "☕", drink: true, hot: true, heal: 4, portions: 4, bonus: { text: "Aquecido por 2 h e -6% de sanidade", sanity: -6, fx: buff("Aquecido (chocolate quente)", 120, null, "aquecido") } },
 ];
 export const BANQUET_BY_ID = Object.fromEntries(BANQUET_MENU.map((d) => [d.id, d]));
 export const BANQUET_BY_NAME = Object.fromEntries(BANQUET_MENU.map((d) => [d.name, d]));

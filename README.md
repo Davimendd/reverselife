@@ -457,3 +457,9 @@ O mapa fica em `hunger-map.js` e mostra a Cornucópia no centro e as regiões No
 - **Cardápio:** 10 pratos e 6 bebidas (3 a 4 porções de cada), todos anunciando a mesma coisa: uma **cura pequena (2% a 8% de vida)** e um **bônus próprio**. Exemplos: Pernil (+6%, +1 Força por 30 min), Sopa (+5%, aquecido), Cordeiro (+7%, estanca sangramento), Faisão (+8%, +1 Carisma), Torta e Pudim (-8% e -10% de sanidade), Suco (recupera a sede), Vinho (+1 Carisma e -10% de sanidade), Néctar (+1 Força e Agilidade) e mais.
 - **A isca:** a porção envenenada mostra o mesmo "+X% de vida e bônus", mas **não dá nenhum dos dois**: aplica o veneno. Quem come vê "Delicioso…" e só depois de alguns segundos "Algo está errado". Mesmo envenenada, a porção mata a fome (ou a sede).
 - **Visual:** mesa de banquete com velas, pratos em círculo com vapor nos quentes, cura em verde, bônus em dourado, porções em pontinhos e seções "Pratos" e "Bebidas". Ao escolher, abre um cartão do prato e, embaixo, os cards das suas fichas.
+
+### Banquete: bônus longos e como tirá-lo da tela
+
+- **Duração dos bônus das comidas e bebidas:** agora de **2 a 4 horas** (ex.: Pernil e Salada 3 h, Faisão e Peixe 4 h, Sopa, Bolo, Vinho, Néctar, Água e Chocolate quente 2 h). O tempo aparece em horas no cronômetro da ficha (ex.: "3h 59m"). Os efeitos do veneno continuam com os tempos de antes.
+- **Recolher na tela (todos):** o banquete é um bloco que abre e fecha, com o botão "recolher o banquete" no fim. A escolha é lembrada por usuário e vale para aquele banquete (um novo banquete abre de novo). Quando todas as porções acabam, ele aparece sozinho recolhido, com o aviso "O banquete acabou", e pode ser reaberto.
+- **Remover para todos (narradores):** o botão **🗑️ remover o banquete** apaga a mesa da tela de todo mundo (com confirmação), registra no histórico e não mexe nos efeitos já aplicados nas fichas nem nos antídotos escondidos.
