@@ -7,7 +7,7 @@
 
 import { D20_TESTS, maxDamageOf, carryCapacity, itemsCarried } from "./rules.js";
 import { REGIONS, REGION_BY_ID, CORNUCOPIA, regionLabel, WEAPONS, SUPPLIES, SPONSOR_POOL, THREAT_BY_ID, DISTRICT_BY_N } from "./hunger-data.js";
-import { ARENA_EVENTS, EVENT_BY_ID, PLANTS, ZONES, buildBanquet, poisonResult, DISHES } from "./hunger-events.js";
+import { ARENA_EVENTS, EVENT_BY_ID, PLANTS, ZONES, buildBanquet, poisonResult, rollPoison, goodDishResult, BANQUET_BY_ID, BANQUET_BY_NAME } from "./hunger-events.js";
 import * as HE from "./hunger-engine.js";
 import { getCtx, toast, openModal, closeModal, modalBar, errMsg, hungerItemMeta, setTributeRegion } from "./hunger.js";
 import { esc, fmtMs } from "./percy.js";
@@ -112,7 +112,7 @@ export function renderArena(){
   const now = Date.now();
   const live = eventsOf().filter(isLive);
   const sponsors = data.drops.filter((d) => d.source !== "ceia" && !d.hidden && d.qty > 0);
-  const dishes = data.drops.filter((d) => d.kind === "dish" && d.qty > 0);
+  const dishes = data.drops.filter((d) => d.kind === "dish");
   const hidden = narr ? data.drops.filter((d) => d.hidden && d.qty > 0) : [];
 
   host.innerHTML = `
@@ -133,11 +133,7 @@ export function renderArena(){
         <div data-hg-map-slot></div>
       </details>
 
-      ${dishes.length || (narr && eventsOf().some((e) => e.type === "ceia" && !e.endedAt)) ? `<section class="hg-block hg-banquet">
-        <h3>🍽️ Banquete da Última Ceia <small>${esc(regionLabel(((eventsOf().find((e) => e.type === "ceia") || {}).region)))}</small></h3>
-        <p class="hg-hint">Um banquete dos Idealizadores. Nada na arena é de graça…</p>
-        <div class="hg-loot">${dishes.map((d) => dishRow(d, narr)).join("") || `<p class="empty-state">o banquete acabou.</p>`}</div>
-      </section>` : ""}
+      ${banquetSection(dishes)}
 
       ${hidden.length ? `<section class="hg-block hg-hidden"><h3>🕵️ Escondidos (só o narrador vê)</h3><div class="hg-loot">${hidden.map((d) => `
         <div class="hg-loot-row"><span class="hg-loot-ico">${HE.itemInfo(d.key).ico}</span><div class="hg-loot-info"><b>${esc(d.name)}</b><small>${esc(d.locName || "")} · ${esc(regionLabel(d.region))} · x${d.qty}</small></div>
@@ -200,13 +196,31 @@ function lootRow(d, narr){
   </div>`;
 }
 
-function dishRow(d, narr){
-  const lv = { pequeno: "☠ veneno pequeno", medio: "☠ veneno médio", grande: "☠ veneno GRANDE" };
-  return `<div class="hg-loot-row">
-    <span class="hg-loot-ico">${esc(d.ico || "🍽️")}</span>
-    <div class="hg-loot-info"><b>${esc(d.name)}</b><small>porções: ${d.qty}</small>${narr ? `<small class="hg-poison ${d.poison ? "bad" : "ok"}">${d.poison ? lv[d.poison] : "seguro"} (só você vê)</small>` : ""}</div>
-    <button class="btn-mini pz-use" data-hg-eat="${d.id}">comer</button>
-  </div>`;
+// ---------- banquete da Última Ceia ----------
+function bqCard(d){
+  const meta = BANQUET_BY_ID[d.dishId] || BANQUET_BY_NAME[d.name] || {};
+  const heal = d.heal ?? meta.heal, bonus = d.bonus || (meta.bonus && meta.bonus.text) || "";
+  const tot = d.portions || meta.portions || d.qty || 1, out = d.qty <= 0;
+  const dots = Array.from({ length: tot }, (_, i) => `<i class="${i < d.qty ? "on" : ""}"></i>`).join("");
+  return `<article class="bq-card ${d.hot || meta.hot ? "hot" : ""} ${out ? "out" : ""}">
+    <div class="bq-plate"><span class="bq-ico">${esc(d.ico || meta.ico || "🍽️")}</span><i class="steam"></i><i class="steam s2"></i><i class="steam s3"></i></div>
+    <b class="bq-name">${esc(d.name)}</b>
+    ${heal ? `<span class="bq-heal" title="cura anunciada">💚 +${heal}% de vida</span>` : ""}
+    ${bonus ? `<p class="bq-bonus">✨ ${esc(bonus)}</p>` : ""}
+    <div class="bq-foot"><span class="hg-dots" title="${d.qty} de ${tot} porções">${dots}</span><button class="btn-mini pz-use" data-hg-eat="${d.id}" ${out ? "disabled" : ""}>${out ? "acabou" : (d.drink ? "beber" : "comer")}</button></div>
+  </article>`;
+}
+function banquetSection(dishes){
+  if (!dishes.length) return "";
+  const rec = eventsOf().find((e) => e.type === "ceia");
+  const foods = dishes.filter((d) => !(d.drink || (BANQUET_BY_ID[d.dishId] || {}).drink)), drinks = dishes.filter((d) => d.drink || (BANQUET_BY_ID[d.dishId] || {}).drink);
+  return `<section class="hg-block hg-banquet">
+    <header class="bq-head"><span class="bq-candle">🕯️</span><div><h3>Banquete da Última Ceia</h3><small>${rec ? `região ${esc(regionLabel(rec.region))} · ` : ""}oferecido pelos Idealizadores</small></div><span class="bq-candle">🕯️</span></header>
+    <p class="bq-tag">Tudo parece delicioso e promete fortalecer. Mas nada na arena é de graça… e ninguém sabe o que há em cada porção.</p>
+    <div class="bq-sec"><span>🍽️ Pratos</span></div>
+    <div class="bq-grid">${foods.map(bqCard).join("")}</div>
+    ${drinks.length ? `<div class="bq-sec"><span>🥂 Bebidas</span></div><div class="bq-grid">${drinks.map(bqCard).join("")}</div>` : ""}
+  </section>`;
 }
 
 // ---------- Cornucópia: prateleira com filtros e busca ----------
@@ -713,39 +727,59 @@ function openEat(dropId){
   const d = data.drops.find((x) => x.id === dropId);
   if (!d) return;
   const list = ownChars();
-  if (!list.length) { toast("⚠ Você precisa de uma ficha sua para comer no banquete."); return; }
+  if (!list.length) { toast("⚠ Você precisa de uma ficha sua para participar do banquete."); return; }
+  const dish = BANQUET_BY_ID[d.dishId] || BANQUET_BY_NAME[d.name] || { name: d.name, ico: d.ico, heal: d.heal || 0, bonus: { text: d.bonus || "" }, drink: d.drink };
+  const verb = dish.drink ? "beber" : "comer";
   let sel = lastPick.eat && list.some((c) => c.id === lastPick.eat) ? lastPick.eat : (list.length === 1 ? list[0].id : null);
   const draw = () => {
     const m = openModal(`${modalBar("/bin/banquete")}<div class="modal-body">
-      <h3 class="pz-modal-title">${esc(d.ico || "🍽️")} ${esc(d.name)}</h3>
-      <p class="modal-rules">Um prato dos Idealizadores. Cheira bem… mas nada na arena é de graça.</p>
-      <span class="modal-label">quem vai comer (suas fichas)</span>
+      <div class="bq-modal-dish ${dish.hot ? "hot" : ""}">
+        <div class="bq-plate big"><span class="bq-ico">${esc(dish.ico || "🍽️")}</span><i class="steam"></i><i class="steam s2"></i><i class="steam s3"></i></div>
+        <div>
+          <h3 class="pz-modal-title">${esc(dish.name)}</h3>
+          ${dish.heal ? `<span class="bq-heal">💚 +${dish.heal}% de vida</span>` : ""}
+          ${dish.bonus && dish.bonus.text ? `<p class="bq-bonus">✨ ${esc(dish.bonus.text)}</p>` : ""}
+          <small class="hg-hint">${dish.drink ? "Uma bebida" : "Um prato"} dos Idealizadores. Cheira bem… mas ninguém garante que esteja limpo.</small>
+        </div>
+      </div>
+      <span class="modal-label">quem vai ${verb} (suas fichas)</span>
       <div class="hg-pick-grid" role="group">${list.map((c) => pickCard(c, { selected: sel === c.id, reason: (c.damage || 0) >= maxDamageOf(c) ? "caiu na arena" : "" })).join("")}</div>
       <p class="modal-error" data-hg-err></p>
-      <button class="roll-btn" data-hg-go><span class="roll-btn-text">COMER</span></button></div>`, "hg-claim-card");
+      <button class="roll-btn" data-hg-go><span class="roll-btn-text">${verb.toUpperCase()}</span></button></div>`, "hg-claim-card");
     m.querySelectorAll("[data-pc]").forEach((b) => b.addEventListener("click", () => { const c = list.find((x) => x.id === b.dataset.pc); if ((c.damage || 0) >= maxDamageOf(c)) return; sel = c.id; draw(); }));
     m.querySelector("[data-hg-go]").addEventListener("click", async (ev) => {
       const btn = ev.currentTarget, e = m.querySelector("[data-hg-err]");
-      if (!sel) { e.textContent = "escolha qual ficha vai comer."; return; }
+      if (!sel) { e.textContent = `escolha qual ficha vai ${verb}.`; return; }
       const ch = list.find((c) => c.id === sel);
       btn.disabled = true;
-      let res = null, ap = null;
+      let res = null, ap = null, level = null;
       try {
         await ctx.api.claimLoot(cid(), {
           col: "drops", id: dropId, key: d.key, characterId: sel,
           fn: (charData, src) => {
             const now = Date.now();
-            res = src.poison ? poisonResult(src.poison, src.evId || "") : { dmg: 0, fx: [], lines: [] };
+            level = rollPoison();                                            // o veneno é sorteado AGORA: ninguém sabia antes
+            res = level ? poisonResult(level, src.evId || "") : goodDishResult(dish, src.evId || "");
             res.src = "A Última Ceia";
             ap = HE.applyResult(charData, res, now);
-            return { ...ap.patch, hunger: 3 };
+            const patch = { ...ap.patch };
+            if (dish.drink) patch.thirst = 3; else patch.hunger = 3;           // sacia mesmo quando está envenenado
+            if (!level && res.thirstFull) patch.thirst = 3;
+            if (!level && res.stopBleed && charData.bleeding) patch.bleeding = null;
+            return patch;
           },
         });
         lastPick.eat = sel;
         closeModal();
-        ctx.log("🍽️", `<b>${esc(ch.fullName)}</b> comeu <b>${esc(d.name)}</b> do banquete.`);
-        if (res && res.fx && res.fx.length) { ctx.log("🤢", `<b>${esc(ch.fullName)}</b> começa a passar mal… ${esc(res.lines.join(" "))}`); toast("🤢 Algo está errado com esse prato…"); }
-        else toast("😋 Delicioso. Fome saciada.");
+        const who = `<b>${esc(ch.fullName)}</b>`;
+        ctx.log(dish.drink ? "🥂" : "🍽️", `${who} ${dish.drink ? "bebeu" : "comeu"} <b>${esc(dish.name)}</b> do banquete.`);
+        if (level) {
+          toast("😋 Delicioso…");                                            // finge que era bom
+          setTimeout(() => { toast("🤢 Algo está errado com essa porção…"); ctx.log("🤢", `${who} começa a passar mal… ${esc(res.lines.join(" "))}`); }, 3500);
+        } else {
+          toast(`😋 ${esc(ch.fullName)}: +${dish.heal}% de vida${dish.bonus && dish.bonus.text ? ` · ${esc(dish.bonus.text)}` : ""}`);
+          ctx.log("💚", `${who} se sente revigorado: ${esc(res.lines.join(" "))}`);
+        }
       } catch (er) { e.textContent = errMsg(er); btn.disabled = false; }
     });
   };
@@ -771,15 +805,15 @@ async function startEvent(type, region, minutes){
     ctx.log("🐇", `<b>${ev.spawn.n} ${esc(T.fullName)}s</b> foram soltos na arena e caçam os tributos. Veja em <b>Ameaças</b>.`);
   }
   if (ev.banquet) {
-    const dishes = buildBanquet();
-    for (const d of dishes) await ctx.api.createDrop(cid(), { key: "banquete", kind: "dish", name: d.name, ico: d.ico, qty: d.qty, poison: d.poison, evId: rec.id, locId: "ceia", locName: "Banquete", region, source: "ceia", hidden: false });
+    // o cardápio todo vai para a mesa; o veneno NÃO é definido aqui: é sorteado quando alguém come
+    for (const d of buildBanquet()) await ctx.api.createDrop(cid(), { key: "banquete", kind: "dish", dishId: d.id, name: d.name, ico: d.ico, drink: !!d.drink, hot: !!d.hot, heal: d.heal, bonus: d.bonusText, qty: d.portions, portions: d.portions, evId: rec.id, locId: "ceia", locName: "Banquete", region, source: "ceia", hidden: false });
     const locs = HE.dropLocations(locsOf()).filter((l) => l.id !== "cornucopia");
     const pool = locs.length ? locs : HE.dropLocations(locsOf());
     for (let i = 0; i < 2; i++) {
       const l = pool[Math.floor(Math.random() * pool.length)];
       await ctx.api.createDrop(cid(), { key: "antidoto", kind: "item", name: "Antídoto", qty: 1, locId: l.id, locName: l.name, region: l.region, source: "antidoto", hidden: true, evId: rec.id });
     }
-    ctx.log("🍽️", `Um <b>banquete</b> foi servido na região <b>${esc(regionLabel(region))}</b>. Os Idealizadores prometem… mas ninguém sabe o que há nos pratos.`);
+    ctx.log("🍽️", `Um <b>banquete</b> foi servido na região <b>${esc(regionLabel(region))}</b>: pratos e bebidas que prometem fortalecer. Os Idealizadores sorriem… e ninguém sabe o que há em cada porção.`);
   }
   openApply(rec.id);
 }

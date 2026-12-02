@@ -324,19 +324,20 @@ export const ARENA_EVENTS = [
 
   // ---------------------------------------------------------------- A Última Ceia
   { id: "ceia", name: "A Última Ceia", ico: "🍽️", color: "#d4af37", durationMin: 60, sanity: 0, banquet: true,
-    desc: "Um banquete será dado aos jogadores como forma de recompensa: eles poderiam cessar fogo por instantes e se deliciarem com as melhores comidas oferecidas pelos fornecedores dos jogos. Porém, tudo tem um \"a mais\": as comidas estarão envenenadas com venenos de pequena escala a grande escala (sorteado quais alimentos serão), onde a cura estará na arena de maneira discreta.",
+    desc: "Um banquete será dado aos jogadores como forma de recompensa: eles poderiam cessar fogo por instantes e se deliciarem com as melhores comidas e bebidas oferecidas pelos fornecedores dos jogos. Porém, tudo tem um \"a mais\": parte da comida estará envenenada, com venenos de pequena escala a grande escala, e a cura estará na arena de maneira discreta.",
     cons: [
-      "Os jogadores apresentam náuseas, vômitos, dores de cabeça, alucinações e fraquezas.",
-      "Podem até mesmo morrer se não tiverem a sorte de achar o antídoto.",
+      "Todos os pratos e bebidas parecem ótimos: mostram um pouco de cura de vida e um bônus.",
+      "Mas cada porção pode estar envenenada, e isso é sorteado na hora em que alguém come: ninguém sabe antes, nem o narrador.",
+      "Quem come uma porção envenenada não recebe a cura nem o bônus: sente náuseas, vômitos, dores de cabeça, alucinações e fraqueza, e pode morrer se não achar o antídoto.",
       "Este é o único evento que NÃO causa dano de sanidade.",
     ],
     mech: [
-      "🍽️ Ao iniciar, o banquete aparece para todos com os pratos (o veneno de cada prato fica escondido; só o narrador vê).",
-      "☠️ Veneno pequeno: 5 HP + náuseas (-1 Vigor, 30 min). Médio: 10 HP + intoxicação (-2 Vigor e Força, 1 h) + 5 HP a cada 10 min por 30 min. Grande: 15 HP + envenenamento severo (-3 Vigor e Força, alucinações) + 8 HP a cada 5 min — só o Antídoto cura.",
+      "🍽️ Ao iniciar, o banquete aparece para todos com 10 pratos e 6 bebidas (3 a 4 porções de cada). A cura é pequena (2% a 8%) e cada item tem um bônus próprio.",
+      "☠️ Chance de veneno por porção: cerca de 32%, sorteada ao comer. Pequeno: 5 HP + náuseas (-1 Vigor, 30 min). Médio: 10 HP + intoxicação (-2 Vigor e Força, 1 h) + 5 HP a cada 10 min por 30 min. Grande: 15 HP + envenenamento severo (-3 Vigor e Força, alucinações) + 8 HP a cada 5 min, e só o Antídoto cura.",
       "💉 O Antídoto fica escondido em 2 locais da arena. O narrador revela quando alguém o encontrar.",
-      "⛔ O tributo escolhe o prato e come. Só o narrador sabe se estava envenenado.",
+      "👀 Quem passa mal pode alertar os outros, mas ninguém tem como saber qual porção estava envenenada.",
     ],
-    resolve(c, o){ const r = newRes(); r.lines.push("A Última Ceia não ataca direto: os tributos escolhem os pratos do banquete."); return r; },
+    resolve(c, o){ const r = newRes(); r.lines.push("A Última Ceia não ataca direto: os tributos escolhem os pratos e as bebidas do banquete."); return r; },
   },
 
   // ---------------------------------------------------------------- Bomba Aérea
@@ -442,21 +443,55 @@ export const PLANTS = [
 export const PLANT_BY_ID = Object.fromEntries(PLANTS.map((p) => [p.id, p]));
 
 // ---------------------------------------------------------------- banquete da Última Ceia
-export const DISHES = [
-  { name: "Pernil assado com mel", ico: "🍖" }, { name: "Torta de maçã e canela", ico: "🥧" },
-  { name: "Sopa cremosa de cogumelos", ico: "🍲" }, { name: "Pão trançado quente", ico: "🥖" },
-  { name: "Pudim de chocolate", ico: "🍮" }, { name: "Peixe grelhado com limão", ico: "🐟" },
-  { name: "Cordeiro com ervas finas", ico: "🍗" }, { name: "Salada de frutas do Capitólio", ico: "🍓" },
-  { name: "Faisão recheado", ico: "🦃" }, { name: "Bolo de mel e nozes", ico: "🍰" },
+// heal = % de vida (pouca) e bonus = efeito próprio. Tudo isso é anunciado para TODAS as porções,
+// mas só vale se a porção não estiver envenenada (isso é sorteado na hora de comer).
+const buff = (l, min, m, tag) => ({ l, min, m, ...(tag ? { tag } : {}) });
+export const BANQUET_MENU = [
+  // pratos
+  { id: "pernil", name: "Pernil assado com mel", ico: "🍖", heal: 6, portions: 3, hot: true, bonus: { text: "Energia de lutador: +1 Força por 30 min", fx: buff("Energia de lutador (+1 Força)", 30, { forca: 1 }) } },
+  { id: "torta", name: "Torta de maçã e canela", ico: "🥧", heal: 4, portions: 3, bonus: { text: "Doce conforto: -8% de sanidade", sanity: -8 } },
+  { id: "sopa", name: "Sopa cremosa de cogumelos", ico: "🍲", heal: 5, portions: 3, hot: true, bonus: { text: "Aquecido por 30 min (como o cobertor térmico)", fx: buff("Aquecido (sopa)", 30, null, "aquecido") } },
+  { id: "pao", name: "Pão trançado quente", ico: "🥖", heal: 3, portions: 4, hot: true, bonus: { text: "Pão fresco: recupera toda a sede", thirst: true } },
+  { id: "pudim", name: "Pudim de chocolate", ico: "🍮", heal: 5, portions: 3, bonus: { text: "Chocolate: -10% de sanidade", sanity: -10 } },
+  { id: "peixe", name: "Peixe grelhado com limão", ico: "🐟", heal: 4, portions: 3, hot: true, bonus: { text: "Limão: protege contra infecção por 1 h", fx: buff("Desinfetado (limão)", 60, null, "antisseptico") } },
+  { id: "cordeiro", name: "Cordeiro com ervas finas", ico: "🍗", heal: 7, portions: 3, hot: true, bonus: { text: "Ervas finas: estanca o sangramento", stopBleed: true } },
+  { id: "salada", name: "Salada de frutas do Capitólio", ico: "🍓", heal: 3, portions: 4, bonus: { text: "Vitaminas: +1 Vigor por 30 min", fx: buff("Vitaminas (+1 Vigor)", 30, { vigor: 1 }) } },
+  { id: "faisao", name: "Faisão recheado", ico: "🦃", heal: 8, portions: 3, hot: true, bonus: { text: "Banquete de rei: +1 Carisma por 30 min", fx: buff("Banquete de rei (+1 Carisma)", 30, { carisma: 1 }) } },
+  { id: "bolo", name: "Bolo de mel e nozes", ico: "🍰", heal: 5, portions: 3, bonus: { text: "Açúcar: +1 Agilidade por 20 min", fx: buff("Açúcar (+1 Agilidade)", 20, { agilidade: 1 }) } },
+  // bebidas
+  { id: "vinho", name: "Vinho dourado do Capitólio", ico: "🍷", drink: true, heal: 2, portions: 4, bonus: { text: "Coragem líquida: +1 Carisma por 20 min e -10% de sanidade", sanity: -10, fx: buff("Coragem líquida (+1 Carisma)", 20, { carisma: 1 }) } },
+  { id: "suco", name: "Suco de frutas geladas", ico: "🧃", drink: true, heal: 3, portions: 4, bonus: { text: "Refrescante: recupera toda a sede", thirst: true } },
+  { id: "cha", name: "Chá calmante de ervas", ico: "🍵", drink: true, hot: true, heal: 4, portions: 4, bonus: { text: "Calmante: -12% de sanidade", sanity: -12 } },
+  { id: "nectar", name: "Néctar dos Idealizadores", ico: "🍯", drink: true, heal: 2, portions: 3, bonus: { text: "Energia dourada: +1 Força e +1 Agilidade por 15 min", fx: buff("Néctar (+1 Força e Agilidade)", 15, { forca: 1, agilidade: 1 }) } },
+  { id: "agua", name: "Água gelada com hortelã", ico: "🫗", drink: true, heal: 2, portions: 4, bonus: { text: "Gelada: recupera a sede e dá +1 Vigor por 20 min", thirst: true, fx: buff("Hortelã (+1 Vigor)", 20, { vigor: 1 }) } },
+  { id: "chocolate", name: "Chocolate quente", ico: "☕", drink: true, hot: true, heal: 4, portions: 4, bonus: { text: "Aquecido por 30 min e -6% de sanidade", sanity: -6, fx: buff("Aquecido (chocolate quente)", 30, null, "aquecido") } },
 ];
+export const BANQUET_BY_ID = Object.fromEntries(BANQUET_MENU.map((d) => [d.id, d]));
+export const BANQUET_BY_NAME = Object.fromEntries(BANQUET_MENU.map((d) => [d.name, d]));
 export const POISON_LEVELS = { pequeno: "veneno pequeno", medio: "veneno médio", grande: "veneno grande" };
+export const POISON_CHANCE = 0.32;
 
-// sorteia quais pratos estão envenenados e em que nível
-export function buildBanquet(rng = Math.random, poisonedCount = null){
-  const n = poisonedCount == null ? 3 + Math.floor(rng() * 3) : poisonedCount;   // 3 a 5 pratos envenenados
-  const order = DISHES.map((d, i) => ({ d, k: rng() + i * 0 })).sort((a, b) => a.k - b.k).map((x) => x.d);
-  const levels = [{ id: "pequeno", w: 5 }, { id: "medio", w: 3 }, { id: "grande", w: 2 }];
-  return order.map((d, i) => ({ name: d.name, ico: d.ico, qty: 3, poison: i < n ? weightedPick(levels, rng).id : null }));
+// o cardápio inteiro vai para a mesa; NADA sobre veneno é guardado: o sorteio acontece quando alguém come
+export function buildBanquet(){
+  return BANQUET_MENU.map((d) => ({ ...d, bonusText: d.bonus.text }));
+}
+// sorteio feito na hora de comer (ninguém, nem o narrador, tem como saber antes)
+export function rollPoison(rng = Math.random){
+  if (rng() >= POISON_CHANCE) return null;
+  return weightedPick([{ id: "pequeno", w: 5 }, { id: "medio", w: 3 }, { id: "grande", w: 2 }], rng).id;
+}
+// porção segura: cura pouca e o bônus do prato
+export function goodDishResult(dish, evId){
+  const r = newRes();
+  r.src = "A Última Ceia";
+  r.heal = dish.heal;
+  const b = dish.bonus || {};
+  if (b.sanity) r.sanity = b.sanity;
+  if (b.fx) r.fx.push({ ...b.fx, ev: evId });
+  r.lines.push(`+${dish.heal}% de vida. ${b.text || ""}`.trim());
+  r.thirstFull = !!b.thirst;
+  r.stopBleed = !!b.stopBleed;
+  return r;
 }
 
 // efeito de comer um prato envenenado

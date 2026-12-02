@@ -4217,3 +4217,64 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
 @media (max-width:520px){
   .hg-pick-grid{ grid-template-columns:1fr; }
 }
+
+/* ============================================================
+   BANQUETE DA ÚLTIMA CEIA
+   ============================================================ */
+.hg-block.hg-banquet{
+  position:relative; padding:14px 14px 16px; border:2px solid #b8902c; border-radius:12px; overflow:hidden;
+  background:
+    repeating-linear-gradient(90deg, rgba(120,20,30,.10) 0 22px, rgba(0,0,0,0) 22px 44px),
+    radial-gradient(ellipse at 50% 0%, rgba(212,175,55,.22), transparent 62%),
+    linear-gradient(180deg, #1a0a0c, #0b0607 70%);
+  box-shadow:0 0 28px rgba(212,175,55,.16), inset 0 0 40px rgba(0,0,0,.55);
+}
+.bq-head{ display:flex; align-items:center; justify-content:center; gap:14px; text-align:center; margin-bottom:6px; }
+.bq-head h3{ margin:0; justify-content:center; font-family:var(--disp); font-size:1.15rem; letter-spacing:.2em; text-transform:uppercase; color:#ffe9a0; text-shadow:0 0 18px rgba(212,175,55,.5); }
+.bq-head small{ color:#b9a97a; font-size:.7rem; letter-spacing:.06em; }
+.bq-candle{ font-size:1.8rem; filter:drop-shadow(0 0 10px #ffb347); animation:bqFlame 1.6s ease-in-out infinite; }
+.bq-candle:last-child{ animation-delay:.6s; }
+@keyframes bqFlame{ 0%,100%{ transform:scale(1) rotate(-2deg); filter:drop-shadow(0 0 8px #ffb347); } 50%{ transform:scale(1.08) rotate(2deg); filter:drop-shadow(0 0 16px #ffd27a); } }
+.bq-tag{ margin:4px auto 10px; max-width:520px; text-align:center; font-size:.78rem; line-height:1.5; color:#d6c7a3; font-style:italic; }
+.bq-sec{ display:flex; align-items:center; gap:10px; margin:14px 0 8px; font-family:var(--disp); letter-spacing:.2em; text-transform:uppercase; font-size:.8rem; color:#e6c866; }
+.bq-sec::before, .bq-sec::after{ content:""; flex:1; height:1px; background:linear-gradient(90deg, transparent, rgba(212,175,55,.55), transparent); }
+.bq-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(168px, 1fr)); gap:10px; }
+.bq-card{
+  display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; padding:12px 10px 10px;
+  border:1px solid rgba(212,175,55,.35); border-radius:12px;
+  background:linear-gradient(180deg, rgba(212,175,55,.09), rgba(10,6,7,.92) 60%);
+  box-shadow:0 4px 14px rgba(0,0,0,.45); transition:transform .15s, border-color .15s, box-shadow .15s;
+}
+.bq-card:hover:not(.out){ transform:translateY(-3px); border-color:#e6c866; box-shadow:0 8px 20px rgba(0,0,0,.55), 0 0 14px rgba(212,175,55,.22); }
+.bq-card.out{ opacity:.42; filter:grayscale(.85); }
+.bq-plate{
+  position:relative; width:76px; height:76px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background:radial-gradient(circle at 35% 30%, #fffaf0, #d9cdb4 55%, #b3a58a 100%);
+  box-shadow:0 4px 10px rgba(0,0,0,.6), inset 0 0 0 5px rgba(255,255,255,.35), inset 0 0 0 7px rgba(184,144,44,.55);
+}
+.bq-plate.big{ width:92px; height:92px; flex:none; }
+.bq-ico{ font-size:2.3rem; line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.bq-plate.big .bq-ico{ font-size:2.8rem; }
+.bq-plate .steam{ position:absolute; top:-6px; left:30%; width:6px; height:18px; border-radius:6px; background:linear-gradient(to top, rgba(255,255,255,.45), transparent); opacity:0; filter:blur(2px); }
+.bq-plate .steam.s2{ left:50%; } .bq-plate .steam.s3{ left:66%; }
+.bq-card.hot .steam, .bq-modal-dish.hot .steam{ animation:bqSteam 2.4s ease-out infinite; }
+.bq-card.hot .steam.s2, .bq-modal-dish.hot .steam.s2{ animation-delay:.8s; }
+.bq-card.hot .steam.s3, .bq-modal-dish.hot .steam.s3{ animation-delay:1.5s; }
+@keyframes bqSteam{ 0%{ opacity:0; transform:translateY(8px) scaleX(1); } 30%{ opacity:.8; } 100%{ opacity:0; transform:translateY(-22px) scaleX(2); } }
+.bq-name{ font-family:var(--disp); font-size:.88rem; line-height:1.25; color:#fff1c9; letter-spacing:.04em; min-height:2.2em; display:flex; align-items:center; }
+.bq-heal{
+  display:inline-flex; align-items:center; gap:4px; padding:2px 9px; border-radius:999px; font-family:var(--mono); font-size:.72rem; font-weight:700;
+  color:#9ff0b8; background:#0c1f14; border:1px solid #2a6a42;
+}
+.bq-bonus{ margin:0; font-size:.72rem; line-height:1.4; color:#e6c866; font-style:italic; }
+.bq-foot{ display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; margin-top:auto; padding-top:8px; border-top:1px dashed rgba(212,175,55,.3); }
+.bq-card .hg-dots{ --cat:#d4af37; max-width:80px; }
+.bq-modal-dish{ display:flex; align-items:center; gap:14px; padding:12px; margin-bottom:10px; border:1px solid rgba(212,175,55,.4); border-radius:10px; background:linear-gradient(120deg, rgba(212,175,55,.12), rgba(10,6,7,.9)); }
+.bq-modal-dish .pz-modal-title{ margin:0 0 6px; }
+@media (max-width:520px){
+  .bq-grid{ grid-template-columns:repeat(2, 1fr); gap:8px; }
+  .bq-head h3{ font-size:.95rem; letter-spacing:.12em; }
+  .bq-plate{ width:62px; height:62px; } .bq-ico{ font-size:1.9rem; }
+  .bq-modal-dish{ flex-direction:column; text-align:center; }
+}
+@media (prefers-reduced-motion: reduce){ .bq-candle, .bq-card.hot .steam, .bq-modal-dish.hot .steam{ animation:none; } }
