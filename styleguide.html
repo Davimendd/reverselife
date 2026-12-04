@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reverse Life — Guia de estilo</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;0,800;1,400&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="design-system.css">
+<style>
+  body{ padding:var(--sp-5) var(--sp-4) 80px; max-width:980px; margin:0 auto; }
+  h1{ font-family:var(--disp); letter-spacing:.14em; text-transform:uppercase; color:var(--c-accent-hi); margin:0 0 var(--sp-1); }
+  h2{ font-family:var(--disp); letter-spacing:.12em; text-transform:uppercase; font-size:var(--fs-xl); margin:var(--sp-6) 0 var(--sp-2); padding-bottom:var(--sp-2); border-bottom:1px solid var(--c-border); }
+  h3{ font-size:var(--fs-sm); letter-spacing:.14em; text-transform:uppercase; color:var(--c-muted); margin:var(--sp-4) 0 var(--sp-2); font-weight:500; }
+  p, li{ font-size:var(--fs-md); line-height:var(--lh-body); color:#cfc6c6; }
+  code{ background:var(--c-surface-2); padding:1px 6px; border:1px solid var(--c-border); font-size:var(--fs-sm); color:var(--c-highlight); }
+  .row{ display:flex; flex-wrap:wrap; gap:var(--sp-2); align-items:center; }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:var(--sp-3); }
+  .sw{ display:flex; flex-direction:column; gap:4px; font-size:var(--fs-xs); color:var(--c-muted); }
+  .sw i{ display:block; height:36px; border:1px solid var(--c-border); }
+  .sp i{ display:inline-block; background:var(--c-accent); height:14px; vertical-align:middle; margin-right:8px; }
+  .themes{ position:sticky; top:0; z-index:5; background:rgba(6,6,6,.92); padding:var(--sp-2) 0; border-bottom:1px solid var(--c-border); margin-bottom:var(--sp-3); }
+  .box{ border:1px dashed var(--c-border); padding:var(--sp-3); }
+  .map td, .map th{ text-align:left; padding:6px 10px; border-bottom:1px solid var(--c-border); font-size:var(--fs-sm); vertical-align:top; }
+  .map table{ border-collapse:collapse; width:100%; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Guia de estilo</h1>
+  <p>Componentes padrão do Reverse Life. Tudo aqui vem do arquivo <code>design-system.css</code> (carregado depois de <code>style.css</code>). Os componentes antigos do site são "apelidos" destes e recebem a mesma altura, espaçamento, borda e canto.</p>
+</header>
+
+<div class="themes row" role="group" aria-label="tema de destaque">
+  <span class="ds-label">tema de destaque</span>
+  <button class="ds-toggle on" data-th="">vermelho (padrão)</button>
+  <button class="ds-toggle" data-th="gold">dourado</button>
+  <button class="ds-toggle" data-th="sea">mar</button>
+  <button class="ds-toggle" data-th="violet">violeta</button>
+</div>
+
+<h2>Tokens</h2>
+<h3>Espaçamento</h3>
+<div class="sp">
+  <div><i style="width:4px"></i><code>--sp-1</code> 4px</div>
+  <div><i style="width:8px"></i><code>--sp-2</code> 8px</div>
+  <div><i style="width:12px"></i><code>--sp-3</code> 12px</div>
+  <div><i style="width:16px"></i><code>--sp-4</code> 16px</div>
+  <div><i style="width:24px"></i><code>--sp-5</code> 24px</div>
+  <div><i style="width:32px"></i><code>--sp-6</code> 32px</div>
+</div>
+<h3>Cores semânticas</h3>
+<div class="grid">
+  <div class="sw"><i style="background:var(--c-accent)"></i><code>--c-accent</code></div>
+  <div class="sw"><i style="background:var(--c-highlight)"></i><code>--c-highlight</code></div>
+  <div class="sw"><i style="background:var(--c-good)"></i><code>--c-good</code></div>
+  <div class="sw"><i style="background:var(--c-warn)"></i><code>--c-warn</code></div>
+  <div class="sw"><i style="background:var(--c-bad)"></i><code>--c-bad</code></div>
+  <div class="sw"><i style="background:var(--c-info)"></i><code>--c-info</code></div>
+  <div class="sw"><i style="background:var(--c-magic)"></i><code>--c-magic</code></div>
+  <div class="sw"><i style="background:var(--c-surface-2)"></i><code>--c-surface-2</code></div>
+</div>
+<h3>Altura dos controles <small>(aumenta em telas de toque)</small></h3>
+<div class="row"><code>--h-xs</code><code>--h-sm</code><code>--h-md</code><code>--h-lg</code></div>
+
+<h2>1. Botão</h2>
+<h3>Variantes</h3>
+<div class="row">
+  <button class="ds-btn ds-btn--primary">Primário</button>
+  <button class="ds-btn ds-btn--accent">Destaque</button>
+  <button class="ds-btn">Secundário</button>
+  <button class="ds-btn ds-btn--highlight">Em evidência</button>
+  <button class="ds-btn ds-btn--danger">Perigoso</button>
+  <button class="ds-btn ds-btn--ghost">Discreto</button>
+  <button class="ds-btn" disabled>Desativado</button>
+</div>
+<h3>Tamanhos</h3>
+<div class="row">
+  <button class="ds-btn ds-btn--xs">xs</button>
+  <button class="ds-btn">sm (padrão)</button>
+  <button class="ds-btn ds-btn--md">md</button>
+  <button class="ds-btn ds-btn--primary ds-btn--lg">lg</button>
+</div>
+<h3>Apelidos dos botões antigos <small>(mesma geometria)</small></h3>
+<div class="row">
+  <button class="btn-mini">.btn-mini</button>
+  <button class="btn-mini pz-use">.btn-mini.pz-use</button>
+  <button class="btn-mini" disabled>desativado</button>
+  <button class="roll-btn small-btn" style="width:auto">.roll-btn.small-btn</button>
+</div>
+<div class="box" style="margin-top:var(--sp-2);max-width:420px"><button class="roll-btn" style="width:100%"><span class="roll-btn-text">.roll-btn — AÇÃO PRINCIPAL</span></button></div>
+
+<h2>2. Etiqueta (chip)</h2>
+<div class="row">
+  <span class="ds-chip">neutra</span>
+  <span class="ds-chip ds-chip--good">💚 bom</span>
+  <span class="ds-chip ds-chip--warn">⚠ atenção</span>
+  <span class="ds-chip ds-chip--bad">🩸 perigo</span>
+  <span class="ds-chip ds-chip--info">ℹ info</span>
+  <span class="ds-chip ds-chip--magic">🌀 mágico</span>
+  <span class="ds-chip ds-chip--accent">★ destaque</span>
+  <span class="ds-chip ds-chip--mute">apagada</span>
+  <span class="ds-chip ds-chip--sm">pequena</span>
+</div>
+<h3>Apelidos</h3>
+<div class="row"><span class="item-tag dmg">.item-tag.dmg</span><span class="item-tag good">.item-tag.good</span><span class="hg-q hp">.hg-q</span><span class="hg-tag">.hg-tag</span><span class="narr-chip">.narr-chip</span></div>
+
+<h2>3. Abas e filtros</h2>
+<div class="row" id="tabs"><button class="ds-tab on">Vida</button><button class="ds-tab">Sanidade</button><button class="ds-tab">Estado</button></div>
+<div class="row" style="margin-top:var(--sp-3)" id="toggles"><button class="ds-toggle on">👥 tributos</button><button class="ds-toggle on">🪂 presentes</button><button class="ds-toggle">📍 locais</button></div>
+
+<h2>4. Cartão</h2>
+<div class="grid">
+  <div class="ds-card"><b>.ds-card</b><p>Cartão simples: borda, fundo e espaçamento padrão.</p></div>
+  <div class="ds-card ds-card--interactive"><b>.ds-card--interactive</b><p>Passe o mouse: sobe e destaca a borda.</p></div>
+  <div class="ds-card ds-card--accent"><b>.ds-card--accent</b><p>Faixa de destaque na lateral.</p></div>
+</div>
+
+<h2>5. Aviso e ajuda</h2>
+<div class="ds-alert">ℹ Aviso informativo (<code>.ds-alert</code>).</div>
+<div class="ds-alert ds-alert--good">✅ Deu certo (<code>.ds-alert--good</code>).</div>
+<div class="ds-alert ds-alert--warn">⚠ Atenção (<code>.ds-alert--warn</code>).</div>
+<div class="ds-alert ds-alert--bad">⛔ Algo falhou (<code>.ds-alert--bad</code>).</div>
+<p class="ds-hint">Texto de ajuda pequeno (<code>.ds-hint</code>): usado embaixo de campos e seções.</p>
+
+<h2>6. Campos de formulário</h2>
+<div class="grid">
+  <label class="ds-field"><span class="ds-label">texto</span><input class="ds-input" placeholder="digite…"></label>
+  <label class="ds-field"><span class="ds-label">seleção</span><select class="ds-select"><option>Opção 1</option><option>Opção 2</option></select></label>
+  <label class="ds-field"><span class="ds-label">número (apelido .damage-input)</span><input class="damage-input" type="number" value="10"></label>
+</div>
+<label class="ds-field" style="margin-top:var(--sp-3)"><span class="ds-label">texto longo</span><textarea class="ds-textarea" rows="3" placeholder="cena…"></textarea></label>
+
+<h2>Como usar</h2>
+<div class="map">
+<table>
+  <tr><th>Preciso de…</th><th>Use</th></tr>
+  <tr><td>ação principal da tela</td><td><code>ds-btn ds-btn--primary</code> (ou <code>.roll-btn</code>)</td></tr>
+  <tr><td>ação comum</td><td><code>ds-btn</code> (ou <code>.btn-mini</code>)</td></tr>
+  <tr><td>excluir / remover</td><td><code>ds-btn ds-btn--danger</code></td></tr>
+  <tr><td>informação curta (dano, estado)</td><td><code>ds-chip</code> + tom (<code>--good --warn --bad …</code>)</td></tr>
+  <tr><td>trocar de visão</td><td><code>ds-tab</code> (aba) ou <code>ds-toggle</code> (liga/desliga)</td></tr>
+  <tr><td>bloco de conteúdo</td><td><code>ds-card</code></td></tr>
+  <tr><td>mensagem para o usuário</td><td><code>ds-alert</code> + tom</td></tr>
+  <tr><td>mudar o visual do site todo</td><td>edite os tokens no início de <code>design-system.css</code> (cantos <code>--r-md</code>, cor <code>--c-accent</code>, alturas <code>--h-*</code>)</td></tr>
+</table>
+</div>
+
+<script>
+  document.querySelectorAll("[data-th]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var t=b.dataset.th; if(t) document.documentElement.setAttribute("data-theme",t); else document.documentElement.removeAttribute("data-theme");
+      document.querySelectorAll("[data-th]").forEach(function(x){ x.classList.toggle("on", x===b); });
+    });
+  });
+  document.querySelectorAll("#tabs .ds-tab").forEach(function(b){ b.addEventListener("click", function(){ document.querySelectorAll("#tabs .ds-tab").forEach(function(x){ x.classList.toggle("on", x===b); }); }); });
+  document.querySelectorAll("#toggles .ds-toggle").forEach(function(b){ b.addEventListener("click", function(){ b.classList.toggle("on"); }); });
+</script>
+</body>
+</html>

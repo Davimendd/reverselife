@@ -1,0 +1,255 @@
+/* ============================================================================
+   REVERSE LIFE — SISTEMA DE DESIGN
+   Carregado DEPOIS de style.css. Define os "tokens" (espaços, tamanhos, cantos,
+   cores semânticas) e os componentes padrão. Os componentes antigos do site
+   (.btn-mini, .roll-btn, .item-tag, .hg-q, .ctl-tab ...) são "apelidos" dos
+   componentes padrão: recebem a mesma geometria (altura, espaçamento, borda,
+   canto, fonte) sem precisar mexer no HTML. Código novo deve usar as classes
+   .ds-* diretamente (veja styleguide.html).
+
+   Para mudar o visual do site todo mexa nos tokens abaixo (ex.: --r-md: 6px
+   arredonda tudo; --c-accent troca a cor de destaque).
+   ============================================================================ */
+
+:root{
+  /* espaçamento (escala de 4px) */
+  --sp-1:4px;  --sp-2:8px;  --sp-3:12px;  --sp-4:16px;  --sp-5:24px;  --sp-6:32px;
+
+  /* tipografia */
+  --fs-2xs:10.5px;  --fs-xs:11px;  --fs-sm:12px;  --fs-md:13px;  --fs-lg:15px;  --fs-xl:18px;
+  --lh-tight:1.25;  --lh-body:1.5;
+
+  /* cantos: o visual do site é quadrado (HUD). Suba os valores para arredondar tudo de uma vez */
+  --r-sm:0px;  --r-md:0px;  --r-lg:0px;  --r-round:50%;
+
+  /* altura dos controles (aumenta em telas de toque) */
+  --h-xs:24px;  --h-sm:32px;  --h-md:40px;  --h-lg:48px;
+
+  /* bordas e sombras */
+  --bw:1px;
+  --shadow-1:0 4px 14px rgba(0,0,0,.45);
+  --shadow-2:0 10px 30px rgba(0,0,0,.6);
+
+  /* cores semânticas (apontam para as cores originais do site) */
+  --c-bg:var(--black);
+  --c-surface-1:var(--black-2);
+  --c-surface-2:var(--panel);
+  --c-border:var(--line);
+  --c-text:var(--off);
+  --c-muted:var(--mute);
+  --c-accent:var(--red);
+  --c-accent-hi:var(--red-bright);
+  --c-accent-ink:#0a0a0a;          /* texto sobre fundo de destaque */
+  --c-highlight:var(--gold);       /* ações em destaque (ex.: "usar") */
+  --c-good:var(--ok);
+  --c-warn:var(--orange);
+  --c-bad:var(--blood);
+  --c-info:#4fb8d6;
+  --c-magic:var(--sanity);
+
+  /* duração padrão das transições */
+  --t-fast:.12s;  --t-base:.18s;
+}
+@media (pointer:coarse){
+  :root{ --h-xs:28px; --h-sm:36px; --h-md:42px; --h-lg:50px; }
+}
+
+/* temas de destaque (use data-theme="gold|sea|violet" no <html> ou <body>; a página styleguide.html mostra o efeito) */
+[data-theme="gold"]{ --c-accent:var(--gold); --c-accent-hi:var(--gold-soft); --c-accent-ink:#1a1200; }
+[data-theme="sea"]{ --c-accent:#2f8fd6; --c-accent-hi:#7fc4f2; --c-accent-ink:#04121e; }
+[data-theme="violet"]{ --c-accent:#8a5cd6; --c-accent-hi:#c3a2f5; --c-accent-ink:#0d0618; }
+
+/* ---------------------------------------------------------------------------
+   FOCO: anel visível para quem navega com teclado
+   --------------------------------------------------------------------------- */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline:2px solid var(--c-accent-hi);
+  outline-offset:2px;
+}
+
+/* ===========================================================================
+   1) BOTÃO
+   .ds-btn  (+ --primary --accent --danger --ghost --highlight | --xs --sm --md --lg | --block)
+   apelidos: .btn-mini (pequeno) · .roll-btn (principal grande) · .roll-btn.small-btn
+   =========================================================================== */
+.ds-btn, .btn-mini{
+  display:inline-flex; align-items:center; justify-content:center; gap:var(--sp-1);
+  background:var(--c-surface-2); color:var(--c-text);
+  border:var(--bw) solid var(--c-border);
+  font-family:var(--mono); letter-spacing:.03em; text-decoration:none; white-space:nowrap;
+  cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:border-color var(--t-base), color var(--t-base), background var(--t-base), transform var(--t-fast), opacity var(--t-base);
+}
+/* geometria padrão (classe dupla = vence os ajustes avulsos antigos) */
+.ds-btn.ds-btn, .btn-mini.btn-mini{
+  min-height:var(--h-sm); padding:0 var(--sp-3);
+  font-size:var(--fs-sm); font-weight:600; line-height:var(--lh-tight);
+  border-radius:var(--r-md);
+}
+.ds-btn:hover:not(:disabled), .btn-mini:hover:not(:disabled){ border-color:var(--c-accent); color:var(--c-accent-hi); }
+.ds-btn:active:not(:disabled), .btn-mini:active:not(:disabled){ transform:scale(.97); }
+.ds-btn:disabled, .btn-mini:disabled, .ds-btn[aria-disabled="true"]{ opacity:.38; cursor:not-allowed; }
+
+/* variantes */
+.ds-btn--primary{ background:var(--c-accent); color:var(--c-accent-ink); border-color:var(--c-accent); font-weight:800; }
+.ds-btn--primary:hover:not(:disabled){ background:var(--c-accent-hi); border-color:var(--c-accent-hi); color:var(--c-accent-ink); }
+.ds-btn--accent{ background:var(--c-surface-1); color:var(--c-accent-hi); border-color:var(--c-accent); }
+.ds-btn--accent:hover:not(:disabled){ background:var(--c-accent); color:var(--c-accent-ink); }
+.ds-btn--danger{ background:rgba(120,20,16,.35); color:#ffb0a0; border-color:#7a2a22; }
+.ds-btn--danger:hover:not(:disabled){ background:#8f2118; border-color:#c0392b; color:#fff; }
+.ds-btn--ghost{ background:transparent; color:var(--c-muted); border-style:dashed; }
+.ds-btn--highlight, .btn-mini.pz-use{ border-color:var(--c-highlight); color:var(--c-highlight); }
+.ds-btn--highlight:hover:not(:disabled), .btn-mini.pz-use:hover:not(:disabled){ background:color-mix(in srgb, var(--c-highlight) 16%, var(--c-surface-2)); border-color:var(--c-highlight); color:#fff1b0; }
+.btn-mini.active{ background:var(--c-accent); color:var(--c-accent-ink); border-color:var(--c-accent); }
+
+/* tamanhos */
+.ds-btn.ds-btn--xs, .btn-mini.ds-btn--xs{ min-height:var(--h-xs); padding:0 var(--sp-2); font-size:var(--fs-xs); }
+.ds-btn.ds-btn--md{ min-height:var(--h-md); padding:0 var(--sp-4); font-size:var(--fs-md); }
+.ds-btn.ds-btn--lg{ min-height:var(--h-lg); padding:0 var(--sp-5); font-size:var(--fs-md); font-weight:800; }
+.ds-btn--block{ display:flex; width:100%; }
+
+/* botões pequenos dentro de etiquetas e linhas apertadas: sempre o tamanho "xs" */
+.hg-tl .btn-mini.btn-mini, .hg-tag .btn-mini.btn-mini, .hg-ctl .btn-mini.btn-mini, .pz-fxchip .btn-mini.btn-mini,
+.ht-stat-controls .btn-mini.btn-mini, .character-name-row .btn-mini.btn-mini{
+  min-height:var(--h-xs); padding:0 var(--sp-2); font-size:var(--fs-xs);
+}
+.mb-zoom .btn-mini.btn-mini{ min-width:var(--h-sm); font-size:var(--fs-lg); padding:0 var(--sp-2); }
+.damage-quick .btn-mini.btn-mini{ padding:0 var(--sp-1); }
+.item-actions .btn-mini.btn-mini{ min-width:var(--h-sm); }
+
+/* botão principal grande (.roll-btn): mesma altura em todo o site; texto único fica centralizado */
+.roll-btn{ min-height:var(--h-lg); }
+.roll-btn:not(.small-btn){ padding-top:0; padding-bottom:0; font-size:var(--fs-md); }
+.roll-btn:has(> .roll-btn-text:only-child){ justify-content:center; }
+.roll-btn.small-btn{ min-height:var(--h-md); padding-top:0; padding-bottom:0; }
+.roll-btn:disabled{ opacity:.45; cursor:not-allowed; }
+
+/* botões de "recolher" e "remover" das seções (mesmo molde dos outros) */
+.hg-corn-close, .bq-close, .bq-remove{ min-height:var(--h-md); padding:0 var(--sp-4); border-radius:var(--r-md); font-size:var(--fs-sm); }
+
+/* ===========================================================================
+   2) ETIQUETA (chip)
+   .ds-chip (+ --good --warn --bad --info --accent --magic --mute | --sm)
+   apelidos: .item-tag · .hg-q · .hg-tag · .pc-chips em · .narr-chip · .pz-fxchip
+   =========================================================================== */
+.ds-chip, .item-tag, .hg-q, .hg-tag, .pc-chips > em, .narr-chip, .pz-fxchip{
+  display:inline-flex; align-items:center; gap:var(--sp-1);
+  min-height:22px; padding:2px var(--sp-2);
+  font-family:var(--mono); font-size:var(--fs-xs); font-weight:600; font-style:normal; line-height:var(--lh-tight);
+  letter-spacing:.02em; white-space:nowrap;
+  border:var(--bw) solid var(--c-border); border-radius:var(--r-sm);
+  background:var(--c-surface-1); color:var(--c-text);
+}
+.hg-tag, .pz-fxchip{ white-space:normal; flex-wrap:wrap; padding:3px var(--sp-2); }
+.ds-chip--md, .narr-chip{ font-size:var(--fs-sm); min-height:26px; padding:3px var(--sp-3); }
+/* tons */
+.ds-chip--good{ color:var(--c-good); border-color:color-mix(in srgb, var(--c-good) 40%, #000); background:color-mix(in srgb, var(--c-good) 9%, #080808); }
+.ds-chip--warn{ color:var(--c-warn); border-color:color-mix(in srgb, var(--c-warn) 40%, #000); background:color-mix(in srgb, var(--c-warn) 9%, #080808); }
+.ds-chip--bad{ color:var(--c-bad); border-color:color-mix(in srgb, var(--c-bad) 45%, #000); background:color-mix(in srgb, var(--c-bad) 9%, #080808); }
+.ds-chip--info{ color:var(--c-info); border-color:color-mix(in srgb, var(--c-info) 40%, #000); background:color-mix(in srgb, var(--c-info) 9%, #080808); }
+.ds-chip--magic{ color:var(--c-magic); border-color:color-mix(in srgb, var(--c-magic) 40%, #000); background:color-mix(in srgb, var(--c-magic) 9%, #080808); }
+.ds-chip--accent{ color:var(--c-accent-hi); border-color:var(--c-accent); background:color-mix(in srgb, var(--c-accent) 10%, #080808); }
+.ds-chip--mute{ color:var(--c-muted); }
+.ds-chip--sm{ min-height:18px; padding:0 var(--sp-1); font-size:var(--fs-2xs); }
+
+/* ===========================================================================
+   3) ABAS E FILTROS
+   .ds-tab / .ds-toggle    apelidos: .ctl-tab (abas de menu) · .hg-chip (filtros liga/desliga)
+   =========================================================================== */
+.ds-tab, .ctl-tab{
+  display:inline-flex; align-items:center; justify-content:center;
+  min-height:var(--h-md); padding:0 var(--sp-3);
+  font-family:var(--mono); font-size:var(--fs-sm); font-weight:600; letter-spacing:.03em; white-space:nowrap; cursor:pointer;
+  color:var(--c-muted); background:var(--c-surface-1);
+  border:var(--bw) solid var(--c-border); border-bottom:2px solid var(--c-border); border-radius:var(--r-md) var(--r-md) 0 0;
+  transition:color var(--t-base), border-color var(--t-base), background var(--t-base);
+}
+.ds-tab:hover, .ctl-tab:hover{ color:var(--c-text); }
+.ds-tab.on, .ds-tab[aria-selected="true"], .ctl-tab.on{ color:var(--c-accent-hi); border-color:var(--c-accent); border-bottom-color:var(--c-accent); background:color-mix(in srgb, var(--c-accent) 12%, var(--c-surface-1)); }
+.ds-toggle, .hg-chip{
+  display:inline-flex; align-items:center; gap:var(--sp-1);
+  min-height:var(--h-sm); padding:0 var(--sp-3);
+  font-family:var(--mono); font-size:var(--fs-sm); font-weight:600; white-space:nowrap; cursor:pointer;
+  color:var(--c-text); background:var(--c-surface-2);
+  border:var(--bw) solid var(--c-border); border-radius:var(--r-md);
+  transition:color var(--t-base), border-color var(--t-base), background var(--t-base);
+}
+.ds-toggle:hover, .hg-chip:hover{ border-color:var(--c-accent); }
+.ds-toggle.on, .ds-toggle[aria-pressed="true"], .hg-chip.on{ color:var(--c-accent-hi); border-color:var(--c-accent); background:color-mix(in srgb, var(--c-accent) 14%, var(--c-surface-2)); }
+
+/* ===========================================================================
+   4) CARTÃO E PAINEL
+   .ds-card (+ --interactive --accent)    apelidos: .hg-card .bq-card .hg-pc .nd-block .hg-block
+   .hg-map-panel .hg-map-theme .narrators-panel
+   =========================================================================== */
+.ds-card, .hg-card, .bq-card, .hg-pc, .nd-block, .hg-block, .hg-map-panel, .hg-map-theme, .narrators-panel{
+  border:var(--bw) solid var(--c-border); border-radius:var(--r-md);
+}
+.ds-card{ background:var(--c-surface-1); padding:var(--sp-3); box-shadow:none; }
+.ds-card--interactive{ cursor:pointer; transition:border-color var(--t-base), transform var(--t-base), box-shadow var(--t-base); }
+.ds-card--interactive:hover{ border-color:var(--c-accent); transform:translateY(-1px); box-shadow:var(--shadow-1); }
+.ds-card--accent{ border-left:3px solid var(--c-accent); }
+.hg-card, .bq-card, .hg-pc{ padding:var(--sp-3); }
+.nd-block, .hg-block, .hg-map-panel, .hg-map-theme, .narrators-panel{ padding:var(--sp-3) var(--sp-4); }
+.hg-corn-box, .bq-modal-dish, .hg-claim-where, .hg-banquet{ border-radius:var(--r-lg); }
+.hg-corn-head, .item-row, .hg-loot-row, .mp-row, .hg-apply-row, .nf-live-row, .hg-hist, .tray-chip{ border-radius:var(--r-md); }
+.hg-block.hg-banquet{ border-radius:var(--r-lg); }
+
+/* ===========================================================================
+   5) AVISO (alert) E TEXTO DE AJUDA
+   .ds-alert (+ --good --warn --bad --info)   apelidos: .card-error .pz-warn .hg-claim-flash .hg-claim-where
+   .ds-hint = texto de ajuda pequeno       apelidos: .hg-hint .mp-hint .pz-hint .narr-hint .scene-hint
+   =========================================================================== */
+.ds-alert, .card-error, .pz-warn, .hg-claim-flash, .hg-claim-where{
+  --a:var(--c-info);
+  margin:var(--sp-2) 0; padding:var(--sp-2) var(--sp-3);
+  font-size:var(--fs-sm); line-height:var(--lh-body); color:var(--c-text);
+  border:0; border-left:3px solid var(--a); border-radius:var(--r-sm);
+  background:color-mix(in srgb, var(--a) 9%, var(--c-bg));
+}
+.ds-alert--good, .hg-claim-flash{ --a:var(--c-good); }
+.ds-alert--warn, .pz-warn{ --a:var(--c-warn); }
+.ds-alert--bad, .card-error{ --a:var(--c-bad); }
+.hg-claim-where{ --a:var(--c-highlight); }
+.ds-hint, .hg-hint, .mp-hint, .pz-hint, .narr-hint, .scene-hint{
+  font-size:var(--fs-sm); line-height:var(--lh-body); color:var(--c-muted);
+}
+.modal-error, .rules-error, .cure-config-error, .narr-err{ font-size:var(--fs-sm); line-height:1.4; color:var(--c-bad); }
+
+/* ===========================================================================
+   6) CAMPOS DE FORMULÁRIO
+   .ds-field (rótulo + controle) · .ds-input / .ds-select / .ds-textarea
+   apelidos: .modal-select .modal-textarea .damage-input .modal-input (solto)
+   =========================================================================== */
+.ds-input, .ds-select, .ds-textarea, .modal-select, .modal-textarea, .damage-input,
+.modal-input:not(.modal-input-row > .modal-input){
+  min-height:var(--h-md); padding:0 var(--sp-3);
+  font-family:var(--mono); font-size:var(--fs-md); color:var(--c-text);
+  background:var(--c-bg); border:var(--bw) solid var(--c-border); border-radius:var(--r-md);
+  transition:border-color var(--t-base), box-shadow var(--t-base);
+}
+.ds-textarea, .modal-textarea{ padding:var(--sp-2) var(--sp-3); line-height:var(--lh-body); }
+.damage-input{ min-height:var(--h-sm); padding:0 var(--sp-2); font-size:var(--fs-sm); }
+.modal-input:not(.modal-input-row > .modal-input){ width:100%; min-width:0; letter-spacing:0; outline:none; }
+.ds-input:focus, .ds-select:focus, .ds-textarea:focus, .modal-select:focus, .modal-textarea:focus, .damage-input:focus,
+.modal-input:not(.modal-input-row > .modal-input):focus{
+  outline:none; border-color:var(--c-accent); box-shadow:0 0 0 1px var(--c-accent);
+}
+.ds-input::placeholder, .ds-textarea::placeholder, .modal-input::placeholder{ color:#6a5f5f; }
+.ds-field{ display:flex; flex-direction:column; gap:var(--sp-1); }
+.ds-field > .ds-label, .ds-label{ font-size:var(--fs-2xs); letter-spacing:.14em; text-transform:uppercase; color:var(--c-muted); }
+.nf > span{ font-size:var(--fs-2xs); }
+
+/* ===========================================================================
+   7) OUTROS PADRÕES
+   =========================================================================== */
+/* círculos de identidade (retratos e selos de distrito) */
+.pc-av, .mp-av, .hg-dist-medal, .hg-banner-seal, .hgi-medal, .hg-seal{ border-radius:var(--r-round); }
+/* etiquetas "pílula" de contagem/estado mantêm o formato arredondado */
+.hg-count-dots i, .hg-dots i{ border-radius:var(--r-round); }
+/* linhas separadoras tracejadas dos cartões usam a mesma cor da borda */
+.hg-card-foot, .bq-foot, .item-actions{ border-top-color:var(--c-border); }
+
+@media (prefers-reduced-motion:reduce){
+  .ds-btn, .btn-mini, .ds-tab, .ctl-tab, .ds-toggle, .hg-chip, .ds-card--interactive{ transition:none; }
+}
