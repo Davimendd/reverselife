@@ -88,6 +88,7 @@ export const WEAPONS = [
   { key: "besta", name: "Besta (6 flechas)", n: 1, atk: { attr: "agilidade", dmg: "3d10", range: "ranged", bleed: 25, ammo: 6, ammoMax: 6 }, desc: "Besta com 6 virotes; cada ataque gasta 1." },
   { key: "martelo", name: "Martelo", n: 1, atk: { attr: "forca", dmg: "1d12", range: "melee", bleed: 5 }, desc: "Esmaga em vez de cortar: quase nunca sangra." },
   { key: "bastao", name: "Bastão de Madeira", n: 2, atk: { attr: "forca", dmg: "1d12", range: "melee", bleed: 0 }, desc: "Contundente: nunca causa sangramento." },
+  { key: "adagas_par", name: "Par de Adagas", n: 1, atk: { attr: "agilidade", dmg: "2d8", range: "melee", bleed: 25 }, desc: "Duas lâminas curtas e rápidas para ataques duplos e cortes precisos." },
 ];
 export const WEAPON_BY_KEY = Object.fromEntries(WEAPONS.map((w) => [w.key, w]));
 
