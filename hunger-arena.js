@@ -587,21 +587,36 @@ async function adjustNeeds(dh, dt, origin){
   const targets = ctx.characters().filter((c) => (c.damage || 0) < maxDamageOf(c));
   if (!targets.length) { toast("⚠ Não há fichas vivas para ajustar."); return; }
   const empty = [];
+  const deaths = [];
+  const penaltyPct = Math.max(0, Number(camp().htDamagePenalty ?? 10) || 0);
+  let penaltyCount = 0;
   for (const c of targets) {
     let after = null;
     await ctx.api.mutateCharacter(cid(), c.id, (d) => {
-      const h = Math.max(0, Math.min(3, (d.hunger ?? 3) + dh)), t = Math.max(0, Math.min(3, (d.thirst ?? 3) + dt));
-      after = { h, t };
+      const oldH = d.hunger ?? 3, oldT = d.thirst ?? 3;
+      const h = Math.max(0, Math.min(3, oldH + dh)), t = Math.max(0, Math.min(3, oldT + dt));
+      const hungerOverrun = dh < 0 ? Math.max(0, -dh - oldH) : 0;
+      const thirstOverrun = dt < 0 ? Math.max(0, -dt - oldT) : 0;
+      const oldDamage = Math.max(0, Number(d.damage) || 0), maxDamage = maxDamageOf(d);
+      const newDamage = Math.min(maxDamage, oldDamage + (hungerOverrun + thirstOverrun) * penaltyPct);
+      after = { h, t, oldDamage, newDamage };
       const patch = {};
       if (h !== (d.hunger ?? 3)) patch.hunger = h;
       if (t !== (d.thirst ?? 3)) patch.thirst = t;
+      if (newDamage !== oldDamage) patch.damage = newDamage;
       return Object.keys(patch).length ? patch : null;
     });
+    if (after && after.newDamage > after.oldDamage) {
+      penaltyCount++;
+      if (after.newDamage >= maxDamageOf(c) && after.oldDamage < maxDamageOf(c)) deaths.push(c.fullName);
+    }
     if (after && (after.h === 0 || after.t === 0)) empty.push(`${c.fullName} (${after.h === 0 ? "🍗0" : ""}${after.h === 0 && after.t === 0 ? " " : ""}${after.t === 0 ? "💧0" : ""})`);
   }
   const part = (n, ico, nome) => (n ? `${n > 0 ? "recuperaram" : "perderam"} ${Math.abs(n)} ${Math.abs(n) > 1 ? "níveis" : "nível"} de ${nome}` : "");
   const what = [part(dh, "🍗", "fome"), part(dt, "💧", "sede")].filter(Boolean).join(" e ");
   ctx.log((dh < 0 || dt < 0) ? "🥀" : "🍽️", `${origin === "auto" ? "<b>A arena cobra seu preço:</b>" : `<b>${esc(ctx.handle())}</b> ajustou:`} todas as fichas vivas ${what}.${empty.length ? ` ⚠ No limite: ${empty.map(esc).join(", ")}.` : ""}`);
+  if (penaltyCount) ctx.log("🥀", `${penaltyCount} ficha${penaltyCount === 1 ? "" : "s"} já sem fome ou sede sofreu${penaltyCount === 1 ? "" : "ram"} dano automático (${penaltyPct}% por nível perdido além de zero).`);
+  deaths.forEach((name) => ctx.log("☠️", `<b>${esc(name)}</b> morreu.`));
   toast(`🍗💧 ${targets.length} ficha${targets.length > 1 ? "s" : ""} atualizada${targets.length > 1 ? "s" : ""}.`);
 }
 
