@@ -163,21 +163,24 @@ export function hungerItemMeta(item){
 const FN_LABEL = { drink: "beber", eat: "comer", cure: "usar", antiseptic: "aplicar", purify: "purificar água", fire: "acender fogueira", buff: "usar", fish: "pescar", cook: "cozinhar/ferver", fill: "encher", antidote: "tomar antídoto", blackherb: "" };
 export function hungerItemActions(item, character){
   if (!active() || !canAct(character)) return "";
+  const out = [];
+  if (item.atk && item.atk.ammo != null) out.push(`<button class="btn-mini" data-hg-reload="${esc(item.id)}" title="Registra a cena e repõe a munição desta arma">↻ repor munição</button>`);
   const f = HE.fnOf(item);
-  if (!f || !FN_LABEL[f.type] && f.type !== "blackherb") return "";
+  if (!f || !FN_LABEL[f.type] && f.type !== "blackherb") return out.join("");
   if (f.type === "blackherb") {
-    return `<button class="btn-mini pz-use" data-hg-black="attack" data-hg-item="${item.id}">🖤 ministrar (10)</button>
-            <button class="btn-mini" data-hg-black="coat" data-hg-item="${item.id}">🗡️ passar na arma</button>`;
+    out.push(`<button class="btn-mini pz-use" data-hg-black="attack" data-hg-item="${item.id}">🖤 ministrar (10)</button>
+            <button class="btn-mini" data-hg-black="coat" data-hg-item="${item.id}">🗡️ passar na arma</button>`);
+    return out.join("");
   }
-  return `<button class="btn-mini pz-use" data-hg-use="${item.id}">${FN_LABEL[f.type]}</button>`;
+  out.push(`<button class="btn-mini pz-use" data-hg-use="${item.id}">${FN_LABEL[f.type]}</button>`);
+  return out.join("");
 }
 
 export function hungerControls(character){
   if (!active()) return "";
   return `<div class="ctl-row"><span class="ctl-lbl">infecção</span>${character.infection
       ? `<button class="btn-mini" data-hg-infect="stop">curar</button>`
-      : `<button class="btn-mini" data-hg-infect="start">🦠 infectar</button>`}</div>
-    <div class="ctl-row"><span class="ctl-lbl">munição</span><button class="btn-mini" data-hg-reload title="repõe a munição de todas as armas da ficha">↺ repor tudo</button></div>`;
+      : `<button class="btn-mini" data-hg-infect="start">🦠 infectar</button>`}</div>`;
 }
 
 // ============================================================
@@ -202,20 +205,18 @@ export function bindHungerCard(card, character){
     mut((d) => ({ infection: start ? { startedAt: Date.now(), ticksApplied: 0 } : null }));
     log(start ? "🦠" : "🌺", start ? `${name()} contraiu uma <b>infecção</b> (aplicada pelo narrador).` : `A infecção de ${name()} foi curada (pelo narrador).`);
   }));
-  const rl = card.querySelector("[data-hg-reload]");
-  if (rl) rl.addEventListener("click", () => openReloadModal(fresh(character)));
+  card.querySelectorAll("[data-hg-reload]").forEach((rl) => rl.addEventListener("click", () => openReloadModal(fresh(character), rl.dataset.hgReload)));
 }
 
-function openReloadModal(character){
-  const weapons = (character.items || []).filter((it) => it.atk && it.atk.ammo != null);
+function openReloadModal(character, itemId){
+  const weapons = (character.items || []).filter((it) => it.id === itemId && it.atk && it.atk.ammo != null);
   if (!weapons.length) { toast("Nenhuma arma com munição reposível nesta ficha."); return; }
   let scene = "";
   const countLetters = (s) => (s.match(/\S/g) || []).length;
   const m = openModal(`${modalBar("/bin/repor munição")}<div class="modal-body">
     <h3 class="pz-modal-title">🏹 Repor projéteis ou arma arremessável</h3>
     <p class="modal-rules">Escolha a arma e descreva como o personagem recupera os projéteis ou a arma. A munição volta ao limite da arma.</p>
-    <label class="modal-label">arma</label>
-    <select class="modal-select" data-reload-weapon>${weapons.map((it) => `<option value="${esc(it.id)}">${esc(it.name)} — ${it.atk.ammo}/${it.atk.ammoMax ?? it.atk.ammo}</option>`).join("")}</select>
+    <p class="modal-rules">Arma: <b>${esc(weapons[0].name)}</b> · munição atual: ${weapons[0].atk.ammo}/${weapons[0].atk.ammoMax ?? weapons[0].atk.ammo}</p>
     <label class="modal-label">cena (mínimo 20 letras)</label>
     <textarea class="modal-textarea" data-reload-scene maxlength="600" placeholder="Procuro as flechas e recupero as que ainda posso usar..."></textarea>
     <small class="hg-hint"><span data-reload-count>0</span>/20 letras</small>
@@ -228,7 +229,7 @@ function openReloadModal(character){
     const btn = ev.currentTarget, error = m.querySelector("[data-reload-error]");
     scene = ta.value.trim();
     if (countLetters(scene) < 20) { error.textContent = "Descreva a cena com pelo menos 20 letras."; return; }
-    const id = m.querySelector("[data-reload-weapon]").value;
+    const id = itemId;
     btn.disabled = true;
     try {
       let weaponName = "";

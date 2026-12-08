@@ -2290,7 +2290,6 @@ function renderCharacterCard(character){
           }).join("")}
         </div>
         ${(character.items || []).length === 0 ? `<p class="inventory-empty"><span>🎒</span>mochila vazia${canManageItems ? " — use <b>+ item</b> para equipar este personagem." : "."}</p>` : ""}
-        ${hgOn && canTransferItems && !canEditDamage && (character.items || []).some((it) => it.atk && it.atk.ammo != null) ? `<div class="ctl-row"><span class="ctl-lbl">munição</span><button class="btn-mini" data-hg-reload title="Registra a cena e repõe a munição da arma escolhida">↻ repor munição</button></div>` : ""}
       </section>
 
       ${canEditDamage ? `
