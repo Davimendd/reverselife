@@ -7,17 +7,20 @@
 // rolagens em tempo real ou dados das campanhas.
 //
 // Ao publicar uma nova versão do site, aumente o número em
-// CACHE_NAME (ex: "reverse-life-v30") pra forçar os navegadores
+// CACHE_NAME (ex: "reverse-life-v32") pra forçar os navegadores
 // a buscarem os arquivos atualizados em vez de usar o cache antigo.
 // ============================================================
 
-const CACHE_NAME = "reverse-life-v30";
+const CACHE_NAME = "reverse-life-v32";
+const FONT_CACHE = "reverse-life-fonts";      // fontes do Google: ficam guardadas para o app abrir bonito offline
 
 const APP_SHELL = [
   "./",
   "./index.html",
   "./style.css",
   "./design-system.css",
+  "./emoji-icons.js",
+  "./icon-set.js",
   "./app.js",
   "./campaigns.js",
   "./identity.js",
@@ -60,7 +63,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
+      Promise.all(keys.filter((key) => key !== CACHE_NAME && key !== FONT_CACHE).map((key) => caches.delete(key)))
     )
   );
   self.clients.claim();
@@ -69,8 +72,21 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
 
+  // fontes do Google (folha de estilo e arquivos): usa o que já está guardado e atualiza em segundo plano
+  if (event.request.method === "GET" && (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com")) {
+    event.respondWith(
+      caches.open(FONT_CACHE).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          const net = fetch(event.request).then((resp) => { if (resp && (resp.status === 200 || resp.type === "opaque")) cache.put(event.request, resp.clone()); return resp; }).catch(() => cached);
+          return cached || net;
+        })
+      )
+    );
+    return;
+  }
+
   // só cuida de requisições GET da própria origem do site — tudo
-  // que for pro Firebase/Firestore/Auth ou fontes do Google passa direto
+  // que for pro Firebase/Firestore/Auth passa direto
   if (event.request.method !== "GET" || url.origin !== self.location.origin) {
     return;
   }

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reverse Life — Guia de estilo</title>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;0,800;1,400&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="design-system.css">
 <style>
@@ -21,6 +21,10 @@
   .sp i{ display:inline-block; background:var(--c-accent); height:14px; vertical-align:middle; margin-right:8px; }
   .themes{ position:sticky; top:0; z-index:5; background:rgba(6,6,6,.92); padding:var(--sp-2) 0; border-bottom:1px solid var(--c-border); margin-bottom:var(--sp-3); }
   .box{ border:1px dashed var(--c-border); padding:var(--sp-3); }
+  .icon-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:var(--sp-2); }
+  .ico-cell{ display:flex; align-items:center; gap:var(--sp-2); padding:var(--sp-2); border:1px solid var(--c-border); background:var(--c-surface-1); font-size:var(--fs-sm); }
+  .ico-cell .ei{ font-size:24px; }
+  .ico-cell small{ display:block; color:var(--c-muted); font-size:var(--fs-2xs); }
   .map td, .map th{ text-align:left; padding:6px 10px; border-bottom:1px solid var(--c-border); font-size:var(--fs-sm); vertical-align:top; }
   .map table{ border-collapse:collapse; width:100%; }
 </style>
@@ -131,6 +135,21 @@
 </div>
 <label class="ds-field" style="margin-top:var(--sp-3)"><span class="ds-label">texto longo</span><textarea class="ds-textarea" rows="3" placeholder="cena…"></textarea></label>
 
+<h2>Tipografia</h2>
+<p>Duas fontes só: <b>Oswald</b> para títulos (condensada, caixa alta) e <b>IBM Plex Sans</b> para tudo o que é leitura. Os números usam algarismos de largura fixa, para cronômetros e contadores não "pularem". Para trocar uma fonte, mude <code>--font-title</code> ou <code>--font-read</code> no início de <code>design-system.css</code> e o <code>&lt;link&gt;</code> do Google Fonts no <code>index.html</code>.</p>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+  <div class="ds-card"><span class="ds-label">título 1 · .ds-title-1</span><div class="ds-title-1">Jogos Vorazes</div><span class="ds-label" style="display:block;margin-top:12px">título 2 · .ds-title-2</span><div class="ds-title-2">Painel do narrador</div><span class="ds-label" style="display:block;margin-top:12px">título 3 · .ds-title-3</span><div class="ds-title-3">Cornucópia</div></div>
+  <div class="ds-card"><span class="ds-label">corpo · .ds-body</span><div class="ds-body">A Cornucópia é a estrutura em forma de chifre no centro da arena, repleta de armas e suprimentos no início de cada edição.</div><span class="ds-label" style="display:block;margin-top:12px">pequeno · .ds-small</span><div class="ds-small">Quem reivindicar primeiro leva, e o item precisa caber no inventário.</div></div>
+  <div class="ds-card"><span class="ds-label">número · .ds-num</span><div class="ds-num" style="font-size:var(--fs-2xl)">12:34:56 &nbsp; 100%</div><span class="ds-label" style="display:block;margin-top:12px">rótulo · .ds-label</span><div class="ds-label">tributos restantes</div><span class="ds-label" style="display:block;margin-top:12px">escala</span><div class="ds-small">2xs 11 · xs 12 · sm 13 · md 14 · lg 16 · xl 19 · 2xl 24</div></div>
+</div>
+
+<h2>Ícones</h2>
+<p>Os emojis do site viram <b>ícones SVG</b> na tela (arquivo <code>emoji-icons.js</code>): mesmo desenho em qualquer aparelho, na cor do texto e do tamanho da fonte. Quem escreve o código continua usando o emoji normalmente; o mapa emoji → ícone está em <code>tools/icon-map.mjs</code> (rode <code>node tools/build-icons.mjs</code> depois de editar). Ícones: <a href="https://lucide.dev" style="color:var(--c-info)">Lucide</a> (licença ISC) e alguns desenhados para o projeto (paraquedas, cornucópia, vulcão, cacto, cogumelo, tridente).</p>
+<h3>Tons</h3>
+<div class="row" id="ico-tones"></div>
+<h3>Todos os ícones <small id="ico-count"></small></h3>
+<div class="icon-grid" id="ico-grid"></div>
+
 <h2>Como usar</h2>
 <div class="map">
 <table>
@@ -146,6 +165,17 @@
 </table>
 </div>
 
+<script type="module">
+  import { initEmojiIcons, ico, allMapped } from "./emoji-icons.js";
+  import { EMOJI_MAP } from "./icon-set.js";
+  const tones=["","bad","good","warn","info","gold","magic","accent"];
+  document.getElementById("ico-tones").innerHTML=tones.map(t=>`<span class="ds-chip ${t?`ds-chip--${t==="gold"?"warn":t}`:""}"><span class="ei ${t?`ei-${t}`:""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg></span>${t?".ei-"+t:"neutro"}</span>`).join("");
+  const byIcon={}; allMapped().forEach(e=>{ const m=EMOJI_MAP[e]; (byIcon[m.i]=byIcon[m.i]||[]).push([e,m]); });
+  const names=Object.keys(byIcon).sort();
+  document.getElementById("ico-count").textContent=`(${names.length} ícones para ${allMapped().length} emojis)`;
+  document.getElementById("ico-grid").innerHTML=names.map(n=>{ const [e,m]=byIcon[n][0]; return `<div class="ico-cell"><span data-no-ei>${ico(e)}</span><div><b>${n}</b><small>${byIcon[n].map(x=>x[0]).join(" ")} · ${m.l}</small></div></div>`; }).join("");
+  initEmojiIcons();
+</script>
 <script>
   document.querySelectorAll("[data-th]").forEach(function(b){
     b.addEventListener("click", function(){

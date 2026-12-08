@@ -87,9 +87,14 @@ export function refreshMap(){
 
 // primeira vez com o sistema ligado: monta o estoque inicial da Cornucópia
 async function maybeSeed(){
-  if (!active() || !ctx.isNarrator() || !data.loaded || data.stock || seeding) return;
+  if (!active() || !ctx.isNarrator() || !data.loaded || seeding) return;
+  const init = HE.initialStock();
+  const cur = data.stock && data.stock.stock;
+  // estoque ainda não existe: monta do zero; já existe mas falta item novo do catálogo: acrescenta só o que falta
+  const missing = cur ? Object.keys(init).filter((k) => cur[k] === undefined) : null;
+  if (cur && !missing.length) return;
   seeding = true;
-  try { await ctx.api.seedCornucopia(cid(), HE.initialStock()); } catch (e) { console.error("seed:", e); }
+  try { await ctx.api.seedCornucopia(cid(), cur ? { ...cur, ...Object.fromEntries(missing.map((k) => [k, init[k]])) } : init); } catch (e) { console.error("seed:", e); }
   seeding = false;
 }
 
@@ -274,7 +279,7 @@ function shelfCards(){
   const all = [...WEAPONS, ...SUPPLIES];
   const list = all.filter((x) => (corn.cat === "todos" || catOf(x) === corn.cat) && (!q || norm(x.name).includes(q) || norm(x.desc).includes(q)) && (!corn.onlyAvail || (stock[x.key] ?? 0) > 0));
   const cards = list.map((x) => {
-    const n = stock[x.key] ?? 0, tot = init[x.key] ?? x.n;
+    const tot = init[x.key] ?? x.n, n = stock[x.key] ?? tot;       // item novo que ainda não está no estoque salvo = estoque cheio
     const out = n <= 0;
     const dots = Array.from({ length: tot }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("");
     return `<article class="hg-card cat-${catOf(x)} ${out ? "out" : ""}" title="${esc(x.name)}">
@@ -348,7 +353,7 @@ function cornucopiaBox(narr){
   let sub = data.loaded ? "preparando…" : "carregando…", pct = 0;
   if (stock) {
     const init = HE.initialStock();
-    const tot = Object.values(init).reduce((a, b) => a + b, 0), have = Object.keys(init).reduce((a, k) => a + Math.max(0, stock[k] ?? 0), 0);
+    const tot = Object.values(init).reduce((a, b) => a + b, 0), have = Object.keys(init).reduce((a, k) => a + Math.max(0, stock[k] ?? init[k]), 0);
     pct = tot ? Math.round((have / tot) * 100) : 0;
     sub = `${have} de ${tot} itens disponíveis · ${WEAPONS.length} armas · ${SUPPLIES.length} suprimentos`;
   }
@@ -748,7 +753,7 @@ function openClaim(col, id){
       btn.disabled = true; e.textContent = "reivindicando…";
       try {
         await ctx.api.claimLoot(cid(), {
-          col, id: col === "arena" ? "cornucopia" : id, key, characterId: sel,
+          col, id: col === "arena" ? "cornucopia" : id, key, characterId: sel, initial: HE.initialStock()[key],
           fn: (charData, srcData) => {
             if (col === "drops" && srcData.region && charData.region !== srcData.region) throw new Error("TOO_FAR");     // confere de novo na hora de gravar
             return { items: HE.addItemChecked(charData, HE.buildItem(key, 1)) };

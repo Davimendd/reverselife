@@ -12,12 +12,20 @@
    ============================================================================ */
 
 :root{
+  /* TIPOGRAFIA: duas fontes. Título = Oswald (condensada, caixa alta). Leitura = IBM Plex Sans (todo o resto).
+     Para trocar uma fonte: mude aqui e o <link> do Google Fonts no index.html. */
+  --font-title:'Oswald', 'Arial Narrow', 'Roboto Condensed', sans-serif;
+  --font-read:'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --disp:var(--font-title);          /* nomes antigos continuam funcionando */
+  --mono:var(--font-read);           /* o que era "mono" agora usa a fonte de leitura */
+
   /* espaçamento (escala de 4px) */
   --sp-1:4px;  --sp-2:8px;  --sp-3:12px;  --sp-4:16px;  --sp-5:24px;  --sp-6:32px;
 
   /* tipografia */
-  --fs-2xs:10.5px;  --fs-xs:11px;  --fs-sm:12px;  --fs-md:13px;  --fs-lg:15px;  --fs-xl:18px;
+  --fs-2xs:11px;  --fs-xs:12px;  --fs-sm:13px;  --fs-md:14px;  --fs-lg:16px;  --fs-xl:19px;  --fs-2xl:24px;
   --lh-tight:1.25;  --lh-body:1.5;
+  --ls-label:.14em;   /* espaçamento dos rótulos em caixa alta */
 
   /* cantos: o visual do site é quadrado (HUD). Suba os valores para arredondar tudo de uma vez */
   --r-sm:0px;  --r-md:0px;  --r-lg:0px;  --r-round:50%;
@@ -253,3 +261,48 @@
 @media (prefers-reduced-motion:reduce){
   .ds-btn, .btn-mini, .ds-tab, .ctl-tab, .ds-toggle, .hg-chip, .ds-card--interactive{ transition:none; }
 }
+
+
+/* ===========================================================================
+   8) TIPOGRAFIA
+   Título: .ds-title-1/2/3 (Oswald, caixa alta)    Leitura: .ds-body / .ds-small (IBM Plex Sans)
+   Rótulo: .ds-label    Número: .ds-num (algarismos de largura fixa)
+   =========================================================================== */
+html, body{ font-family:var(--font-read); font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+h1, h2, h3, h4, .ds-title-1, .ds-title-2, .ds-title-3{ font-family:var(--font-title); font-weight:600; line-height:var(--lh-tight); }
+.ds-title-1{ font-size:var(--fs-2xl); letter-spacing:.14em; text-transform:uppercase; }
+.ds-title-2{ font-size:var(--fs-xl); letter-spacing:.12em; text-transform:uppercase; }
+.ds-title-3{ font-size:var(--fs-lg); letter-spacing:.1em; text-transform:uppercase; }
+.ds-body{ font-family:var(--font-read); font-size:var(--fs-md); line-height:var(--lh-body); }
+.ds-small{ font-family:var(--font-read); font-size:var(--fs-sm); line-height:var(--lh-body); color:var(--c-muted); }
+.ds-label{ font-family:var(--font-read); font-size:var(--fs-2xs); font-weight:600; letter-spacing:var(--ls-label); text-transform:uppercase; color:var(--c-muted); }
+.ds-num{ font-family:var(--font-title); font-weight:500; letter-spacing:.02em; font-variant-numeric:tabular-nums; }
+/* campos e botões herdam a fonte de leitura (navegadores usam a do sistema por padrão) */
+button, input, select, textarea{ font-family:inherit; }
+.hg-next, .pz-timer, .bleed-countdown, [data-hg-eta], .hg-count-num, .hud-count b{ font-variant-numeric:tabular-nums; }
+
+/* ===========================================================================
+   9) ÍCONES (emoji-icons.js troca os emojis por SVG que usa a cor do texto)
+   .ei = ícone em linha (1.15em)    tons: .ei-bad .ei-good .ei-warn .ei-info .ei-gold .ei-magic ...
+   .ei-s = ícone desenhado dentro de um <svg> (mapa da arena)
+   =========================================================================== */
+.ei{ display:inline-block; width:1.15em; height:1.15em; vertical-align:-.2em; line-height:1; flex:none; color:inherit; }
+.ei > svg{ display:block; width:100%; height:100%; overflow:visible; }
+.ei-bad{ color:var(--c-bad); } .ei-good{ color:var(--c-good); } .ei-warn{ color:var(--c-warn); }
+.ei-info{ color:var(--c-info); } .ei-gold{ color:var(--c-highlight); } .ei-magic{ color:var(--c-magic); } .ei-accent{ color:var(--c-accent-hi); }
+.ei-red{ color:#e0453b; } .ei-orange{ color:#f0883a; } .ei-yellow{ color:#e8cf4a; } .ei-green{ color:#46c27a; } .ei-blue{ color:#4f9bd6; } .ei-purple{ color:#a368d6; }
+.ei-s{ overflow:visible; pointer-events:none; }
+.ei-s.ei-bad{ color:var(--c-bad); } .ei-s.ei-good{ color:var(--c-good); } .ei-s.ei-warn{ color:var(--c-warn); } .ei-s.ei-info{ color:var(--c-info); } .ei-s.ei-gold{ color:var(--c-highlight); } .ei-s.ei-magic{ color:var(--c-magic); }
+/* ícone sozinho dentro de botões/medalhas: centralizado */
+button > .ei:only-child, .hg-dist-medal > .ei, .hgi-medal > .ei, .hg-banner-seal > .ei, .pc-av > .ei, .mp-av > .ei{ margin:0; vertical-align:middle; }
+/* tamanhos grandes (herdam o font-size do contêiner) já saem proporcionais; traço um pouco mais firme */
+.bq-ico .ei > svg, .hg-corn-ico .ei > svg, .hgfx-evalert-card .ico .ei > svg, .hg-alert-ico .ei > svg{ stroke-width:1.6; }
+
+/* ícones desenhados dentro do mapa (SVG aninhado): traço na cor do texto, com um contorno escuro para ler sobre as texturas */
+.hg-map-svg .ei-s{ fill:none; stroke:currentColor; stroke-width:1.9; paint-order:normal; filter:drop-shadow(0 0 1px rgba(0,0,0,.85)); }
+.hg-map-svg .ei-s.tk-x{ color:#cfcfcf; }
+.hg-map-svg .ei-s.map-deco{ opacity:.45; filter:none; }
+.hg-map-svg .ei-s.map-rico{ color:rgba(255,255,255,.7); }
+.hg-map-svg .ei-s.map-chute, .hg-map-svg .ei-s.v-fire{ color:var(--c-highlight); }
+.hg-map-svg .ei-s.v-fire{ color:#ffb347; }
+.hg-map-svg .tk-ico-q{ font-size:10px; fill:#bbb; }

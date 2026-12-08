@@ -10,6 +10,7 @@ import { playDiceTick, playDeathAlert } from "./sound.js";
 import { icon, stateIcon } from "./icons.js";
 import { initBestiary, renderBestiary } from "./bestiary.js";
 import { setPassivesActive, maxExtra } from "./rules.js";
+import { initEmojiIcons, iconDataUri } from "./emoji-icons.js";
 import { hungerSeal, hungerBanner, hungerQuickRow, hungerStatusPanel, initHunger, hungerSections, hungerItemMeta, hungerItemActions, hungerControls, bindHungerCard, mountDistrictBlock, districtHeaderHtml, attrPassiveBadge, catalogPresets } from "./hunger.js";
 import { initArena, setArenaData, resetArenaData, renderArena, refreshMap } from "./hunger-arena.js";
 import { renderCounter, fallenTributeFx, popDamages, showArenaIntro } from "./hunger-fx.js";
@@ -435,7 +436,7 @@ async function initFirebaseBackend(){
   campaignsAPI.deleteDrop = async (campaignId, dropId) => { await deleteDoc(doc(db, "campaigns", campaignId, "drops", dropId)); };
   // tira 1 unidade do estoque (Cornucópia) ou do presente e grava o patch da ficha, tudo numa transação:
   // vale quem reivindicar primeiro, e nunca passa do estoque
-  campaignsAPI.claimLoot = async (campaignId, { col, id, key, characterId, fn }) => {
+  campaignsAPI.claimLoot = async (campaignId, { col, id, key, characterId, fn, initial }) => {
     const srcRef = doc(db, "campaigns", campaignId, col, id);
     const chRef = doc(db, "campaigns", campaignId, "characters", characterId);
     return runTransaction(db, async (tx) => {
@@ -446,6 +447,7 @@ async function initFirebaseBackend(){
       let srcPatch;
       if (col === "arena") {
         const stock = { ...(src.stock || {}) };
+        if (stock[key] === undefined && initial !== undefined) stock[key] = initial;       // item novo, estoque salvo antes dele
         if (!(stock[key] > 0)) throw new Error("SOLD_OUT");
         stock[key] -= 1;
         srcPatch = { stock };
@@ -765,13 +767,14 @@ function initLocalBackend(){
   };
   campaignsAPI.updateDrop = async (cid, id, patch) => { localStorage.setItem(dropKey(cid), JSON.stringify(readJson(dropKey(cid), []).map((d) => (d.id === id ? { ...d, ...patch } : d)))); pingHg(cid); };
   campaignsAPI.deleteDrop = async (cid, id) => { localStorage.setItem(dropKey(cid), JSON.stringify(readJson(dropKey(cid), []).filter((d) => d.id !== id))); pingHg(cid); };
-  campaignsAPI.claimLoot = async (cid, { col, id, key, characterId, fn }) => {
+  campaignsAPI.claimLoot = async (cid, { col, id, key, characterId, fn, initial }) => {
     const chars = readCharacters(cid);
     const ci = chars.findIndex((c) => c.id === characterId);
     if (ci === -1) throw new Error("SOLD_OUT");
     let patchSrc;
     if (col === "arena") {
       const a = readJson(arenaKey(cid), null);
+      if (a && a.stock[key] === undefined && initial !== undefined) a.stock[key] = initial;
       if (!a || !(a.stock[key] > 0)) throw new Error("SOLD_OUT");
       const patch = fn(chars[ci], a);                      // pode lançar (inventário cheio) antes de gastar o estoque
       a.stock = { ...a.stock, [key]: a.stock[key] - 1 };
@@ -2059,7 +2062,7 @@ function renderCharacterCard(character){
   card.className = "character-card" + (dead ? " is-dead" : "") + (insane && !dead ? " is-insane" : "") + (percyOn ? " percy" : "") + (hgOn ? " hg" : "");
   if (hgOn && character.district && DISTRICT_BY_N[character.district]) {
     card.style.setProperty("--dist", DISTRICT_BY_N[character.district].color);
-    card.style.setProperty("--seal", `"${DISTRICT_BY_N[character.district].ico}"`);
+    card.style.setProperty("--seal-img", iconDataUri(DISTRICT_BY_N[character.district].ico));
     card.classList.add("has-dist");
   }
   card.dataset.charId = character.id;
@@ -3287,6 +3290,7 @@ initHunger({
   disadv: (character) => disadvantageFor(character),
 });
 initArena();
+initEmojiIcons();             // emojis da tela viram ícones SVG (e continuam assim quando a tela muda)
 
 initScene({
   campaign: () => currentCampaign,

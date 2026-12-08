@@ -12,6 +12,7 @@ import { maxDamageOf } from "./rules.js";
 import { DISTRICT_BY_N, regionLabel } from "./hunger-data.js";
 import { EVENT_BY_ID } from "./hunger-events.js";
 import { fxEnabled } from "./percy-fx.js";
+import { svgIconAt } from "./emoji-icons.js";
 import { playCannon, playParachute, playEventAmbient, playFanfare } from "./sound.js";
 
 const reduced = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -46,7 +47,7 @@ export function parachuteFx(name, place){
         <path d="M6 38 Q40 -8 74 38 Q60 30 40 36 Q20 30 6 38Z" fill="url(#hgChuteG)" stroke="#d9dde2" stroke-width="1.2"/>
         <path d="M6 38 L34 84 M23 33 L36 84 M40 36 L40 84 M57 33 L44 84 M74 38 L46 84" stroke="#cfd4da" stroke-width="1" fill="none"/>
         <rect x="31" y="82" width="18" height="16" rx="2" fill="#b8902c" stroke="#ffe08a"/>
-        <text x="40" y="94" text-anchor="middle" font-size="10">🎁</text>
+        ${svgIconAt("🎁", 40, 90.8, 10, "", "color:#ffe08a")}
       </svg>
       <span class="hgfx-chute-tag">${esc(name)}<small>${esc(place)}</small></span>
     </div>`, 5200);

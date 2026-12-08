@@ -13,6 +13,7 @@ import { DISTRICT_BY_N, REGIONS, regionLabel } from "./hunger-data.js";
 import { EVENT_BY_ID } from "./hunger-events.js";
 import { getCtx, setTributeRegion, toast, errMsg } from "./hunger.js";
 import { esc, fmtMs } from "./percy.js";
+import { svgIconAt } from "./emoji-icons.js";
 
 // ---------- biomas e temas ----------
 export const BIOMES = {
@@ -126,8 +127,8 @@ function tokenSvg(c, x, y, selId){
     <title>${esc(c.fullName)}${d ? ` · Distrito ${d.n}` : ""} · dano ${Math.round(pct * 100)}%${dead ? " · caiu" : ""}</title>
     <circle class="ring" r="10.6" fill="#0a0a0a" stroke="${dead ? "#555" : col}"/>
     <clipPath id="${clip}"><circle r="8.6"/></clipPath>
-    ${c.photoUrl ? `<image class="tk-img" href="${esc(c.photoUrl)}" x="-8.6" y="-8.6" width="17.2" height="17.2" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>` : `<text class="tk-ico" y="4.4" text-anchor="middle">${d ? d.ico : "?"}</text>`}
-    ${dead ? `<text class="tk-x" y="5.5" text-anchor="middle">✕</text>` : ""}
+    ${c.photoUrl ? `<image class="tk-img" href="${esc(c.photoUrl)}" x="-8.6" y="-8.6" width="17.2" height="17.2" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>` : (d ? svgIconAt(d.ico, 0, 0, 11.5, "tk-ico", `color:${dead ? "#777" : col}`) : `<text class="tk-ico-q" y="4" text-anchor="middle">?</text>`)}
+    ${dead ? svgIconAt("✕", 0, 0, 11, "tk-x") : ""}
   </g>`;
 }
 
@@ -200,7 +201,7 @@ function svgHtml(M){
     // ícones espalhados e curvas de nível
     let deco = "";
     if (!hidden) {
-      for (let i = 0; i < 7; i++) { const r = 74 + rand() * 94, a = a0 + 8 + rand() * (a1 - a0 - 16), [x, y] = pol(r, a); deco += `<text class="map-deco" x="${f1(x)}" y="${f1(y)}" text-anchor="middle">${bio.icons[i % bio.icons.length]}</text>`; }
+      for (let i = 0; i < 7; i++) { const r = 74 + rand() * 94, a = a0 + 8 + rand() * (a1 - a0 - 16), [x, y] = pol(r, a); deco += svgIconAt(bio.icons[i % bio.icons.length], x, y, 12, "map-deco", `color:${bio.edge}`); }
       const blobs = bk === "montanha" ? 4 : 2;
       const [bx, by] = pol(110 + rand() * 30, mid + (rand() - 0.5) * 30);
       for (let i = 0; i < blobs; i++) deco += `<path class="map-contour" d="${blobPath(bx, by, 11 + i * 9, rng(seedOf(id) + i))}" stroke="${bio.edge}"/>`;
@@ -227,8 +228,9 @@ function svgHtml(M){
       <path class="sec-tex" d="${sectorPath(a0 + 1, a1 - 1, R_IN + 6, R_OUT)}" fill="url(#bio_${bk})"/>
       <path class="sec-line" d="${sectorPath(a0 + 1, a1 - 1, R_IN + 6, R_OUT)}"/>
       ${deco}${water}
-      <text class="map-rname" x="${f1(lx)}" y="${f1(ly)}" text-anchor="middle">${hidden ? "???" : `${bio.ico} ${R.label.toUpperCase()}`}</text>
-      ${ev && rv ? `<text class="map-evico" x="${f1(pol(R_OUT - 34, mid)[0])}" y="${f1(pol(R_OUT - 34, mid)[1] + 7)}" text-anchor="middle">${ev.ico}</text>` : ""}
+      ${hidden ? "" : svgIconAt(bio.ico, lx, ly - 14, 12, "map-rico")}
+      <text class="map-rname" x="${f1(lx)}" y="${f1(ly)}" text-anchor="middle">${hidden ? "???" : R.label.toUpperCase()}</text>
+      ${ev && rv ? svgIconAt(ev.ico, pol(R_OUT - 38, mid)[0], pol(R_OUT - 38, mid)[1], 24, "map-evico", `color:${ev.color}`) : ""}
       ${fog}
       ${!rv ? `<text class="map-fogq" x="${f1(pol(120, mid)[0])}" y="${f1(pol(120, mid)[1] + 12)}" text-anchor="middle">${narr ? "oculto" : "?"}</text>` : ""}
     </g>`;
@@ -248,7 +250,7 @@ function svgHtml(M){
         ${erupt ? `<circle class="v-glow" r="26" filter="url(#glowF)"/>` : ""}
         <path class="v-cone" d="M-17 12 L-5 -12 L5 -12 L17 12Z"/>
         <path class="v-crater" d="M-5 -12 Q0 -8 5 -12 Q0 -16 -5 -12Z"/>
-        ${erupt ? [0, 1, 2, 3, 4, 5].map((i) => `<circle class="v-ember" cx="${(i - 2.5) * 3}" cy="-14" r="1.6" style="--d:${i * 0.35}s"/>`).join("") + `<text class="v-fire" y="-17" text-anchor="middle">🔥</text>` : `<circle class="v-smoke" cx="0" cy="-17" r="3"/>`}
+        ${erupt ? [0, 1, 2, 3, 4, 5].map((i) => `<circle class="v-ember" cx="${(i - 2.5) * 3}" cy="-14" r="1.6" style="--d:${i * 0.35}s"/>`).join("") + svgIconAt("🔥", 0, -18, 13, "v-fire") : `<circle class="v-smoke" cx="0" cy="-17" r="3"/>`}
       </g></g>`;
   }
 
@@ -266,7 +268,7 @@ function svgHtml(M){
       <title>${esc(l.name)}${l.blocked ? " (bloqueado)" : ""}${ds.length ? ` — ${ds.length} presente(s)` : ""}</title>
       <circle class="hit" r="11" fill="transparent"/><circle r="5" class="dot"/>${l.blocked ? `<text class="map-block" y="3.6" text-anchor="middle">✕</text>` : ""}
       <text class="map-lname" y="15" text-anchor="middle">${esc(l.name.length > 13 ? l.name.slice(0, 12) + "…" : l.name)}</text>
-      ${ds.length ? `<g class="map-drop"><text class="map-chute" y="-9" text-anchor="middle">🪂${ds.length > 1 ? `<tspan class="map-cnt" dx="1">×${ds.length}</tspan>` : ""}</text></g>` : ""}
+      ${ds.length ? `<g class="map-drop">${svgIconAt("🪂", ds.length > 1 ? -5 : 0, -10, 12, "map-chute")}${ds.length > 1 ? `<text class="map-cnt" x="3" y="-7">×${ds.length}</text>` : ""}</g>` : ""}
     </g>`;
   }).join("");
   const cornDrops = dropsBy("cornucopia");
@@ -288,12 +290,12 @@ function svgHtml(M){
       ${sectors}
       <g class="map-corn ${cornDrops.length ? "has" : ""} ${sel && sel.type === "region" && sel.id === "cornucopia" ? "sel" : ""}" data-region="cornucopia">
         <circle class="corn-c" cx="${CX}" cy="${CY}" r="${R_IN}"/>
-        <text x="${CX}" y="${CY - 3}" text-anchor="middle" class="map-cico">🏺</text>
+        ${svgIconAt("🏺", CX, CY - 6, 30, "map-cico")}
         <text x="${CX}" y="${CY + 56}" text-anchor="middle" class="map-clabel">CORNUCÓPIA</text>
       </g>
       ${volcano}
       <g class="layer-pins">${pinSvg}</g>
-      <g class="layer-drops">${cornDrops.length ? `<g class="map-drop"><text class="map-chute" x="${CX + 36}" y="${CY - 32}">🪂<tspan class="map-cnt" dx="1">×${cornDrops.length}</tspan></text></g>` : ""}</g>
+      <g class="layer-drops">${cornDrops.length ? `<g class="map-drop">${svgIconAt("🪂", CX + 40, CY - 32, 13, "map-chute")}<text class="map-cnt" x="${CX + 48}" y="${CY - 29}">×${cornDrops.length}</text></g>` : ""}</g>
       <g class="layer-trails">${trailsSvg(chars)}</g>
       <g class="layer-tokens">${tokens}</g>
     </g>

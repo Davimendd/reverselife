@@ -74,6 +74,7 @@ export const regionLabel = (id) => (id === "cornucopia" ? "Cornucópia" : (REGIO
 export const WEAPONS = [
   { key: "faca_caca", name: "Faca de Caça", n: 4, atk: { attr: "agilidade", dmg: "2d8", range: "melee", bleed: 15 }, desc: "Lâmina longa e resistente para caçar e lutar de perto." },
   { key: "punhal", name: "Punhal", n: 2, atk: { attr: "agilidade", dmg: "2d6", range: "melee", bleed: 20 }, desc: "Lâmina curta para estocadas rápidas." },
+  { key: "adagas_par", name: "Par de Adagas", n: 1, atk: { attr: "agilidade", dmg: "2d8", range: "melee", bleed: 25 }, desc: "Duas lâminas curtas e rápidas para ataques duplos e cortes precisos." },
   { key: "facas_arremesso", name: "Facas de Arremesso (Bolsa com 4 Facas)", n: 2, atk: { attr: "agilidade", dmg: "2d8", range: "ranged", bleed: 15, ammo: 4, ammoMax: 4, tags: ["pesca"] }, desc: "4 facas balanceadas; cada ataque gasta 1." },
   { key: "machadinha", name: "Machadinha", n: 2, atk: { attr: "forca", dmg: "3d6", range: "melee", bleed: 20, tags: ["machado"] }, desc: "Machado curto de uma mão, pesado e brutal." },
   { key: "lanca_longa", name: "Lança Longa", n: 2, atk: { attr: "forca", dmg: "2d12", range: "melee", bleed: 10, tags: ["pesca"] }, desc: "Alcance e dano alto, mas sangra pouco." },
@@ -88,7 +89,6 @@ export const WEAPONS = [
   { key: "besta", name: "Besta (6 flechas)", n: 1, atk: { attr: "agilidade", dmg: "3d10", range: "ranged", bleed: 25, ammo: 6, ammoMax: 6 }, desc: "Besta com 6 virotes; cada ataque gasta 1." },
   { key: "martelo", name: "Martelo", n: 1, atk: { attr: "forca", dmg: "1d12", range: "melee", bleed: 5 }, desc: "Esmaga em vez de cortar: quase nunca sangra." },
   { key: "bastao", name: "Bastão de Madeira", n: 2, atk: { attr: "forca", dmg: "1d12", range: "melee", bleed: 0 }, desc: "Contundente: nunca causa sangramento." },
-  { key: "adagas_par", name: "Par de Adagas", n: 1, atk: { attr: "agilidade", dmg: "2d8", range: "melee", bleed: 25 }, desc: "Duas lâminas curtas e rápidas para ataques duplos e cortes precisos." },
 ];
 export const WEAPON_BY_KEY = Object.fromEntries(WEAPONS.map((w) => [w.key, w]));
 
