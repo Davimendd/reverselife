@@ -1,4 +1,4 @@
-﻿import { isConfigured, getDb, getFirestoreFns } from "./firebase-core.js";
+import { isConfigured, getDb, getFirestoreFns } from "./firebase-core.js";
 import { getCurrentHandle, getCurrentUid, ensureHandle } from "./identity.js";
 import {
   ATTRS, ATTR_POINTS_TOTAL, ATTR_MAX, attrValue, validateAttrs, maxDamageOf, bodyState,
@@ -20,25 +20,25 @@ import { initScene, renderScene } from "./scene.js";
 import { initPercy, isPercy, isHunger, combatOn, percySections, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
 
 // ------------------------------------------------------------
-// categorias de item de inventÃ¡rio
+// categorias de item de inventário
 // ------------------------------------------------------------
 const ITEM_CATEGORIES = {
-  alimento: { label: "Alimento", icon: "ðŸ—" },
-  bebida: { label: "Bebida", icon: "ðŸ¥¤" },
-  arma: { label: "Arma", icon: "ðŸ—¡ï¸" },
-  equipamento: { label: "Equipamento", icon: "ðŸŽ’" },
-  cura: { label: "Cura", icon: "ðŸ’‰" },
-  erva_verde: { label: "Erva Verde", icon: "ðŸŒ¿" },
-  erva_vermelha: { label: "Erva Vermelha", icon: "ðŸŒº" },
-  erva_azul: { label: "Erva Azul", icon: "ðŸ«" },
-  erva_preta: { label: "Erva Preta", icon: "ðŸ–¤" },
-  armadura: { label: "Armadura", icon: "ðŸ›¡ï¸" },
-  escudo: { label: "Escudo", icon: "ðŸ”°" },
-  magico: { label: "Objeto mÃ¡gico", icon: "âœ¨" }
+  alimento: { label: "Alimento", icon: "🍗" },
+  bebida: { label: "Bebida", icon: "🥤" },
+  arma: { label: "Arma", icon: "🗡️" },
+  equipamento: { label: "Equipamento", icon: "🎒" },
+  cura: { label: "Cura", icon: "💉" },
+  erva_verde: { label: "Erva Verde", icon: "🌿" },
+  erva_vermelha: { label: "Erva Vermelha", icon: "🌺" },
+  erva_azul: { label: "Erva Azul", icon: "🫐" },
+  erva_preta: { label: "Erva Preta", icon: "🖤" },
+  armadura: { label: "Armadura", icon: "🛡️" },
+  escudo: { label: "Escudo", icon: "🔰" },
+  magico: { label: "Objeto mágico", icon: "✨" }
 };
 
 function categoryIcon(category){
-  return (ITEM_CATEGORIES[category] && ITEM_CATEGORIES[category].icon) || "ðŸ“¦";
+  return (ITEM_CATEGORIES[category] && ITEM_CATEGORIES[category].icon) || "📦";
 }
 
 // ------------------------------------------------------------
@@ -131,7 +131,7 @@ const transferSubmit = document.getElementById("transferSubmit");
 
 // ------------------------------------------------------------
 // helpers de imagem: redimensiona no navegador e converte para
-// base64 â€” a imagem Ã© salva direto no documento do Firestore,
+// base64 — a imagem é salva direto no documento do Firestore,
 // sem precisar do Firebase Storage (que exige plano pago).
 // ------------------------------------------------------------
 function compressImage(file, maxDim = 640, quality = 0.72){
@@ -176,7 +176,7 @@ wireImagePreview(charPhoto, charPhotoPreview);
 
 // ------------------------------------------------------------
 // backend abstrato: create / listen / createCharacter /
-// listenCharacters / patchCharacter â€” implementado por
+// listenCharacters / patchCharacter — implementado por
 // Firebase (initFirebaseBackend) ou localStorage (initLocalBackend)
 // ------------------------------------------------------------
 const campaignsAPI = {
@@ -195,8 +195,8 @@ const campaignsAPI = {
 };
 
 // ------------------------------------------------------------
-// lÃ³gica pura de transferÃªncia de item â€” usada tanto pelo
-// backend Firebase (dentro de uma transaÃ§Ã£o) quanto pelo local
+// lógica pura de transferência de item — usada tanto pelo
+// backend Firebase (dentro de uma transação) quanto pelo local
 // ------------------------------------------------------------
 function computeTransfer(fromItems, toItems, itemId, quantity, toCapacity = null){
   const fromList = [...fromItems];
@@ -214,7 +214,7 @@ function computeTransfer(fromItems, toItems, itemId, quantity, toCapacity = null
     fromList[idx] = { ...item, quantity: item.quantity - qty };
   }
 
-  // o item vai inteiro (arma, muniÃ§Ã£o, usos, escudo...); sÃ³ empilha com iguais e intactos (Jogos Vorazes)
+  // o item vai inteiro (arma, munição, usos, escudo...); só empilha com iguais e intactos (Jogos Vorazes)
   const moved = { ...item, quantity: qty, id: `i_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` };
   let toList = [...toItems];
   const matchIdx = toList.findIndex((it) => (item.key ? HE.canStack(it, moved) : (it.name === item.name && it.category === item.category && !it.atk && !it.def)));
@@ -305,7 +305,7 @@ async function initFirebaseBackend(){
         return { id: d.id, icon: data.icon, text: data.text, date };
       }));
     }, (err) => {
-      console.error("Falha ao ler histÃ³rico de eventos:", err);
+      console.error("Falha ao ler histórico de eventos:", err);
       if (onError) onError(err);
     });
   };
@@ -335,7 +335,7 @@ async function initFirebaseBackend(){
   campaignsAPI.patchCampaign = async (campaignId, patch) => {
     await updateDoc(doc(db, "campaigns", campaignId), patch);
   };
-  // procura um usuÃ¡rio pelo @nome (coleÃ§Ã£o usernames, leitura pÃºblica)
+  // procura um usuário pelo @nome (coleção usernames, leitura pública)
   campaignsAPI.findUserByHandle = async (handle) => {
     const { getDoc } = await getFirestoreFns();
     const snap = await getDoc(doc(db, "usernames", handle.trim().toLowerCase()));
@@ -344,7 +344,7 @@ async function initFirebaseBackend(){
     return { uid: d.uid, handle: d.display || handle.trim() };
   };
 
-  // ---- sistema Percy Jackson: leitura-e-escrita atÃ´mica da ficha + fila de ataques (hits) ----
+  // ---- sistema Percy Jackson: leitura-e-escrita atômica da ficha + fila de ataques (hits) ----
   const collOf = (kind) => (kind === "monster" ? "monsters" : "characters");
   campaignsAPI.mutateCharacter = async (campaignId, characterId, fn, kind) => {
     const ref = doc(db, "campaigns", campaignId, collOf(kind), characterId);
@@ -357,7 +357,7 @@ async function initFirebaseBackend(){
     });
   };
 
-  // ---- bestiÃ¡rio (monstros do narrador) ----
+  // ---- bestiário (monstros do narrador) ----
   campaignsAPI.createMonster = async (campaignId, data) => {
     const ref = await addDoc(collection(db, "campaigns", campaignId, "monsters"), { ...data, damage: 0, fx: [], cds: {}, revealed: false, createdAt: serverTimestamp() });
     return ref.id;
@@ -370,7 +370,7 @@ async function initFirebaseBackend(){
   };
   campaignsAPI.listenMonsters = (campaignId, callback) => {
     const q = query(collection(db, "campaigns", campaignId, "monsters"), orderBy("createdAt", "asc"));
-    return onSnapshot(q, (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data(), isMonster: true }))), (err) => console.error("Falha ao ler o bestiÃ¡rio:", err));
+    return onSnapshot(q, (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data(), isMonster: true }))), (err) => console.error("Falha ao ler o bestiário:", err));
   };
 
   campaignsAPI.createHit = async (campaignId, hit) => {
@@ -382,7 +382,7 @@ async function initFirebaseBackend(){
     return onSnapshot(q, (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (err) => console.error("Falha ao ler a fila de ataques:", err));
   };
 
-  // aplica um hit e o marca como aplicado na MESMA transaÃ§Ã£o (evita aplicar duas vezes)
+  // aplica um hit e o marca como aplicado na MESMA transação (evita aplicar duas vezes)
   campaignsAPI.applyHit = async (campaignId, hitId, targetId, fn, kind) => {
     const hitRef = doc(db, "campaigns", campaignId, "hits", hitId);
     const charRef = doc(db, "campaigns", campaignId, collOf(kind), targetId);
@@ -419,10 +419,10 @@ async function initFirebaseBackend(){
     });
   };
 
-  // ---- Jogos Vorazes: CornucÃ³pia (arena/cornucopia), presentes (drops) e reivindicaÃ§Ã£o atÃ´mica ----
+  // ---- Jogos Vorazes: Cornucópia (arena/cornucopia), presentes (drops) e reivindicação atômica ----
   campaignsAPI.listenArena = (campaignId, callback) => onSnapshot(collection(db, "campaigns", campaignId, "arena"),
     (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() })).find((d) => d.id === "cornucopia") || null),
-    (err) => console.error("Falha ao ler a CornucÃ³pia:", err));
+    (err) => console.error("Falha ao ler a Cornucópia:", err));
   campaignsAPI.seedCornucopia = async (campaignId, stock) => {
     await setDoc(doc(db, "campaigns", campaignId, "arena", "cornucopia"), { stock, resetAt: Date.now() });
   };
@@ -434,7 +434,7 @@ async function initFirebaseBackend(){
   };
   campaignsAPI.updateDrop = async (campaignId, dropId, patch) => { await updateDoc(doc(db, "campaigns", campaignId, "drops", dropId), patch); };
   campaignsAPI.deleteDrop = async (campaignId, dropId) => { await deleteDoc(doc(db, "campaigns", campaignId, "drops", dropId)); };
-  // tira 1 unidade do estoque (CornucÃ³pia) ou do presente e grava o patch da ficha, tudo numa transaÃ§Ã£o:
+  // tira 1 unidade do estoque (Cornucópia) ou do presente e grava o patch da ficha, tudo numa transação:
   // vale quem reivindicar primeiro, e nunca passa do estoque
   campaignsAPI.claimLoot = async (campaignId, { col, id, key, characterId, fn, initial }) => {
     const srcRef = doc(db, "campaigns", campaignId, col, id);
@@ -656,7 +656,7 @@ function initLocalBackend(){
     }
     return patch || null;
   };
-  // ---- bestiÃ¡rio (modo local) ----
+  // ---- bestiário (modo local) ----
   campaignsAPI.createMonster = async (campaignId, data) => {
     const list = readMonsters(campaignId);
     const id = `mo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -776,7 +776,7 @@ function initLocalBackend(){
       const a = readJson(arenaKey(cid), null);
       if (a && a.stock[key] === undefined && initial !== undefined) a.stock[key] = initial;
       if (!a || !(a.stock[key] > 0)) throw new Error("SOLD_OUT");
-      const patch = fn(chars[ci], a);                      // pode lanÃ§ar (inventÃ¡rio cheio) antes de gastar o estoque
+      const patch = fn(chars[ci], a);                      // pode lançar (inventário cheio) antes de gastar o estoque
       a.stock = { ...a.stock, [key]: a.stock[key] - 1 };
       patchSrc = () => localStorage.setItem(arenaKey(cid), JSON.stringify(a));
       chars[ci] = { ...chars[ci], ...patch };
@@ -797,7 +797,7 @@ function initLocalBackend(){
     return true;
   };
 
-  campaignsModeEl.textContent = "modo: local (sem Firebase configurado â€” sÃ³ entre abas deste navegador)";
+  campaignsModeEl.textContent = "modo: local (sem Firebase configurado — só entre abas deste navegador)";
 }
 
 (async function bootBackend(){
@@ -818,10 +818,10 @@ function initLocalBackend(){
 // ------------------------------------------------------------
 function damageStatus(damage){
   if (damage >= 100) return { label: "morto", cls: "status-morto", color: "var(--red-deep)" };
-  if (damage >= 75) return { label: "estado crÃ­tico", cls: "status-critico", color: "var(--red-bright)" };
+  if (damage >= 75) return { label: "estado crítico", cls: "status-critico", color: "var(--red-bright)" };
   if (damage >= 50) return { label: "muito ferido", cls: "status-muito-ferido", color: "var(--orange)" };
   if (damage >= 25) return { label: "ferido", cls: "status-ferido", color: "var(--yellow)" };
-  return { label: "estÃ¡vel", cls: "status-estavel", color: "var(--ok)" };
+  return { label: "estável", cls: "status-estavel", color: "var(--ok)" };
 }
 
 function clampDamage(v, max = 100){
@@ -835,15 +835,15 @@ function escapeHtml(str){
 }
 
 function describeError(err, fallback){
-  if (err && err.message === "UNIQUE_ITEM") return "este item Ã© Ãºnico: sÃ³ pode haver um por inventÃ¡rio.";
-  if (err && err.message === "SOLD_OUT") return "acabou: alguÃ©m reivindicou esse item antes.";
-  if (err && err.message === "INVENTORY_FULL") return "o inventÃ¡rio nÃ£o tem espaÃ§o suficiente (o limite de itens depende da ForÃ§a).";
+  if (err && err.message === "UNIQUE_ITEM") return "este item é único: só pode haver um por inventário.";
+  if (err && err.message === "SOLD_OUT") return "acabou: alguém reivindicou esse item antes.";
+  if (err && err.message === "INVENTORY_FULL") return "o inventário não tem espaço suficiente (o limite de itens depende da Força).";
   const code = err && err.code;
   if (code === "permission-denied") {
-    return "acesso negado pelo Firestore â€” confira se as regras foram atualizadas (ver README) e se vocÃª estÃ¡ logado.";
+    return "acesso negado pelo Firestore — confira se as regras foram atualizadas (ver README) e se você está logado.";
   }
   if (code === "unavailable") {
-    return "sem conexÃ£o com o Firestore no momento. tente de novo em instantes.";
+    return "sem conexão com o Firestore no momento. tente de novo em instantes.";
   }
   if (code) return `${fallback} (${code})`;
   if (err && err.message) return `${fallback} (${err.message})`;
@@ -851,12 +851,12 @@ function describeError(err, fallback){
 }
 
 // ------------------------------------------------------------
-// notificaÃ§Ãµes (Web Notifications API)
+// notificações (Web Notifications API)
 //
-// Como o site nÃ£o usa um plano pago do Firebase, nÃ£o hÃ¡ um
-// servidor de push â€” entÃ£o essas notificaÃ§Ãµes sÃ³ disparam
+// Como o site não usa um plano pago do Firebase, não há um
+// servidor de push — então essas notificações só disparam
 // enquanto o site estiver aberto em alguma aba (mesmo que em
-// segundo plano), com a campanha em questÃ£o aberta nela. NÃ£o
+// segundo plano), com a campanha em questão aberta nela. Não
 // funcionam com o navegador/app totalmente fechado.
 // ------------------------------------------------------------
 const NOTIFY_MUTE_KEY = "rl_notifications_muted";
@@ -872,10 +872,10 @@ function canNotify(){
   return ("Notification" in window) && Notification.permission === "granted" && !isNotifyMuted();
 }
 
-// Mostra a notificaÃ§Ã£o atravÃ©s do service worker sempre que possÃ­vel â€”
-// no Android (e em PWAs instalados de modo geral), o navegador nÃ£o deixa
+// Mostra a notificação através do service worker sempre que possível —
+// no Android (e em PWAs instalados de modo geral), o navegador não deixa
 // usar "new Notification(...)" diretamente quando existe um service worker
-// registrado; Ã© preciso passar por registration.showNotification().
+// registrado; é preciso passar por registration.showNotification().
 async function showAppNotification(title, options){
   if ("serviceWorker" in navigator) {
     try {
@@ -883,14 +883,14 @@ async function showAppNotification(title, options){
       await reg.showNotification(title, options);
       return true;
     } catch (err) {
-      console.error("Falha ao mostrar notificaÃ§Ã£o via service worker:", err);
+      console.error("Falha ao mostrar notificação via service worker:", err);
     }
   }
   try {
     new Notification(title, options);
     return true;
   } catch (err) {
-    console.error("Falha ao mostrar notificaÃ§Ã£o:", err);
+    console.error("Falha ao mostrar notificação:", err);
     return false;
   }
 }
@@ -903,11 +903,11 @@ function refreshNotifyUI(){
     return;
   }
   const active = Notification.permission === "granted" && !isNotifyMuted();
-  notifyBtn.textContent = active ? "ðŸ””" : "ðŸ”•";
+  notifyBtn.textContent = active ? "🔔" : "🔕";
   notifyBtn.classList.toggle("is-active", active);
   notifyBtn.title = Notification.permission === "denied"
-    ? "notificaÃ§Ãµes bloqueadas â€” libere manualmente nas configuraÃ§Ãµes do site no navegador"
-    : (active ? "notificaÃ§Ãµes ativadas â€” clique para silenciar" : "ativar notificaÃ§Ãµes");
+    ? "notificações bloqueadas — libere manualmente nas configurações do site no navegador"
+    : (active ? "notificações ativadas — clique para silenciar" : "ativar notificações");
 
   if (notifyTestBtn) notifyTestBtn.hidden = Notification.permission !== "granted";
 }
@@ -918,7 +918,7 @@ if (notifyBtn) {
     if (!("Notification" in window)) return;
 
     if (Notification.permission === "denied") {
-      alert("As notificaÃ§Ãµes foram bloqueadas para este site. Para reativar, libere manualmente nas configuraÃ§Ãµes de notificaÃ§Ã£o do seu navegador.");
+      alert("As notificações foram bloqueadas para este site. Para reativar, libere manualmente nas configurações de notificação do seu navegador.");
       return;
     }
 
@@ -926,8 +926,8 @@ if (notifyBtn) {
       const result = await Notification.requestPermission();
       if (result === "granted") {
         setNotifyMuted(false);
-        showAppNotification("ðŸ”” Reverse Life", {
-          body: "NotificaÃ§Ãµes ativadas â€” vocÃª serÃ¡ avisado sobre mudanÃ§as na sua ficha mesmo com a aba em segundo plano.",
+        showAppNotification("🔔 Reverse Life", {
+          body: "Notificações ativadas — você será avisado sobre mudanças na sua ficha mesmo com a aba em segundo plano.",
           icon: "icons/icon-192.png"
         });
       }
@@ -935,7 +935,7 @@ if (notifyBtn) {
       return;
     }
 
-    // permissÃ£o do navegador jÃ¡ concedida â€” alterna o "mudo" interno do site
+    // permissão do navegador já concedida — alterna o "mudo" interno do site
     setNotifyMuted(!isNotifyMuted());
     refreshNotifyUI();
   });
@@ -944,26 +944,26 @@ if (notifyBtn) {
 if (notifyTestBtn) {
   notifyTestBtn.addEventListener("click", async () => {
     if (!("Notification" in window)) {
-      alert("Este navegador nÃ£o suporta notificaÃ§Ãµes (comum no Safari do iPhone/iPad fora do app instalado).");
+      alert("Este navegador não suporta notificações (comum no Safari do iPhone/iPad fora do app instalado).");
       return;
     }
     if (Notification.permission !== "granted") {
-      alert("Ative as notificaÃ§Ãµes primeiro, clicando no sino.");
+      alert("Ative as notificações primeiro, clicando no sino.");
       return;
     }
-    const ok = await showAppNotification("ðŸ§ª Teste â€” Reverse Life", {
-      body: "Se vocÃª estÃ¡ vendo isso, o navegador consegue mostrar notificaÃ§Ãµes deste site normalmente.",
+    const ok = await showAppNotification("🧪 Teste — Reverse Life", {
+      body: "Se você está vendo isso, o navegador consegue mostrar notificações deste site normalmente.",
       icon: "icons/icon-192.png"
     });
     if (!ok) {
-      alert("Erro ao tentar mostrar a notificaÃ§Ã£o de teste â€” veja o console (F12) para detalhes.");
+      alert("Erro ao tentar mostrar a notificação de teste — veja o console (F12) para detalhes.");
     }
   });
 }
 
 function sendNotification(title, body){
   if (!canNotify()) return;
-  if (!document.hidden) return; // a interface jÃ¡ mostra a mudanÃ§a ao vivo; sÃ³ notifica em segundo plano
+  if (!document.hidden) return; // a interface já mostra a mudança ao vivo; só notifica em segundo plano
   showAppNotification(title, {
     body,
     icon: "icons/icon-192.png",
@@ -972,8 +972,8 @@ function sendNotification(title, body){
   });
 }
 
-// snapshot leve de cada personagem, usado sÃ³ para comparar com a
-// prÃ³xima atualizaÃ§Ã£o e detectar o que mudou
+// snapshot leve de cada personagem, usado só para comparar com a
+// próxima atualização e detectar o que mudou
 let previousCharacterStates = new Map();
 
 function snapshotCharacterForNotify(c){
@@ -1005,34 +1005,34 @@ function checkForNotifications(newList){
     if (prev) {
       const mine = isMineForNotify(character);
 
-      // morte â€” vale pra qualquer um que tenha a campanha aberta, nÃ£o sÃ³ o dono
+      // morte — vale pra qualquer um que tenha a campanha aberta, não só o dono
       if (prev.damage < curr.max && curr.damage >= curr.max) {
-        if (isHunger(currentCampaign)) { try { fallenTributeFx(character); } catch (e) { console.warn("tela do tributo caÃ­do:", e); } }     // canhÃ£o + tela escura do tributo caÃ­do
-        sendNotification(`â˜ ï¸ ${character.fullName} morreu`, "O personagem chegou ao limite de dano.");
+        if (isHunger(currentCampaign)) { try { fallenTributeFx(character); } catch (e) { console.warn("tela do tributo caído:", e); } }     // canhão + tela escura do tributo caído
+        sendNotification(`☠️ ${character.fullName} morreu`, "O personagem chegou ao limite de dano.");
       } else if (mine && curr.damage !== prev.damage) {
         if (curr.damage > prev.damage) {
-          sendNotification(`ðŸ©¸ ${character.fullName} sofreu dano`, `Dano subiu de ${prev.damage}% para ${curr.damage}%.`);
+          sendNotification(`🩸 ${character.fullName} sofreu dano`, `Dano subiu de ${prev.damage}% para ${curr.damage}%.`);
         } else {
-          sendNotification(`ðŸ’š ${character.fullName} se recuperou`, `Dano caiu de ${prev.damage}% para ${curr.damage}%.`);
+          sendNotification(`💚 ${character.fullName} se recuperou`, `Dano caiu de ${prev.damage}% para ${curr.damage}%.`);
         }
       }
 
       if (mine) {
         if (curr.insane && !prev.insane) {
-          sendNotification(`ðŸŒ€ ${character.fullName} enlouqueceu`, "O personagem ficou insano.");
+          sendNotification(`🌀 ${character.fullName} enlouqueceu`, "O personagem ficou insano.");
         }
         if (curr.bleeding && !prev.bleeding) {
-          sendNotification(`ðŸ©¸ ${character.fullName} estÃ¡ sangrando`, "Perde 5% de dano a cada 10 minutos por 1 hora.");
+          sendNotification(`🩸 ${character.fullName} está sangrando`, "Perde 5% de dano a cada 10 minutos por 1 hora.");
         }
         if (curr.hunger < prev.hunger) {
           sendNotification(
-            curr.hunger === 0 ? `ðŸ— ${character.fullName} estÃ¡ com fome zerada!` : `ðŸ— fome de ${character.fullName} diminuiu`,
+            curr.hunger === 0 ? `🍗 ${character.fullName} está com fome zerada!` : `🍗 fome de ${character.fullName} diminuiu`,
             `Agora em ${curr.hunger}/3.`
           );
         }
         if (curr.thirst < prev.thirst) {
           sendNotification(
-            curr.thirst === 0 ? `ðŸ’§ ${character.fullName} estÃ¡ com sede zerada!` : `ðŸ’§ sede de ${character.fullName} diminuiu`,
+            curr.thirst === 0 ? `💧 ${character.fullName} está com sede zerada!` : `💧 sede de ${character.fullName} diminuiu`,
             `Agora em ${curr.thirst}/3.`
           );
         }
@@ -1041,7 +1041,7 @@ function checkForNotifications(newList){
         if (newItemIds.length > 0) {
           const newItems = (character.items || []).filter((it) => newItemIds.includes(it.id));
           const names = newItems.map((it) => `${categoryIcon(it.category)} ${it.name}`).join(", ");
-          sendNotification(`ðŸ“¦ novo item em ${character.fullName}`, names);
+          sendNotification(`📦 novo item em ${character.fullName}`, names);
         }
       }
     }
@@ -1063,12 +1063,12 @@ let unsubscribeArena = null;
 let unsubscribeDrops = null;
 let lastMonsters = [];
 const bestiaryHost = document.getElementById("bestiarySection");
-// painel do cenÃ¡rio da cena (logo abaixo das regras)
+// painel do cenário da cena (logo abaixo das regras)
 const sceneHost = document.createElement("section");
 sceneHost.id = "scenePanel"; sceneHost.className = "scene-panel"; sceneHost.hidden = true;
 rulesPanelEl.insertAdjacentElement("afterend", sceneHost);
 function renderBestiaryNow(){ renderBestiary(bestiaryHost, lastMonsters); }
-// monstros que o usuÃ¡rio pode ver: o narrador vÃª todos, os jogadores sÃ³ os revelados
+// monstros que o usuário pode ver: o narrador vê todos, os jogadores só os revelados
 function visibleMonsters(){
   const narr = !!currentCampaign && isCurrentUserCampaignCreator(currentCampaign);
   return narr ? lastMonsters : lastMonsters.filter((m) => m.revealed);
@@ -1081,7 +1081,7 @@ function renderCampaignCard(campaign){
   card.innerHTML = `
     ${campaign.imageUrl
       ? `<img class="campaign-card-img" src="${campaign.imageUrl}" alt="${escapeHtml(campaign.name)}">`
-      : `<div class="campaign-card-img" style="display:flex;align-items:center;justify-content:center;font-size:32px;">ðŸ“–</div>`
+      : `<div class="campaign-card-img" style="display:flex;align-items:center;justify-content:center;font-size:32px;">📖</div>`
     }
     <div class="campaign-card-body">
       <span class="campaign-card-name">${escapeHtml(campaign.name)}</span>
@@ -1102,7 +1102,7 @@ function renderCampaignCard(campaign){
       list.forEach((campaign) => campaignGrid.appendChild(renderCampaignCard(campaign)));
 
       // se a campanha aberta foi atualizada (ex: imagem terminou de subir, ou
-      // o sistema de fome/sede foi ligado/desligado), atualiza cabeÃ§alho e fichas
+      // o sistema de fome/sede foi ligado/desligado), atualiza cabeçalho e fichas
       if (currentCampaign) {
         const updated = list.find((c) => c.id === currentCampaign.id);
         if (updated) {
@@ -1130,7 +1130,7 @@ function renderCampaignHeader(campaign){
   campaignHeaderEl.innerHTML = `
     ${campaign.imageUrl
       ? `<img class="campaign-header-img" src="${campaign.imageUrl}" alt="${escapeHtml(campaign.name)}">`
-      : `<div class="campaign-header-img" style="display:flex;align-items:center;justify-content:center;font-size:44px;">ðŸ“–</div>`
+      : `<div class="campaign-header-img" style="display:flex;align-items:center;justify-content:center;font-size:44px;">📖</div>`
     }
     <div class="campaign-header-body">
       <h3 class="campaign-header-name">${escapeHtml(campaign.name)}</h3>
@@ -1141,9 +1141,9 @@ function renderCampaignHeader(campaign){
 }
 
 // ------------------------------------------------------------
-// permissÃ£o compartilhada: "sou o narrador desta campanha?"
+// permissão compartilhada: "sou o narrador desta campanha?"
 // ------------------------------------------------------------
-// dono (quem criou a campanha): sÃ³ ele nomeia e remove co-narradores
+// dono (quem criou a campanha): só ele nomeia e remove co-narradores
 function isCampaignOwner(campaign){
   const uid = getCurrentUid();
   const handle = getCurrentHandle();
@@ -1152,14 +1152,14 @@ function isCampaignOwner(campaign){
     (!campaign.creatorUid && handle && campaign.creator && handle.toLowerCase() === campaign.creator.toLowerCase())
   );
 }
-// narrador = o dono OU um co-narrador nomeado por ele (mesmas funÃ§Ãµes, em toda a campanha)
+// narrador = o dono OU um co-narrador nomeado por ele (mesmas funções, em toda a campanha)
 function isCurrentUserCampaignCreator(campaign){
   const uid = getCurrentUid();
   if (uid && Array.isArray(campaign.narratorUids) && campaign.narratorUids.includes(uid)) return true;
   return isCampaignOwner(campaign);
 }
 // ------------------------------------------------------------
-// painel de fome e sede (nÃ­vel campanha) â€” liga/desliga e aÃ§Ãµes em massa
+// painel de fome e sede (nível campanha) — liga/desliga e ações em massa
 // ------------------------------------------------------------
 async function bulkAdjustAll(statKey, delta, label, icon){
   if (!currentCampaign || !campaignsAPI.bulkPatchCharacters) return;
@@ -1183,7 +1183,7 @@ async function bulkAdjustAll(statKey, delta, label, icon){
       changed = true;
     }
 
-    // se jÃ¡ estava zerada e o narrador reduziu de novo, aplica a penalidade de dano
+    // se já estava zerada e o narrador reduziu de novo, aplica a penalidade de dano
     if (delta < 0 && current === 0) {
       const maxD = maxDamageOf(c);
       const oldDamage = clampDamage(c.damage || 0, maxD);
@@ -1206,9 +1206,9 @@ async function bulkAdjustAll(statKey, delta, label, icon){
     await campaignsAPI.bulkPatchCharacters(currentCampaign.id, updates);
     logEvent(icon, `<b>${escapeHtml(getCurrentHandle())}</b> diminuiu ${label} de todas as fichas em 1.`);
     if (penaltyCount > 0) {
-      logEvent(icon, `${penaltyCount} ficha${penaltyCount === 1 ? "" : "s"} jÃ¡ com ${label} zerada sofreu${penaltyCount === 1 ? "" : "ram"} +${penaltyPct}% de dano.`);
+      logEvent(icon, `${penaltyCount} ficha${penaltyCount === 1 ? "" : "s"} já com ${label} zerada sofreu${penaltyCount === 1 ? "" : "ram"} +${penaltyPct}% de dano.`);
     }
-    deaths.forEach((name) => logEvent("â˜ ï¸", `<b>${escapeHtml(name)}</b> morreu.`));
+    deaths.forEach((name) => logEvent("☠️", `<b>${escapeHtml(name)}</b> morreu.`));
   } catch (err) {
     console.error(`Falha ao ajustar ${label} em massa:`, err);
     if (errorEl) errorEl.textContent = describeError(err, `erro ao ajustar ${label} em massa.`);
@@ -1217,10 +1217,10 @@ async function bulkAdjustAll(statKey, delta, label, icon){
 }
 
 // ------------------------------------------------------------
-// configuraÃ§Ã£o da cura padrÃ£o dos itens de categoria "cura"
+// configuração da cura padrão dos itens de categoria "cura"
 // ------------------------------------------------------------
 // ------------------------------------------------------------
-// narradores da campanha: o dono nomeia co-narradores com as mesmas funÃ§Ãµes
+// narradores da campanha: o dono nomeia co-narradores com as mesmas funções
 // ------------------------------------------------------------
 const narratorsEl = document.getElementById("campNarrators");
 function renderNarratorsPanel(campaign){
@@ -1232,35 +1232,35 @@ function renderNarratorsPanel(campaign){
   const imCo = !owner && co.some((n) => n.uid === me);
   narratorsEl.hidden = false;
   narratorsEl.innerHTML = `
-    <span class="narr-label">ðŸŽ™ï¸ narradores:</span>
+    <span class="narr-label">🎙️ narradores:</span>
     <span class="narr-chip owner" title="dono da campanha">${escapeHtml(campaign.creator || "?")} <small>dono</small></span>
-    ${co.map((n) => `<span class="narr-chip">${escapeHtml(n.handle)}${owner ? ` <button class="narr-x" data-narr-del="${escapeHtml(n.uid)}" title="remover o cargo de narrador">âœ•</button>` : ""}</span>`).join("")}
+    ${co.map((n) => `<span class="narr-chip">${escapeHtml(n.handle)}${owner ? ` <button class="narr-x" data-narr-del="${escapeHtml(n.uid)}" title="remover o cargo de narrador">✕</button>` : ""}</span>`).join("")}
     ${owner ? `<form class="narr-add" id="narrAddForm" autocomplete="off">
-        <input type="text" id="narrAddInput" class="modal-input" maxlength="24" placeholder="@nome do usuÃ¡rio">
+        <input type="text" id="narrAddInput" class="modal-input" maxlength="24" placeholder="@nome do usuário">
         <button class="btn-mini pz-use" type="submit">+ dar cargo de narrador</button>
       </form>` : ""}
     ${imCo ? `<button class="btn-mini" id="narrLeave">deixar de ser narrador</button>` : ""}
-    <span class="narr-hint">${owner ? "Co-narradores tÃªm as mesmas funÃ§Ãµes que vocÃª. SÃ³ vocÃª nomeia ou remove." : "Narradores tÃªm acesso a todas as funÃ§Ãµes de administraÃ§Ã£o da campanha."}</span>
+    <span class="narr-hint">${owner ? "Co-narradores têm as mesmas funções que você. Só você nomeia ou remove." : "Narradores têm acesso a todas as funções de administração da campanha."}</span>
     <span class="narr-err" id="narrErr"></span>`;
   const err = (m) => { const e = document.getElementById("narrErr"); if (e) e.textContent = m || ""; };
   const form = document.getElementById("narrAddForm");
   if (form) form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const raw = document.getElementById("narrAddInput").value.trim().replace(/^@/, "");
-    if (raw.length < 2) { err("digite o @nome do usuÃ¡rio."); return; }
-    err("procurandoâ€¦");
+    if (raw.length < 2) { err("digite o @nome do usuário."); return; }
+    err("procurando…");
     try {
       const u = await campaignsAPI.findUserByHandle(raw);
-      if (!u) { err(`usuÃ¡rio "${raw}" nÃ£o encontrado (ele precisa ter conta no site).`); return; }
-      if (u.uid === campaign.creatorUid) { err("essa pessoa jÃ¡ Ã© a dona da campanha."); return; }
-      if (co.some((n) => n.uid === u.uid)) { err(`${u.handle} jÃ¡ Ã© narrador.`); return; }
+      if (!u) { err(`usuário "${raw}" não encontrado (ele precisa ter conta no site).`); return; }
+      if (u.uid === campaign.creatorUid) { err("essa pessoa já é a dona da campanha."); return; }
+      if (co.some((n) => n.uid === u.uid)) { err(`${u.handle} já é narrador.`); return; }
       await campaignsAPI.patchCampaign(campaign.id, {
         narratorUids: [...(campaign.narratorUids || []), u.uid],
         coNarrators: [...co, { uid: u.uid, handle: u.handle }],
       });
-      logEvent("ðŸŽ™ï¸", `<b>${escapeHtml(getCurrentHandle())}</b> deu o cargo de <b>narrador</b> a <b>${escapeHtml(u.handle)}</b>.`);
+      logEvent("🎙️", `<b>${escapeHtml(getCurrentHandle())}</b> deu o cargo de <b>narrador</b> a <b>${escapeHtml(u.handle)}</b>.`);
       err("");
-    } catch (e) { console.error("Falha ao nomear narrador:", e); err(describeError(e, "nÃ£o foi possÃ­vel nomear o narrador.")); }
+    } catch (e) { console.error("Falha ao nomear narrador:", e); err(describeError(e, "não foi possível nomear o narrador.")); }
   });
   narratorsEl.querySelectorAll("[data-narr-del]").forEach((b) => b.addEventListener("click", async () => {
     const uid = b.dataset.narrDel;
@@ -1268,16 +1268,16 @@ function renderNarratorsPanel(campaign){
     if (!who || !confirm(`Remover o cargo de narrador de ${who.handle}?`)) return;
     try {
       await campaignsAPI.patchCampaign(campaign.id, { narratorUids: (campaign.narratorUids || []).filter((u) => u !== uid), coNarrators: co.filter((n) => n.uid !== uid) });
-      logEvent("ðŸŽ™ï¸", `<b>${escapeHtml(getCurrentHandle())}</b> removeu o cargo de narrador de <b>${escapeHtml(who.handle)}</b>.`);
-    } catch (e) { err(describeError(e, "nÃ£o foi possÃ­vel remover.")); }
+      logEvent("🎙️", `<b>${escapeHtml(getCurrentHandle())}</b> removeu o cargo de narrador de <b>${escapeHtml(who.handle)}</b>.`);
+    } catch (e) { err(describeError(e, "não foi possível remover.")); }
   }));
   const leave = document.getElementById("narrLeave");
   if (leave) leave.addEventListener("click", async () => {
-    if (!confirm("Deixar de ser narrador desta campanha? SÃ³ o dono poderÃ¡ nomear vocÃª de novo.")) return;
+    if (!confirm("Deixar de ser narrador desta campanha? Só o dono poderá nomear você de novo.")) return;
     try {
       await campaignsAPI.patchCampaign(campaign.id, { narratorUids: (campaign.narratorUids || []).filter((u) => u !== me), coNarrators: co.filter((n) => n.uid !== me) });
-      logEvent("ðŸŽ™ï¸", `<b>${escapeHtml(getCurrentHandle())}</b> deixou o cargo de narrador.`);
-    } catch (e) { err(describeError(e, "nÃ£o foi possÃ­vel sair.")); }
+      logEvent("🎙️", `<b>${escapeHtml(getCurrentHandle())}</b> deixou o cargo de narrador.`);
+    } catch (e) { err(describeError(e, "não foi possível sair.")); }
   });
 }
 
@@ -1291,7 +1291,7 @@ function renderCureConfig(campaign){
 
   cureConfigEl.hidden = false;
   cureConfigEl.innerHTML = `
-    <span class="cure-config-label">ðŸ’‰ cura padrÃ£o dos itens de categoria "cura":</span>
+    <span class="cure-config-label">💉 cura padrão dos itens de categoria "cura":</span>
     <input type="number" id="curePercentInput" class="damage-input" min="1" max="100" value="${campaign.curePercent ?? 30}">
     <span class="ht-penalty-suffix">%</span>
     <button class="btn-mini" id="curePercentSave">salvar</button>
@@ -1310,9 +1310,9 @@ function renderCureConfig(campaign){
     saveBtn.disabled = true;
     try {
       await campaignsAPI.patchCampaign(campaign.id, { curePercent: val });
-      logEvent("ðŸ’‰", `<b>${escapeHtml(getCurrentHandle())}</b> definiu a cura padrÃ£o dos itens de cura em ${val}%.`);
+      logEvent("💉", `<b>${escapeHtml(getCurrentHandle())}</b> definiu a cura padrão dos itens de cura em ${val}%.`);
     } catch (err) {
-      console.error("Falha ao salvar cura padrÃ£o:", err);
+      console.error("Falha ao salvar cura padrão:", err);
       errorEl.textContent = describeError(err, "erro ao salvar.");
     }
     saveBtn.disabled = false;
@@ -1320,7 +1320,7 @@ function renderCureConfig(campaign){
 }
 
 // ------------------------------------------------------------
-// histÃ³rico de eventos da campanha
+// histórico de eventos da campanha
 // ------------------------------------------------------------
 function eventTimeLabel(date){
   return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -1337,7 +1337,7 @@ function renderEventLog(events){
     const line = document.createElement("div");
     line.className = "event-line";
     line.innerHTML = `
-      <span class="event-icon">${ev.icon || "â€¢"}</span>
+      <span class="event-icon">${ev.icon || "•"}</span>
       <span class="event-text">${ev.text || ""}</span>
       <span class="event-time">${ev.date ? eventTimeLabel(ev.date) : ""}</span>
     `;
@@ -1345,12 +1345,12 @@ function renderEventLog(events){
   });
 }
 
-// Registra um evento no histÃ³rico da campanha atual. NÃ£o interrompe a
-// aÃ§Ã£o principal caso falhe (o histÃ³rico Ã© um extra, nÃ£o crÃ­tico).
+// Registra um evento no histórico da campanha atual. Não interrompe a
+// ação principal caso falhe (o histórico é um extra, não crítico).
 function logEvent(icon, text){
   if (!currentCampaign || !campaignsAPI.logEvent) return;
   campaignsAPI.logEvent(currentCampaign.id, { icon, text }).catch((err) => {
-    console.error("Falha ao registrar evento no histÃ³rico:", err);
+    console.error("Falha ao registrar evento no histórico:", err);
   });
 }
 
@@ -1359,12 +1359,12 @@ function logDamageEvent(oldDamage, newDamage, fullName, max = 100){
   const handle = escapeHtml(getCurrentHandle());
   const name = escapeHtml(fullName);
   if (newDamage > oldDamage) {
-    logEvent("ðŸ©¸", `<b>${name}</b> sofreu +${newDamage - oldDamage}% de dano (aplicado por <b>${handle}</b>) â€” agora em ${newDamage}%.`);
+    logEvent("🩸", `<b>${name}</b> sofreu +${newDamage - oldDamage}% de dano (aplicado por <b>${handle}</b>) — agora em ${newDamage}%.`);
   } else {
-    logEvent("ðŸ’š", `<b>${name}</b> recuperou ${oldDamage - newDamage}% de dano (aplicado por <b>${handle}</b>) â€” agora em ${newDamage}%.`);
+    logEvent("💚", `<b>${name}</b> recuperou ${oldDamage - newDamage}% de dano (aplicado por <b>${handle}</b>) — agora em ${newDamage}%.`);
   }
   if (newDamage >= max && oldDamage < max) {
-    logEvent("â˜ ï¸", `<b>${name}</b> morreu.`);
+    logEvent("☠️", `<b>${name}</b> morreu.`);
   }
 }
 
@@ -1402,7 +1402,7 @@ function openCampaign(campaign){
     if (!campaignsAPI.listenCharacters) { setTimeout(tryListen, 100); return; }
     unsubscribeCharacters = campaignsAPI.listenCharacters(campaign.id, (list) => {
       checkForNotifications(list);
-      // Jogos Vorazes: quem perdeu (ou ganhou) vida desde o Ãºltimo retrato treme e mostra o nÃºmero
+      // Jogos Vorazes: quem perdeu (ou ganhou) vida desde o último retrato treme e mostra o número
       const hadList = lastCharacterList.length > 0;
       const oldDmg = new Map(lastCharacterList.map((c) => [c.id, c.damage || 0]));
       lastCharacterList = list;
@@ -1436,7 +1436,7 @@ function openCampaign(campaign){
   };
   tryListenHits();
 
-  // bestiÃ¡rio (monstros do narrador)
+  // bestiário (monstros do narrador)
   if (unsubscribeMonsters) { unsubscribeMonsters(); unsubscribeMonsters = null; }
   lastMonsters = [];
   renderBestiaryNow();
@@ -1446,7 +1446,7 @@ function openCampaign(campaign){
   };
   tryListenMonsters();
 
-  // Jogos Vorazes: CornucÃ³pia e presentes de patrocinadores
+  // Jogos Vorazes: Cornucópia e presentes de patrocinadores
   if (unsubscribeArena) { unsubscribeArena(); unsubscribeArena = null; }
   if (unsubscribeDrops) { unsubscribeDrops(); unsubscribeDrops = null; }
   renderArena();
@@ -1464,8 +1464,8 @@ function openCampaign(campaign){
       eventCount.textContent = "0 eventos";
       eventLogEmpty.hidden = false;
       eventLogEmpty.textContent = err && err.code === "permission-denied"
-        ? "acesso negado pelo Firestore ao ler o histÃ³rico â€” confira se a regra da coleÃ§Ã£o /events foi publicada (ver README)."
-        : "nÃ£o foi possÃ­vel carregar o histÃ³rico agora.";
+        ? "acesso negado pelo Firestore ao ler o histórico — confira se a regra da coleção /events foi publicada (ver README)."
+        : "não foi possível carregar o histórico agora.";
     });
   };
   tryListenEvents();
@@ -1529,11 +1529,11 @@ campaignSubmit.addEventListener("click", async () => {
   const imageFile = campaignImage.files && campaignImage.files[0];
 
   if (name.length < 2) {
-    campaignError.textContent = "dÃª um nome para a campanha.";
+    campaignError.textContent = "dê um nome para a campanha.";
     return;
   }
   if (!campaignsAPI.create) {
-    campaignError.textContent = "backend ainda nÃ£o carregou, tente novamente em instantes.";
+    campaignError.textContent = "backend ainda não carregou, tente novamente em instantes.";
     return;
   }
 
@@ -1554,15 +1554,15 @@ campaignSubmit.addEventListener("click", async () => {
 // ------------------------------------------------------------
 // modal: criar / editar personagem
 // ------------------------------------------------------------
-let editingCharacter = null; // null = criando novo Â· objeto = editando ficha existente
-let percyCharCtl = null;     // escolha do parente divino (sÃ³ campanhas Percy Jackson)
+let editingCharacter = null; // null = criando novo · objeto = editando ficha existente
+let percyCharCtl = null;     // escolha do parente divino (só campanhas Percy Jackson)
 
 function setPercyForm(character){
   const on = isPercy(currentCampaign);
   const lab = (id) => document.querySelector(`label[for="${id}"]`);
   const weakRow = charWeakness.closest(".modal-input-row");
   lab("charStrength").textContent = on ? "personalidade" : "ponto forte";
-  charStrength.placeholder = on ? "como o semideus age e pensa? ex.: leal, esquentado, curioso..." : "ex: forÃ§a sobre-humana";
+  charStrength.placeholder = on ? "como o semideus age e pensa? ex.: leal, esquentado, curioso..." : "ex: força sobre-humana";
   charStrength.maxLength = on ? 140 : 80;
   lab("charWeakness").style.display = on ? "none" : "";
   weakRow.style.display = on ? "none" : "";
@@ -1578,7 +1578,7 @@ function setPercyForm(character){
   percyCharCtl = mountCharBlock(host, lastCharacterList, character);
 }
 
-let hgCharCtl = null;       // escolha do distrito (sÃ³ campanhas Jogos Vorazes)
+let hgCharCtl = null;       // escolha do distrito (só campanhas Jogos Vorazes)
 function setHungerForm(character){
   const on = isHunger(currentCampaign);
   let host = document.getElementById("hgCharBlock");
@@ -1591,7 +1591,7 @@ function setHungerForm(character){
   if (!on) { host.hidden = true; host.innerHTML = ""; hgCharCtl = null; return; }
   const lab = (id) => document.querySelector(`label[for="${id}"]`);
   lab("charStrength").textContent = "talento na arena";
-  charStrength.placeholder = "ex.: caÃ§ador silencioso, bom com arco, esconde-se bem";
+  charStrength.placeholder = "ex.: caçador silencioso, bom com arco, esconde-se bem";
   lab("charWeakness").textContent = "ponto fraco";
   hgCharCtl = mountDistrictBlock(host, () => lastCharacterList, character);
 }
@@ -1616,7 +1616,7 @@ function openCharacterModal(character){
   setupAttrBlock(character);
 
   characterModalTitle.textContent = character ? "/bin/editar_ficha" : "/bin/nova_ficha";
-  characterSubmitText.textContent = character ? "SALVAR ALTERAÃ‡Ã•ES" : "CRIAR FICHA";
+  characterSubmitText.textContent = character ? "SALVAR ALTERAÇÕES" : "CRIAR FICHA";
   charPhotoHint.textContent = character ? "deixe em branco para manter a foto atual" : "";
 
   characterModal.classList.remove("hidden");
@@ -1664,13 +1664,13 @@ characterSubmit.addEventListener("click", async () => {
       if (bad) { characterError.textContent = bad; return; }
       const sel = percyCharCtl.get();
       const taken = percyTakenGifts(lastCharacterList, isEditing ? editingCharacter.id : null);
-      if (taken[`${sel.god}:${sel.gift}`]) { characterError.textContent = `esse presente divino jÃ¡ foi reservado por ${taken[`${sel.god}:${sel.gift}`]}.`; return; }
+      if (taken[`${sel.god}:${sel.gift}`]) { characterError.textContent = `esse presente divino já foi reservado por ${taken[`${sel.god}:${sel.gift}`]}.`; return; }
       percyExtra.percy = sel;
       if (!isEditing) Object.assign(percyExtra, { drachmas: 0, fx: [], cds: {} });
     }
   }
 
-  // campanha Jogos Vorazes: distrito (mÃ¡x. 3 tributos por distrito)
+  // campanha Jogos Vorazes: distrito (máx. 3 tributos por distrito)
   let hgExtra = null;
   if (isHunger(currentCampaign) && hgCharCtl) {
     const bad = hgCharCtl.validate();
@@ -1682,24 +1682,24 @@ characterSubmit.addEventListener("click", async () => {
 
   if (isEditing) {
     if (!campaignsAPI.updateCharacterInfo) {
-      characterError.textContent = "backend ainda nÃ£o carregou, tente novamente em instantes.";
+      characterError.textContent = "backend ainda não carregou, tente novamente em instantes.";
       return;
     }
     characterSubmit.disabled = true;
-    characterError.textContent = "salvando alteraÃ§Ãµes...";
+    characterError.textContent = "salvando alterações...";
     try {
       await campaignsAPI.updateCharacterInfo(currentCampaign.id, editingCharacter.id, { fullName, gender, strength, weakness, photoFile, extra: extraData });
-      logEvent("âœŽ", `<b>${escapeHtml(getCurrentHandle())}</b> editou a ficha de <b>${escapeHtml(fullName)}</b>.`);
+      logEvent("✎", `<b>${escapeHtml(getCurrentHandle())}</b> editou a ficha de <b>${escapeHtml(fullName)}</b>.`);
       characterSubmit.disabled = false;
       closeCharacterModal();
     } catch (err) {
       console.error("Falha ao editar personagem:", err);
       characterSubmit.disabled = false;
-      characterError.textContent = describeError(err, "erro ao salvar alteraÃ§Ãµes.");
+      characterError.textContent = describeError(err, "erro ao salvar alterações.");
     }
   } else {
     if (!campaignsAPI.createCharacter) {
-      characterError.textContent = "backend ainda nÃ£o carregou, tente novamente em instantes.";
+      characterError.textContent = "backend ainda não carregou, tente novamente em instantes.";
       return;
     }
     let attrs = null;
@@ -1713,7 +1713,7 @@ characterSubmit.addEventListener("click", async () => {
     try {
       await campaignsAPI.createCharacter(currentCampaign.id, { fullName, gender, strength, weakness, photoFile, attrs, extra: extraData });
       const gd = percyExtra && percyExtra.percy ? godOf({ percy: percyExtra.percy }) : null;
-      logEvent("ðŸ†•", `<b>${escapeHtml(getCurrentHandle())}</b> criou a ficha de <b>${escapeHtml(fullName)}</b>${gd ? `, semideus filho(a) de <b>${escapeHtml(gd.n)}</b>` : ""}${hgExtra ? `, tributo do <b>Distrito ${hgExtra.district}</b> (${escapeHtml(DISTRICT_BY_N[hgExtra.district].sector)})` : ""}.`);
+      logEvent("🆕", `<b>${escapeHtml(getCurrentHandle())}</b> criou a ficha de <b>${escapeHtml(fullName)}</b>${gd ? `, semideus filho(a) de <b>${escapeHtml(gd.n)}</b>` : ""}${hgExtra ? `, tributo do <b>Distrito ${hgExtra.district}</b> (${escapeHtml(DISTRICT_BY_N[hgExtra.district].sector)})` : ""}.`);
       characterSubmit.disabled = false;
       closeCharacterModal();
     } catch (err) {
@@ -1725,7 +1725,7 @@ characterSubmit.addEventListener("click", async () => {
 });
 
 // ------------------------------------------------------------
-// modal: adicionar item ao inventÃ¡rio
+// modal: adicionar item ao inventário
 // ------------------------------------------------------------
 let itemModalCharacter = null;
 
@@ -1778,15 +1778,15 @@ itemSubmit.addEventListener("click", async () => {
     return;
   }
   if (!Number.isFinite(quantity) || quantity < 1) {
-    itemError.textContent = "quantidade precisa ser um nÃºmero maior que zero.";
+    itemError.textContent = "quantidade precisa ser um número maior que zero.";
     return;
   }
   if (!campaignsAPI.patchCharacter) {
-    itemError.textContent = "backend ainda nÃ£o carregou, tente novamente em instantes.";
+    itemError.textContent = "backend ainda não carregou, tente novamente em instantes.";
     return;
   }
   if (hgPreset) {
-    // item pronto da CornucÃ³pia: arma, escudo ou suprimento jÃ¡ configurado (muniÃ§Ã£o, usos, funÃ§Ã£o...)
+    // item pronto da Cornucópia: arma, escudo ou suprimento já configurado (munição, usos, função...)
     const freshChar = lastCharacterList.find((c) => c.id === itemModalCharacter.id) || itemModalCharacter;
     let built;
     try {
@@ -1794,7 +1794,7 @@ itemSubmit.addEventListener("click", async () => {
       const list = HE.addItemChecked(freshChar, built);
       itemSubmit.disabled = true; itemError.textContent = "adicionando item...";
       await campaignsAPI.patchCharacter(currentCampaign.id, itemModalCharacter.id, { items: list });
-      logEvent("ðŸ“¦", `<b>${escapeHtml(getCurrentHandle())}</b> adicionou <b>${escapeHtml(built.name)}</b> (x${quantity}) Ã  ficha de <b>${escapeHtml(itemModalCharacter.fullName)}</b>.`);
+      logEvent("📦", `<b>${escapeHtml(getCurrentHandle())}</b> adicionou <b>${escapeHtml(built.name)}</b> (x${quantity}) à ficha de <b>${escapeHtml(itemModalCharacter.fullName)}</b>.`);
       itemSubmit.disabled = false;
       closeItemModal();
     } catch (err) {
@@ -1809,7 +1809,7 @@ itemSubmit.addEventListener("click", async () => {
     const capNow = carryCapacity(freshChar);
     const usedNow = itemsCarried(freshChar.items);
     if (usedNow + quantity > capNow) {
-      itemError.textContent = `capacidade excedida: a ficha carrega ${usedNow}/${capNow} itens (ForÃ§a ${attrValue(freshChar, "forca")}) â€” cabem mais ${Math.max(0, capNow - usedNow)}.`;
+      itemError.textContent = `capacidade excedida: a ficha carrega ${usedNow}/${capNow} itens (Força ${attrValue(freshChar, "forca")}) — cabem mais ${Math.max(0, capNow - usedNow)}.`;
       return;
     }
   }
@@ -1831,7 +1831,7 @@ itemSubmit.addEventListener("click", async () => {
 
   try {
     await campaignsAPI.patchCharacter(currentCampaign.id, itemModalCharacter.id, { items: newItems });
-    logEvent("ðŸ“¦", `<b>${escapeHtml(getCurrentHandle())}</b> adicionou <b>${escapeHtml(name)}</b> (x${quantity}) Ã  ficha de <b>${escapeHtml(itemModalCharacter.fullName)}</b>.`);
+    logEvent("📦", `<b>${escapeHtml(getCurrentHandle())}</b> adicionou <b>${escapeHtml(name)}</b> (x${quantity}) à ficha de <b>${escapeHtml(itemModalCharacter.fullName)}</b>.`);
     itemSubmit.disabled = false;
     closeItemModal();
   } catch (err) {
@@ -1848,7 +1848,7 @@ let transferSource = null; // { character, item }
 
 function openTransferModal(character, item){
   transferSource = { character, item };
-  transferItemLabel.textContent = `${categoryIcon(item.category)} ${item.name} â€” vocÃª tem ${item.quantity}`;
+  transferItemLabel.textContent = `${categoryIcon(item.category)} ${item.name} — você tem ${item.quantity}`;
 
   transferTarget.innerHTML = "";
   lastCharacterList
@@ -1861,7 +1861,7 @@ function openTransferModal(character, item){
     });
 
   if (transferTarget.options.length === 0) {
-    transferError.textContent = "nÃ£o hÃ¡ outra ficha nessa campanha para receber o item.";
+    transferError.textContent = "não há outra ficha nessa campanha para receber o item.";
     transferSubmit.disabled = true;
   } else {
     transferError.textContent = "";
@@ -1895,7 +1895,7 @@ transferSubmit.addEventListener("click", async () => {
     return;
   }
   if (!campaignsAPI.transferItem) {
-    transferError.textContent = "backend ainda nÃ£o carregou, tente novamente em instantes.";
+    transferError.textContent = "backend ainda não carregou, tente novamente em instantes.";
     return;
   }
 
@@ -1904,7 +1904,7 @@ transferSubmit.addEventListener("click", async () => {
   if (limitsOnTransfer && targetCharacter) {
     const free = carryCapacity(targetCharacter) - itemsCarried(targetCharacter.items);
     if (quantity > free) {
-      transferError.textContent = `a ficha de destino sÃ³ tem espaÃ§o para mais ${Math.max(0, free)} item(ns) (limite pela ForÃ§a).`;
+      transferError.textContent = `a ficha de destino só tem espaço para mais ${Math.max(0, free)} item(ns) (limite pela Força).`;
       return;
     }
   }
@@ -1914,7 +1914,7 @@ transferSubmit.addEventListener("click", async () => {
 
   try {
     await campaignsAPI.transferItem(currentCampaign.id, character.id, targetId, item.id, quantity, limitsOnTransfer);
-    logEvent("ðŸ”", `<b>${escapeHtml(getCurrentHandle())}</b> enviou <b>${escapeHtml(item.name)}</b> (x${quantity}) de <b>${escapeHtml(character.fullName)}</b> para <b>${escapeHtml(targetCharacter ? targetCharacter.fullName : "?")}</b>.`);
+    logEvent("🔁", `<b>${escapeHtml(getCurrentHandle())}</b> enviou <b>${escapeHtml(item.name)}</b> (x${quantity}) de <b>${escapeHtml(character.fullName)}</b> para <b>${escapeHtml(targetCharacter ? targetCharacter.fullName : "?")}</b>.`);
     transferSubmit.disabled = false;
     closeTransferModal();
   } catch (err) {
@@ -1961,7 +1961,7 @@ function renderCharacters(list){
   characterEmpty.hidden = list.length > 0;
 
   if (isHunger(currentCampaign)) {
-    // fichas separadas por distrito (no mÃ¡ximo 3 tributos em cada)
+    // fichas separadas por distrito (no máximo 3 tributos em cada)
     HE.groupByDistrict(list).forEach(([n, arr]) => {
       const total = HE.districtCount(lastCharacterList, n);
       const sec = document.createElement("section");
@@ -2003,12 +2003,12 @@ function damageTicks(extra){
   return `<i class="tick" style="left:25%"></i><i class="tick" style="left:50%"></i><i class="tick" style="left:75%"></i>${extra || ""}`;
 }
 
-// ids de personagens com os controles do narrador abertos â€” persiste entre re-renders
+// ids de personagens com os controles do narrador abertos — persiste entre re-renders
 const expandedControlIds = new Set();
 const ctrlTabs = new Map();          // aba aberta nos controles do narrador de cada ficha
 
-// ids de personagens com a ficha expandida â€” persiste entre re-renders
-// (toda mudanÃ§a de dado/kit/ferimento re-renderiza a lista inteira)
+// ids de personagens com a ficha expandida — persiste entre re-renders
+// (toda mudança de dado/kit/ferimento re-renderiza a lista inteira)
 const expandedCharacterIds = new Set();
 
 function renderCharacterCard(character){
@@ -2023,9 +2023,9 @@ function renderCharacterCard(character){
 
   const canEditDamage = isCampaignCreator;
   const canEditInjuries = isCampaignCreator || isCharCreator;
-  const canManageItems = isCampaignCreator; // sÃ³ o narrador adiciona/ajusta quantidade/exclui itens
+  const canManageItems = isCampaignCreator; // só o narrador adiciona/ajusta quantidade/exclui itens
   const canTransferItems = isCampaignCreator || isCharCreator; // narrador ou dono da ficha podem enviar/usar itens
-  const canEditHungerThirst = isCampaignCreator; // sÃ³ o narrador ajusta fome/sede manualmente
+  const canEditHungerThirst = isCampaignCreator; // só o narrador ajusta fome/sede manualmente
   const hungerThirstOn = !!(currentCampaign && currentCampaign.hungerThirstEnabled);
   const percyOn = isPercy(currentCampaign);
   const hgOn = isHunger(currentCampaign);
@@ -2047,13 +2047,13 @@ function renderCharacterCard(character){
   const bleedProg = bleedNow ? bleedProgress(bleedNow, Date.now()) : null;
   const hasAttrs = !!(character.attrs && typeof character.attrs === "object");
   const d20On = !!(currentCampaign && currentCampaign.diceSystem === "d20");
-  const canRollAttrs = isCampaignCreator || isCharCreator; // sÃ³ o dono da ficha (ou o narrador) rola
+  const canRollAttrs = isCampaignCreator || isCharCreator; // só o dono da ficha (ou o narrador) rola
   const menuAttr = (attrMenu && attrMenu.charId === character.id && canRollAttrs && d20On) ? attrMenu.attr : null;
   const menuInfo = menuAttr ? ATTRS.find((a) => a.key === menuAttr) : null;
-  const limitsOn = d20On; // limite de carga sÃ³ existe em campanhas D20
+  const limitsOn = d20On; // limite de carga só existe em campanhas D20
   const cap = carryCapacity(character);
   const carried = itemsCarried(character.items);
-  const disadv = disadvantageFor(character); // Mancando / No ChÃ£o: todos os testes com desvantagem
+  const disadv = disadvantageFor(character); // Mancando / No Chão: todos os testes com desvantagem
   const hunger = character.hunger ?? 3;
   const thirst = character.thirst ?? 3;
   const isExpanded = expandedCharacterIds.has(character.id);
@@ -2080,7 +2080,7 @@ function renderCharacterCard(character){
   const mancP = Math.min(100, ((50 + 5 * vigor + hgEx) / maxDmg) * 100);
   const chaoP = Math.min(100, ((80 + 5 * vigor + hgEx) / maxDmg) * 100);
   const stateTicks = bleedingOn
-    ? `<i class="tick state state-mancando" style="left:${mancP}%" title="Mancando a partir de ${50 + 5 * vigor + hgEx + 1}% de dano"></i><i class="tick state state-chao" style="left:${chaoP}%" title="No ChÃ£o a partir de ${80 + 5 * vigor + hgEx + 1}% de dano"></i>`
+    ? `<i class="tick state state-mancando" style="left:${mancP}%" title="Mancando a partir de ${50 + 5 * vigor + hgEx + 1}% de dano"></i><i class="tick state state-chao" style="left:${chaoP}%" title="No Chão a partir de ${80 + 5 * vigor + hgEx + 1}% de dano"></i>`
     : "";
 
   card.classList.toggle("is-open", isExpanded);
@@ -2097,15 +2097,15 @@ function renderCharacterCard(character){
       <div class="character-head-info">
         <div class="character-name-row">
           <span class="character-name">${escapeHtml(character.fullName)}${nameSuffix}</span>
-          ${isCharCreator ? `<button class="btn-mini" data-action="edit-char">âœŽ</button>` : ""}
+          ${isCharCreator ? `<button class="btn-mini" data-action="edit-char">✎</button>` : ""}
         </div>
         <div class="character-head-meta">
-          <span class="damage-status-pill ${status.cls}">${status.label} Â· ${damage}%${maxDmg !== 100 ? ` / ${maxDmg}%` : ""}</span>
+          <span class="damage-status-pill ${status.cls}">${status.label} · ${damage}%${maxDmg !== 100 ? ` / ${maxDmg}%` : ""}</span>
           ${bleedNow ? `<span class="state-pill state-bleeding">${icon("droplet")} <span class="pill-text">sangrando</span></span>` : ""}
           ${insane && !dead ? `<span class="state-pill state-insane">${icon("spiral")} <span class="pill-text">insano</span></span>` : ""}
           ${bleedingOn && !dead ? `<span class="state-pill secondary state-${bodySt.key}" title="${bodySt.label}">${stateIcon(bodySt.key)} <span class="pill-text">${bodySt.label}</span></span>` : ""}
-          ${disadv && !dead ? `<span class="state-pill secondary state-disadv" title="testes com desvantagem atÃ© se curar">${icon("alert")} <span class="pill-text">desvantagem</span></span>` : ""}
-          <span class="character-gender">${escapeHtml(character.gender || "nÃ£o informado")}</span>
+          ${disadv && !dead ? `<span class="state-pill secondary state-disadv" title="testes com desvantagem até se curar">${icon("alert")} <span class="pill-text">desvantagem</span></span>` : ""}
+          <span class="character-gender">${escapeHtml(character.gender || "não informado")}</span>
         </div>
         ${hgOn ? hungerQuickRow({ character, damage, status, sanity, sanityOn, insane, hunger, thirst, bleedNow, disadv, dead }) : ""}
         <div class="damage-bar mini">
@@ -2113,7 +2113,7 @@ function renderCharacterCard(character){
           ${damageTicks()}
         </div>
       </div>
-      <button class="expand-toggle ${isExpanded ? "open" : ""}" aria-label="Expandir ficha">â–¾</button>
+      <button class="expand-toggle ${isExpanded ? "open" : ""}" aria-label="Expandir ficha">▾</button>
     </div>
 
     <div class="character-card-details" ${isExpanded ? "" : "hidden"}>
@@ -2122,7 +2122,7 @@ function renderCharacterCard(character){
           <img src="${character.photoUrl}" alt="${escapeHtml(character.fullName)}">
           <div class="portrait-overlay">
             <span class="portrait-name">${escapeHtml(character.fullName)}${nameSuffix}</span>
-            <span class="character-gender">${escapeHtml(character.gender || "nÃ£o informado")}</span>
+            <span class="character-gender">${escapeHtml(character.gender || "não informado")}</span>
           </div>
         </div>
       ` : ""}
@@ -2157,10 +2157,10 @@ function renderCharacterCard(character){
             const top = !attrAllEqual && attrTop > 0 && v === attrTop ? " peak" : "";
             const inner = `<span class="attr-ico">${icon(a.key)}</span><span class="attr-label"><span class="full">${a.label}</span><span class="abbr" aria-hidden="true">${a.label.slice(0, 3)}</span></span><b class="attr-num">${v}</b>${combatMode ? attrBadge(character, a.key) : ""}${hgOn ? attrPassiveBadge(character, a.key) : ""}${attrPips(v)}`;
             return (canRollAttrs && d20On)
-              ? `<button type="button" class="attr-chip clickable${top} ${menuAttr === a.key ? "active" : ""}" data-action="attr-roll" data-attr="${a.key}" aria-label="${a.label} ${v}" title="${escapeHtml(a.desc)} â€” clique para rolar">${inner}<span class="attr-hint">rolar</span></button>`
+              ? `<button type="button" class="attr-chip clickable${top} ${menuAttr === a.key ? "active" : ""}" data-action="attr-roll" data-attr="${a.key}" aria-label="${a.label} ${v}" title="${escapeHtml(a.desc)} — clique para rolar">${inner}<span class="attr-hint">rolar</span></button>`
               : `<span class="attr-chip${top}" aria-label="${a.label} ${v}" title="${escapeHtml(a.desc)}">${inner}</span>`;
           }).join("")}</div>
-          ${menuInfo ? `<div class="attr-roll-menu"><span>${icon("dice")} rolar <b>${menuInfo.label}</b> (+${attrValue(character, menuInfo.key)}):</span>${Object.entries(D20_TESTS).map(([k, t]) => `<button type="button" class="btn-mini" data-action="attr-test" data-test="${k}">${t.label} (${t.min}+)</button>`).join("")}<button type="button" class="btn-mini" data-action="attr-cancel">cancelar</button>${disadv ? `<span class="attr-roll-warn">${icon("alert")} ${disadv}: este teste serÃ¡ rolado com <b>desvantagem</b> (2d20, vale o menor). Cure-se para voltar ao estado Normal.</span>` : ""}</div>` : ""}
+          ${menuInfo ? `<div class="attr-roll-menu"><span>${icon("dice")} rolar <b>${menuInfo.label}</b> (+${attrValue(character, menuInfo.key)}):</span>${Object.entries(D20_TESTS).map(([k, t]) => `<button type="button" class="btn-mini" data-action="attr-test" data-test="${k}">${t.label} (${t.min}+)</button>`).join("")}<button type="button" class="btn-mini" data-action="attr-cancel">cancelar</button>${disadv ? `<span class="attr-roll-warn">${icon("alert")} ${disadv}: este teste será rolado com <b>desvantagem</b> (2d20, vale o menor). Cure-se para voltar ao estado Normal.</span>` : ""}</div>` : ""}
           <div class="attr-roll-result" data-char-id="${character.id}">${attrRollResults.get(character.id) || ""}</div>
         </section>
       ` : ""}
@@ -2172,11 +2172,11 @@ function renderCharacterCard(character){
             <div class="body-state state-${bodySt.key}">
               <span class="body-state-name">${stateIcon(bodySt.key)} <b>${bodySt.label}</b></span>
               <span class="body-state-desc">${escapeHtml(bodySt.desc)}</span>
-              ${disadv ? `<span class="body-state-warn">${icon("alert")} Todos os testes desta ficha sÃ£o rolados com <b>desvantagem</b> (2d20, vale o menor) atÃ© ela se curar e voltar ao estado Normal.</span>` : ""}
+              ${disadv ? `<span class="body-state-warn">${icon("alert")} Todos os testes desta ficha são rolados com <b>desvantagem</b> (2d20, vale o menor) até ela se curar e voltar ao estado Normal.</span>` : ""}
             </div>
             ${bleedNow ? `
               <div class="bleed-row">
-                <span>${icon("droplet")} <b>sangrando</b> â€” termina em <span class="bleed-countdown" data-bleed-start="${bleedNow.startedAt}">${fmtCountdown(bleedProg.msLeft)}</span> Â· ${bleedProg.appliedTicks}/${BLEED_TICKS} (+5% a cada 10 min)</span>
+                <span>${icon("droplet")} <b>sangrando</b> — termina em <span class="bleed-countdown" data-bleed-start="${bleedNow.startedAt}">${fmtCountdown(bleedProg.msLeft)}</span> · ${bleedProg.appliedTicks}/${BLEED_TICKS} (+5% a cada 10 min)</span>
                 ${canEditDamage ? `<button class="btn-mini" data-action="bleed-stop">parar</button>` : ""}
               </div>
             ` : ""}
@@ -2231,29 +2231,29 @@ function renderCharacterCard(character){
         ${percyOn ? "" : `<div class="character-traits">
           <div class="trait-chip trait-strength">
             <span class="trait-chip-label">${icon("shield")} ${hgOn ? "talento na arena" : "ponto forte"}</span>
-            <span class="trait-chip-value">${escapeHtml(character.strength || "â€”")}</span>
+            <span class="trait-chip-value">${escapeHtml(character.strength || "—")}</span>
           </div>
           <div class="trait-chip trait-weakness">
             <span class="trait-chip-label">${icon("skull")} ponto fraco</span>
-            <span class="trait-chip-value">${escapeHtml(character.weakness || "â€”")}</span>
+            <span class="trait-chip-value">${escapeHtml(character.weakness || "—")}</span>
           </div>
         </div>`}
         <div class="injuries-box">
-          <span class="injuries-label">ferimentos e limitaÃ§Ãµes</span>
-          <textarea class="injuries-textarea" data-char-id="${character.id}" ${canEditInjuries ? "" : "disabled"} placeholder="${canEditInjuries ? "descreva ferimentos, sequelas, limitaÃ§Ãµes..." : "somente o narrador ou quem criou a ficha pode editar."}">${escapeHtml(character.injuries || "")}</textarea>
+          <span class="injuries-label">ferimentos e limitações</span>
+          <textarea class="injuries-textarea" data-char-id="${character.id}" ${canEditInjuries ? "" : "disabled"} placeholder="${canEditInjuries ? "descreva ferimentos, sequelas, limitações..." : "somente o narrador ou quem criou a ficha pode editar."}">${escapeHtml(character.injuries || "")}</textarea>
           ${canEditInjuries ? `<button class="btn-mini injuries-save" data-action="save-injuries">salvar ferimentos</button>` : ""}
         </div>
       </section>
 
       <section class="sheet-section inventory-box">
         <div class="inventory-head">
-          <span class="section-title">${icon("backpack")}<span>inventÃ¡rio</span>${limitsOn ? ` <span class="cap-count ${carried >= cap ? "full" : ""}" title="limite: 5 itens + 2 por ponto de ForÃ§a">${carried}/${cap}</span>` : ""}</span>
+          <span class="section-title">${icon("backpack")}<span>inventário</span>${limitsOn ? ` <span class="cap-count ${carried >= cap ? "full" : ""}" title="limite: 5 itens + 2 por ponto de Força">${carried}/${cap}</span>` : ""}</span>
           <span class="inventory-head-actions">
-            ${(herbsOn && canTransferItems) ? `<button class="btn-mini" data-action="mix-herbs">ðŸ§ª misturar ervas</button>` : ""}
+            ${(herbsOn && canTransferItems) ? `<button class="btn-mini" data-action="mix-herbs">🧪 misturar ervas</button>` : ""}
             ${canManageItems ? `<button class="btn-mini" data-action="add-item">+ item</button>` : ""}
           </span>
         </div>
-        ${limitsOn ? `<div class="cap-bar ${carried >= cap ? "full" : (carried >= cap * 0.75 ? "high" : "")}" title="${carried} de ${cap} espaÃ§os usados"><i style="width:${Math.min(100, Math.round(cap ? (carried / cap) * 100 : 0))}%"></i></div>` : ""}
+        ${limitsOn ? `<div class="cap-bar ${carried >= cap ? "full" : (carried >= cap * 0.75 ? "high" : "")}" title="${carried} de ${cap} espaços usados"><i style="width:${Math.min(100, Math.round(cap ? (carried / cap) * 100 : 0))}%"></i></div>` : ""}
         <div class="inventory-list">
           ${(character.items || []).map((item) => {
             const tags = `${combatMode ? itemMeta(item) : ""}${hgOn ? hungerItemMeta(item) : ""}`;
@@ -2269,16 +2269,16 @@ function renderCharacterCard(character){
                 ${(hungerThirstOn && canTransferItems && !item.key && (item.category === "alimento" || item.category === "bebida"))
                   ? `<button class="btn-mini" data-action="item-consume" data-item-id="${item.id}">consumir</button>`
                   : ""}`;
-            const manage = `${canManageItems ? `<button class="btn-mini" data-action="item-dec" data-item-id="${item.id}" title="tirar 1">âˆ’</button>` : ""}
+            const manage = `${canManageItems ? `<button class="btn-mini" data-action="item-dec" data-item-id="${item.id}" title="tirar 1">−</button>` : ""}
                 ${canManageItems ? `<button class="btn-mini" data-action="item-inc" data-item-id="${item.id}" title="adicionar 1">+</button>` : ""}
-                ${canTransferItems ? `<button class="btn-mini" data-action="item-transfer" data-item-id="${item.id}" title="enviar para outra ficha">â†—</button>` : ""}
-                ${canManageItems ? `<button class="btn-mini" data-action="item-delete" data-item-id="${item.id}" title="excluir">ðŸ—‘ï¸</button>` : ""}`;
+                ${canTransferItems ? `<button class="btn-mini" data-action="item-transfer" data-item-id="${item.id}" title="enviar para outra ficha">↗</button>` : ""}
+                ${canManageItems ? `<button class="btn-mini" data-action="item-delete" data-item-id="${item.id}" title="excluir">🗑️</button>` : ""}`;
             return `
             <article class="item-row cat-${catCls}" data-item-id="${item.id}">
               <header class="item-head">
                 <span class="item-icon">${categoryIcon(item.category)}</span>
                 <span class="item-name">${escapeHtml(item.name)}</span>
-                <span class="item-qty" title="quantidade">Ã—${item.quantity}</span>
+                <span class="item-qty" title="quantidade">×${item.quantity}</span>
               </header>
               ${tags ? `<div class="item-tags">${tags}</div>` : ""}
               ${desc ? `<p class="item-desc ${desc.length > 90 ? "long" : ""}" ${desc.length > 90 ? 'title="toque para ler tudo" data-action="toggle-desc"' : ""}>${escapeHtml(desc)}</p>` : ""}
@@ -2289,7 +2289,7 @@ function renderCharacterCard(character){
             </article>`;
           }).join("")}
         </div>
-        ${(character.items || []).length === 0 ? `<p class="inventory-empty"><span>ðŸŽ’</span>mochila vazia${canManageItems ? " â€” use <b>+ item</b> para equipar este personagem." : "."}</p>` : ""}
+        ${(character.items || []).length === 0 ? `<p class="inventory-empty"><span>🎒</span>mochila vazia${canManageItems ? " — use <b>+ item</b> para equipar este personagem." : "."}</p>` : ""}
         ${hgOn && canTransferItems && !canEditDamage && (character.items || []).some((it) => it.atk && it.atk.ammo != null) ? `<div class="ctl-row"><span class="ctl-lbl">munição</span><button class="btn-mini" data-hg-reload title="Registra a cena e repõe a munição da arma escolhida">↻ repor munição</button></div>` : ""}
       </section>
 
@@ -2297,12 +2297,12 @@ function renderCharacterCard(character){
         <section class="sheet-section controls ${ctrlOpen ? "open" : ""}">
           <button type="button" class="controls-bar" data-action="toggle-controls" aria-expanded="${ctrlOpen}">
             ${sectionTitle("sliders", "controles do narrador")}
-            <span class="controls-chev">â–¾</span>
+            <span class="controls-chev">▾</span>
           </button>
           <div class="controls-body" ${ctrlOpen ? "" : "hidden"}>
             ${(() => {
               const panes = [];
-              panes.push(["vida", "â¤ï¸ Vida", `
+              panes.push(["vida", "❤️ Vida", `
                 <div class="ctl-row"><span class="ctl-lbl">dano</span>
                   <span class="damage-quick">
                     <button class="btn-mini" data-action="dmg" data-delta="-10">-10%</button>
@@ -2313,7 +2313,7 @@ function renderCharacterCard(character){
                 <div class="ctl-row"><span class="ctl-lbl">exato</span>
                   <input type="number" class="damage-input" min="0" max="${maxDmg}" placeholder="0-${maxDmg}" data-action="dmg-input">
                   <button class="btn-mini damage-apply-btn" data-action="dmg-apply">aplicar</button></div>`]);
-              if (sanityOn) panes.push(["san", "ðŸŒ€ Sanidade", `
+              if (sanityOn) panes.push(["san", "🌀 Sanidade", `
                 <div class="ctl-row"><span class="ctl-lbl">sanidade</span>
                   <span class="damage-quick sanity-quick">
                     <button class="btn-mini" data-action="san" data-delta="-10">-10%</button>
@@ -2322,8 +2322,8 @@ function renderCharacterCard(character){
                     <button class="btn-mini" data-action="san" data-delta="10">+10%</button>
                   </span></div>`]);
               const estado = `${(bleedingOn && !dead && !bleedNow) ? `<div class="ctl-row"><span class="ctl-lbl">sangramento</span><button class="btn-mini" data-action="bleed-start">${icon("droplet")} iniciar</button></div>` : ""}${hgOn ? hungerControls(character) : ""}`;
-              if (estado.trim()) panes.push(["estado", hgOn ? "ðŸ¹ Estado" : "ðŸ©¸ Estado", estado]);
-              if (percyOn) panes.push(["percy", "âœ¨ Poderes", percyControls(character)]);
+              if (estado.trim()) panes.push(["estado", hgOn ? "🏹 Estado" : "🩸 Estado", estado]);
+              if (percyOn) panes.push(["percy", "✨ Poderes", percyControls(character)]);
               const cur = panes.some((p) => p[0] === ctrlTabs.get(character.id)) ? ctrlTabs.get(character.id) : panes[0][0];
               return `${panes.length > 1 ? `<div class="ctl-tabs" role="tablist">${panes.map(([id, label]) => `<button type="button" class="ctl-tab ${id === cur ? "on" : ""}" role="tab" data-ctl-tab="${id}">${label}</button>`).join("")}</div>` : ""}
               ${panes.map(([id, , html]) => `<div class="ctl-pane" data-ctl-pane="${id}" ${id === cur ? "" : "hidden"}>${html}</div>`).join("")}`;
@@ -2348,7 +2348,7 @@ function renderCharacterCard(character){
 
   const headEl = card.querySelector(".character-card-head");
   headEl.addEventListener("click", (ev) => {
-    // o botÃ£o "âœŽ editar" tambÃ©m fica dentro do cabeÃ§alho clicÃ¡vel â€” nÃ£o deixa o clique nele expandir/recolher
+    // o botão "✎ editar" também fica dentro do cabeçalho clicável — não deixa o clique nele expandir/recolher
     if (ev.target.closest('[data-action="edit-char"]')) return;
     const details = card.querySelector(".character-card-details");
     const toggleBtn = card.querySelector(".expand-toggle");
@@ -2415,7 +2415,7 @@ function renderCharacterCard(character){
     const textarea = card.querySelector(".injuries-textarea");
     saveBtn.addEventListener("click", () => {
       campaignsAPI.patchCharacter(currentCampaign.id, character.id, { injuries: textarea.value.trim() })
-        .then(() => logEvent("ðŸ“", `<b>${escapeHtml(getCurrentHandle())}</b> atualizou os ferimentos/limitaÃ§Ãµes de <b>${escapeHtml(character.fullName)}</b>.`))
+        .then(() => logEvent("📝", `<b>${escapeHtml(getCurrentHandle())}</b> atualizou os ferimentos/limitações de <b>${escapeHtml(character.fullName)}</b>.`))
         .catch((err) => { console.error("Falha ao salvar ferimentos:", err); showCardError(err, "erro ao salvar ferimentos."); });
     });
   }
@@ -2433,7 +2433,7 @@ function renderCharacterCard(character){
         const idx = items.findIndex((it) => it.id === itemId);
         if (idx === -1) return;
         const delta = btn.dataset.action === "item-inc" ? 1 : -1;
-        if (delta > 0 && limitsOn && carried >= cap) { showCardError(new Error("INVENTORY_FULL"), "inventÃ¡rio cheio."); return; }
+        if (delta > 0 && limitsOn && carried >= cap) { showCardError(new Error("INVENTORY_FULL"), "inventário cheio."); return; }
         const item = items[idx];
         const newQty = item.quantity + delta;
 
@@ -2446,7 +2446,7 @@ function renderCharacterCard(character){
 
         campaignsAPI.patchCharacter(currentCampaign.id, character.id, { items: newItems })
           .then(() => logEvent(
-            newQty <= 0 ? "ðŸ—‘ï¸" : (delta > 0 ? "ðŸ“¦" : "ðŸ“¦"),
+            newQty <= 0 ? "🗑️" : (delta > 0 ? "📦" : "📦"),
             newQty <= 0
               ? `<b>${escapeHtml(getCurrentHandle())}</b> removeu <b>${escapeHtml(item.name)}</b> da ficha de <b>${escapeHtml(character.fullName)}</b> (quantidade zerada).`
               : `<b>${escapeHtml(getCurrentHandle())}</b> ${delta > 0 ? "aumentou" : "diminuiu"} <b>${escapeHtml(item.name)}</b> na ficha de <b>${escapeHtml(character.fullName)}</b> (agora x${newQty}).`
@@ -2463,7 +2463,7 @@ function renderCharacterCard(character){
         if (!item) return;
         const newItems = items.filter((it) => it.id !== itemId);
         campaignsAPI.patchCharacter(currentCampaign.id, character.id, { items: newItems })
-          .then(() => logEvent("ðŸ—‘ï¸", `<b>${escapeHtml(getCurrentHandle())}</b> excluiu o item <b>${escapeHtml(item.name)}</b> da ficha de <b>${escapeHtml(character.fullName)}</b>.`))
+          .then(() => logEvent("🗑️", `<b>${escapeHtml(getCurrentHandle())}</b> excluiu o item <b>${escapeHtml(item.name)}</b> da ficha de <b>${escapeHtml(character.fullName)}</b>.`))
           .catch((err) => { console.error("Falha ao excluir item:", err); showCardError(err, "erro ao excluir item."); });
       });
     });
@@ -2494,7 +2494,7 @@ function renderCharacterCard(character){
           : items.map((it) => it.id === itemId ? { ...it, quantity: newQuantity } : it);
 
         campaignsAPI.patchCharacter(currentCampaign.id, character.id, bleedNow ? { items: newItems, damage: newDamage, bleeding: null } : { items: newItems, damage: newDamage })
-          .then(() => logEvent("ðŸ’‰", `<b>${escapeHtml(getCurrentHandle())}</b> usou <b>${escapeHtml(item.name)}</b> em <b>${escapeHtml(character.fullName)}</b>: dano de ${damage}% para ${newDamage}%.`))
+          .then(() => logEvent("💉", `<b>${escapeHtml(getCurrentHandle())}</b> usou <b>${escapeHtml(item.name)}</b> em <b>${escapeHtml(character.fullName)}</b>: dano de ${damage}% para ${newDamage}%.`))
           .catch((err) => { console.error("Falha ao usar item de cura:", err); showCardError(err, "erro ao usar item."); });
       });
     });
@@ -2525,7 +2525,7 @@ function renderCharacterCard(character){
           }
 
           campaignsAPI.patchCharacter(currentCampaign.id, character.id, patch)
-            .then(() => logEvent("ðŸ½ï¸", `<b>${escapeHtml(getCurrentHandle())}</b> consumiu <b>${escapeHtml(item.name)}</b> em <b>${escapeHtml(character.fullName)}</b> (${statText}).`))
+            .then(() => logEvent("🍽️", `<b>${escapeHtml(getCurrentHandle())}</b> consumiu <b>${escapeHtml(item.name)}</b> em <b>${escapeHtml(character.fullName)}</b> (${statText}).`))
             .catch((err) => { console.error("Falha ao consumir item:", err); showCardError(err, "erro ao consumir item."); });
         });
       });
@@ -2558,13 +2558,13 @@ function renderCharacterCard(character){
     const startBtn = card.querySelector('[data-action="bleed-start"]');
     if (startBtn) startBtn.addEventListener("click", () => {
       campaignsAPI.patchCharacter(currentCampaign.id, character.id, { bleeding: { startedAt: Date.now(), ticksApplied: 0 } })
-        .then(() => logEvent("ðŸ©¸", `<b>${escapeHtml(character.fullName)}</b> comeÃ§ou a sangrar (ativado por <b>${escapeHtml(getCurrentHandle())}</b>) â€” 5% de dano a cada 10 min, por 1 hora.`))
+        .then(() => logEvent("🩸", `<b>${escapeHtml(character.fullName)}</b> começou a sangrar (ativado por <b>${escapeHtml(getCurrentHandle())}</b>) — 5% de dano a cada 10 min, por 1 hora.`))
         .catch((err) => { console.error(err); showCardError(err, "erro ao iniciar sangramento."); });
     });
     const stopBtn = card.querySelector('[data-action="bleed-stop"]');
     if (stopBtn) stopBtn.addEventListener("click", () => {
       campaignsAPI.patchCharacter(currentCampaign.id, character.id, { bleeding: null })
-        .then(() => logEvent("ðŸ©¹", `<b>${escapeHtml(getCurrentHandle())}</b> estancou o sangramento de <b>${escapeHtml(character.fullName)}</b>.`))
+        .then(() => logEvent("🩹", `<b>${escapeHtml(getCurrentHandle())}</b> estancou o sangramento de <b>${escapeHtml(character.fullName)}</b>.`))
         .catch((err) => { console.error(err); showCardError(err, "erro ao parar sangramento."); });
     });
     card.querySelectorAll('[data-action="san"]').forEach((btn) => {
@@ -2573,8 +2573,8 @@ function renderCharacterCard(character){
         if (newSan === sanity) return;
         campaignsAPI.patchCharacter(currentCampaign.id, character.id, { sanity: newSan })
           .then(() => {
-            logEvent("ðŸŒ€", `<b>${escapeHtml(getCurrentHandle())}</b> ${newSan > sanity ? "aumentou" : "reduziu"} o abalo mental de <b>${escapeHtml(character.fullName)}</b>: sanidade ${sanity}% â†’ ${newSan}%.`);
-            if (newSan >= 100 && sanity < 100) logEvent("ðŸŒ€", `<b>${escapeHtml(character.fullName)}</b> perdeu o juÃ­zo e ficou <b>INSANO</b>.`);
+            logEvent("🌀", `<b>${escapeHtml(getCurrentHandle())}</b> ${newSan > sanity ? "aumentou" : "reduziu"} o abalo mental de <b>${escapeHtml(character.fullName)}</b>: sanidade ${sanity}% → ${newSan}%.`);
+            if (newSan >= 100 && sanity < 100) logEvent("🌀", `<b>${escapeHtml(character.fullName)}</b> perdeu o juízo e ficou <b>INSANO</b>.`);
           })
           .catch((err) => { console.error(err); showCardError(err, "erro ao atualizar sanidade."); });
       });
@@ -2589,7 +2589,7 @@ function renderCharacterCard(character){
         const current = stat === "hunger" ? hunger : thirst;
         const label = stat === "hunger" ? "fome" : "sede";
 
-        if (delta > 0 && current >= 3) return; // jÃ¡ no mÃ¡ximo, nada a fazer
+        if (delta > 0 && current >= 3) return; // já no máximo, nada a fazer
 
         const newValue = Math.max(0, Math.min(3, current + delta));
         const alreadyZero = delta < 0 && current === 0;
@@ -2610,12 +2610,12 @@ function renderCharacterCard(character){
         campaignsAPI.patchCharacter(currentCampaign.id, character.id, patch)
           .then(() => {
             if (alreadyZero && patch.damage !== undefined) {
-              logEvent(stat === "hunger" ? "ðŸ—" : "ðŸ’§", `<b>${escapeHtml(character.fullName)}</b> jÃ¡ estava com ${label} zerada e sofreu +${penaltyPct}% de dano (aplicado por <b>${escapeHtml(getCurrentHandle())}</b>) â€” agora em ${newDamage}%.`);
+              logEvent(stat === "hunger" ? "🍗" : "💧", `<b>${escapeHtml(character.fullName)}</b> já estava com ${label} zerada e sofreu +${penaltyPct}% de dano (aplicado por <b>${escapeHtml(getCurrentHandle())}</b>) — agora em ${newDamage}%.`);
               if (newDamage >= maxDmg && damage < maxDmg) {
-                logEvent("â˜ ï¸", `<b>${escapeHtml(character.fullName)}</b> morreu.`);
+                logEvent("☠️", `<b>${escapeHtml(character.fullName)}</b> morreu.`);
               }
             } else {
-              logEvent(stat === "hunger" ? "ðŸ—" : "ðŸ’§", `<b>${escapeHtml(getCurrentHandle())}</b> ${delta > 0 ? "aumentou" : "diminuiu"} ${label} de <b>${escapeHtml(character.fullName)}</b> para ${newValue}/3.`);
+              logEvent(stat === "hunger" ? "🍗" : "💧", `<b>${escapeHtml(getCurrentHandle())}</b> ${delta > 0 ? "aumentou" : "diminuiu"} ${label} de <b>${escapeHtml(character.fullName)}</b> para ${newValue}/3.`);
             }
           })
           .catch((err) => { console.error("Falha ao atualizar fome/sede:", err); showCardError(err, "erro ao atualizar fome/sede."); });
@@ -2644,7 +2644,7 @@ function herbUsable(category, damage, bleedNow, sanity, infected){
 }
 
 function populateItemCategories(){
-  // ervas nÃ£o sÃ£o categorias: aparecem como "item pronto" (ver populateItemPresets)
+  // ervas não são categorias: aparecem como "item pronto" (ver populateItemPresets)
   const percyOn = isPercy(currentCampaign), hgOn = isHunger(currentCampaign);
   itemCategory.innerHTML = Object.entries(ITEM_CATEGORIES)
     .filter(([key]) => !HERBS[key] && key !== "erva_preta")
@@ -2652,11 +2652,11 @@ function populateItemCategories(){
     .map(([key, c]) => `<option value="${key}">${c.icon} ${c.label}</option>`).join("");
 }
 
-// itens prontos (ervas): nome e descriÃ§Ã£o curta jÃ¡ vÃªm preenchidos
+// itens prontos (ervas): nome e descrição curta já vêm preenchidos
 let presetApplied = false;
 
 function herbPresetDescription(key){
-  const txt = herbEffectText([key], currentCampaign.curePercent ?? 30) + (isHunger(currentCampaign) && key === "erva_vermelha" ? " e cura a infecÃ§Ã£o" : "");
+  const txt = herbEffectText([key], currentCampaign.curePercent ?? 30) + (isHunger(currentCampaign) && key === "erva_vermelha" ? " e cura a infecção" : "");
   return txt.charAt(0).toUpperCase() + txt.slice(1) + ".";
 }
 
@@ -2664,9 +2664,9 @@ function populateItemPresets(){
   const herbsOn = !!(currentCampaign && currentCampaign.herbsEnabled);
   const hgOn = isHunger(currentCampaign);
   itemPresetBlock.hidden = !herbsOn && !hgOn;
-  itemPreset.innerHTML = `<option value="">â€” item personalizado â€”</option>` +
+  itemPreset.innerHTML = `<option value="">— item personalizado —</option>` +
     (hgOn ? catalogPresets() : "") +
-    (herbsOn ? `<optgroup label="ðŸŒ¿ Ervas">${Object.entries(HERBS).map(([k, h]) => `<option value="${k}">${h.icon} ${h.label}</option>`).join("")}</optgroup>` : "");
+    (herbsOn ? `<optgroup label="🌿 Ervas">${Object.entries(HERBS).map(([k, h]) => `<option value="${k}">${h.icon} ${h.label}</option>`).join("")}</optgroup>` : "");
   itemPreset.value = "";
   itemCategoryBlock.hidden = false;
   presetApplied = false;
@@ -2717,14 +2717,14 @@ function applyHerbUse(character, consumeIds, types, onError){
 
   const patch = { items };
   const parts = [];
-  if (e.heal) { const nd = clampDamage(oldDamage - e.healAmount, max); patch.damage = nd; parts.push(`vida ${oldDamage}% â†’ ${nd}%`); }
+  if (e.heal) { const nd = clampDamage(oldDamage - e.healAmount, max); patch.damage = nd; parts.push(`vida ${oldDamage}% → ${nd}%`); }
   if (e.stopBleed && character.bleeding) { patch.bleeding = null; parts.push("sangramento parado"); }
-  if (e.stopBleed && character.infection) { patch.infection = null; parts.push("infecÃ§Ã£o curada"); }
-  if (e.sanity) { const ns = Math.max(0, oldSanity - e.sanity); patch.sanity = ns; parts.push(`sanidade ${oldSanity}% â†’ ${ns}%`); }
+  if (e.stopBleed && character.infection) { patch.infection = null; parts.push("infecção curada"); }
+  if (e.sanity) { const ns = Math.max(0, oldSanity - e.sanity); patch.sanity = ns; parts.push(`sanidade ${oldSanity}% → ${ns}%`); }
 
-  if (e.bonus) parts.push(`mistura de ${types.length} ervas: +${e.bonus}% de eficiÃªncia`);
+  if (e.bonus) parts.push(`mistura de ${types.length} ervas: +${e.bonus}% de eficiência`);
   const names = used.map((u) => `<b>${escapeHtml(u.name)}</b>`).join(" + ");
-  const icon = types.length > 1 ? "ðŸ§ª" : (HERBS[types[0]] ? HERBS[types[0]].icon : "ðŸŒ¿");
+  const icon = types.length > 1 ? "🧪" : (HERBS[types[0]] ? HERBS[types[0]].icon : "🌿");
   return campaignsAPI.patchCharacter(currentCampaign.id, character.id, patch)
     .then(() => {
       logEvent(icon, `<b>${escapeHtml(getCurrentHandle())}</b> ${types.length > 1 ? "misturou e usou" : "usou"} ${names} em <b>${escapeHtml(character.fullName)}</b>${parts.length ? `: ${parts.join(", ")}` : ""}.`);
@@ -2744,7 +2744,7 @@ function mixHerbOptions(character){
   return [...byCat.entries()].map(([cat, v]) => ({ cat, itemId: v.itemId, qty: v.qty }));
 }
 
-// ervas escolhidas no formulÃ¡rio (A e B obrigatÃ³rias, C opcional)
+// ervas escolhidas no formulário (A e B obrigatórias, C opcional)
 function mixSelection(){
   return [mixHerbA.value, mixHerbB.value, mixHerbC.value].filter(Boolean);
 }
@@ -2753,7 +2753,7 @@ function updateMixEffect(){
   const types = mixSelection();
   const healPct = currentCampaign.curePercent ?? 30;
   const dup = new Set(types).size !== types.length;
-  const tip = `Mistura de 2 ervas: +${HERB_MIX_BONUS[2]}% de eficiÃªncia Â· mistura de 3 ervas: +${HERB_MIX_BONUS[3]}% de eficiÃªncia.`;
+  const tip = `Mistura de 2 ervas: +${HERB_MIX_BONUS[2]}% de eficiência · mistura de 3 ervas: +${HERB_MIX_BONUS[3]}% de eficiência.`;
   if (dup || types.length < 2) {
     mixEffect.textContent = (dup ? "escolha ervas de cores diferentes." : "escolha pelo menos duas ervas.") + "\n" + tip;
     mixSubmit.disabled = true;
@@ -2765,8 +2765,8 @@ function updateMixEffect(){
   if (e.stopBleed) parts.push("para o sangramento");
   if (e.sanity) parts.push(`restaura ${e.sanity}% de sanidade (base ${HERB_SANITY_RESTORE}%)`);
   mixEffect.textContent = `efeito: ${parts.join(", ")}.\n` +
-    `Mistura de ${types.length} ervas: +${e.bonus}% de eficiÃªncia jÃ¡ incluÃ­do acima.` +
-    (types.length === 2 ? `\nCom uma terceira erva a eficiÃªncia sobe para +${HERB_MIX_BONUS[3]}%.` : "");
+    `Mistura de ${types.length} ervas: +${e.bonus}% de eficiência já incluído acima.` +
+    (types.length === 2 ? `\nCom uma terceira erva a eficiência sobe para +${HERB_MIX_BONUS[3]}%.` : "");
   mixSubmit.disabled = false;
 }
 
@@ -2776,12 +2776,12 @@ function openMixModal(character){
   mixError.textContent = "";
   if (opts.length < 2) {
     mixHerbA.innerHTML = ""; mixHerbB.innerHTML = ""; mixHerbC.innerHTML = ""; mixEffect.textContent = "";
-    mixError.textContent = "Ã© preciso ter ervas de pelo menos duas cores diferentes no inventÃ¡rio.";
+    mixError.textContent = "é preciso ter ervas de pelo menos duas cores diferentes no inventário.";
     mixSubmit.disabled = true;
   } else {
     const html = opts.map((o) => `<option value="${o.cat}">${HERBS[o.cat].icon} ${HERBS[o.cat].label} (x${o.qty})</option>`).join("");
     mixHerbA.innerHTML = html; mixHerbB.innerHTML = html;
-    mixHerbC.innerHTML = `<option value="">â€” nenhuma (mistura de 2) â€”</option>` + html;
+    mixHerbC.innerHTML = `<option value="">— nenhuma (mistura de 2) —</option>` + html;
     mixHerbA.value = opts[0].cat; mixHerbB.value = opts[1].cat; mixHerbC.value = "";
     updateMixEffect();
   }
@@ -2800,14 +2800,14 @@ mixSubmit.addEventListener("click", async () => {
   if (types.length < 2 || new Set(types).size !== types.length) { mixError.textContent = "escolha 2 ou 3 ervas de cores diferentes."; return; }
   const opts = mixHerbOptions(fresh);
   const found = types.map((t) => opts.find((o) => o.cat === t));
-  if (found.some((f) => !f)) { mixError.textContent = "essas ervas nÃ£o estÃ£o mais no inventÃ¡rio."; return; }
+  if (found.some((f) => !f)) { mixError.textContent = "essas ervas não estão mais no inventário."; return; }
   mixSubmit.disabled = true;
   const ok = await applyHerbUse(fresh, found.map((f) => f.itemId), types, (err) => { mixError.textContent = describeError(err, "erro ao misturar."); });
   mixSubmit.disabled = false;
   if (ok) closeMixModal();
 });
 
-// ---------- atributos (D20) na criaÃ§Ã£o da ficha ----------
+// ---------- atributos (D20) na criação da ficha ----------
 let attrDraft = {};
 
 function setupAttrBlock(character){
@@ -2823,7 +2823,7 @@ function renderAttrBlock(){
   const used = ATTRS.reduce((s, a) => s + attrDraft[a.key], 0);
   const left = ATTR_POINTS_TOTAL - used;
   charAttrBlock.innerHTML = `
-    <span class="modal-label">atributos â€” distribua ${ATTR_POINTS_TOTAL} pontos (mÃ¡x. ${ATTR_MAX} cada)</span>
+    <span class="modal-label">atributos — distribua ${ATTR_POINTS_TOTAL} pontos (máx. ${ATTR_MAX} cada)</span>
     <p class="attr-left ${left === 0 ? "done" : ""}">pontos restantes: <b>${left}</b> / ${ATTR_POINTS_TOTAL}</p>
     <div class="attr-budget" aria-hidden="true">${Array.from({ length: ATTR_POINTS_TOTAL }, (_, i) => `<i class="${i < used ? "used" : ""}"></i>`).join("")}</div>
     ${ATTRS.map((a) => `
@@ -2835,7 +2835,7 @@ function renderAttrBlock(){
           <button type="button" class="btn-mini" data-attr="${a.key}" data-d="1">+</button>
         </div>
       </div>`).join("")}
-    <p class="modal-rules">depois de criada, a ficha nÃ£o permite mais alterar os atributos.</p>`;
+    <p class="modal-rules">depois de criada, a ficha não permite mais alterar os atributos.</p>`;
   charAttrBlock.querySelectorAll("[data-attr]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const k = btn.dataset.attr;
@@ -2851,7 +2851,7 @@ function renderAttrBlock(){
 }
 
 // ---------- painel de regras (narrador liga/desliga; pode ser recolhido) ----------
-// no celular o painel de regras comeÃ§a recolhido (a menos que o narrador jÃ¡ tenha escolhido)
+// no celular o painel de regras começa recolhido (a menos que o narrador já tenha escolhido)
 let rulesCollapsed = (() => { const v = localStorage.getItem("rl_rules_collapsed"); return v === null ? !!(window.matchMedia && matchMedia("(max-width: 640px)").matches) : v === "1"; })();
 
 function renderRulesPanel(campaign){
@@ -2867,7 +2867,7 @@ function renderRulesPanel(campaign){
     return;
   }
 
-  const summary = [d20 ? "D20" : "D6", percyRule && "Percy Jackson", hgRule && "Jogos Vorazes", htOn && "fome/sede", sanityOn && "sanidade", bleedOn && "sangramento", herbsOn && "ervas"].filter(Boolean).join(" Â· ");
+  const summary = [d20 ? "D20" : "D6", percyRule && "Percy Jackson", hgRule && "Jogos Vorazes", htOn && "fome/sede", sanityOn && "sanidade", bleedOn && "sangramento", herbsOn && "ervas"].filter(Boolean).join(" · ");
 
   const row = (key, on, label, desc, disabled) => `
     <div class="rule-row">
@@ -2884,33 +2884,33 @@ function renderRulesPanel(campaign){
       <div class="terminal-dots"><span></span><span></span><span></span></div>
       <span class="ht-panel-title">/etc/regras.cfg</span>
       <span class="rules-summary">${summary}</span>
-      <span class="rules-chevron">â–¾</span>
+      <span class="rules-chevron">▾</span>
     </div>
     <div class="ht-panel-body">
       <div class="rule-row">
-        <div class="rule-text"><span class="rule-label">ðŸŽ² sistema de dados</span><span class="rule-desc">D6 (com as 3 variaÃ§Ãµes) ou D20 com atributos â€” em campanhas D20, cada ficha nova distribui 10 pontos entre os 5 atributos.</span></div>
+        <div class="rule-text"><span class="rule-label">🎲 sistema de dados</span><span class="rule-desc">D6 (com as 3 variações) ou D20 com atributos — em campanhas D20, cada ficha nova distribui 10 pontos entre os 5 atributos.</span></div>
         ${isNarrator
           ? `<select class="modal-select rule-select" data-rule-dice><option value="d6" ${!d20 ? "selected" : ""}>D6</option><option value="d20" ${d20 ? "selected" : ""}>D20 + atributos</option></select>`
           : `<span class="ht-status-badge on">${d20 ? "D20" : "D6"}</span>`}
       </div>
-      ${row("hunger", htOn, "ðŸ— fome &amp; ðŸ’§ sede", "Cada ficha ganha duas barras de 3 nÃ­veis. Alimentos e bebidas do inventÃ¡rio recuperam 1 nÃ­vel.", hgRule)}
+      ${row("hunger", htOn, "🍗 fome &amp; 💧 sede", "Cada ficha ganha duas barras de 3 níveis. Alimentos e bebidas do inventário recuperam 1 nível.", hgRule)}
       ${isNarrator && htOn ? `
         <div class="ht-penalty-row">
-          <span class="ht-penalty-label">dano ao perder fome/sede jÃ¡ zerada:</span>
+          <span class="ht-penalty-label">dano ao perder fome/sede já zerada:</span>
           <input type="number" id="htPenaltyInput" class="damage-input" min="0" max="100" value="${campaign.htDamagePenalty ?? 10}">
           <span class="ht-penalty-suffix">%</span>
           <button class="btn-mini" id="htPenaltySave">salvar</button>
         </div>
         <div class="ht-bulk-row">
-          <span class="ht-bulk-label">aÃ§Ã£o em massa, todas as fichas:</span>
-          <button class="btn-mini" id="htBulkHungerMinus">ðŸ— -1 fome</button>
-          <button class="btn-mini" id="htBulkThirstMinus">ðŸ’§ -1 sede</button>
+          <span class="ht-bulk-label">ação em massa, todas as fichas:</span>
+          <button class="btn-mini" id="htBulkHungerMinus">🍗 -1 fome</button>
+          <button class="btn-mini" id="htBulkThirstMinus">💧 -1 sede</button>
         </div>` : ""}
-      ${row("sanity", sanityOn, "ðŸŒ€ sanidade", "Ao chegar em 100% o personagem fica insano: perde o juÃ­zo, nÃ£o luta direito, pode ferir os colegas e chama atenÃ§Ã£o.", hgRule)}
-      ${row("bleeding", bleedOn, "ðŸ©¸ sangramento", "Estados ligados ao dano: Normal (atÃ© 50%), Mancando (51â€“80%) e No ChÃ£o (81â€“99%). O narrador pode marcar um personagem como Sangrando: 5% de dano a cada 10 min durante 1 hora (30% no total).", hgRule)}
-      ${row("herbs", herbsOn, "ðŸŒ¿ ervas", "Exige sanidade ou sangramento ativos. Itens prontos: ðŸŒ¿ Verde restaura vida, mas nÃ£o para o sangramento Â· ðŸŒº Vermelha para o sangramento Â· ðŸ« Azul restaura 20% de sanidade Â· podem ser misturadas 2 ou 3 de cores diferentes (+25% de eficiÃªncia com 2, +35% com 3) â€” narrador ou dono da ficha.", (!(sanityOn || bleedOn) && !herbsOn) || hgRule)}
-      ${row("hunger_games", hgRule, "ðŸ¹ sistema Jogos Vorazes", "Arena de tributos: <b>Distrito</b> (1â€“12, mÃ¡x. 3 fichas cada) com passiva, <b>CornucÃ³pia</b> com armas e suprimentos limitados, <b>presentes de patrocinadores</b> sorteados por local, <b>locais da arena</b> (norte, sul, leste, oeste), <b>eventos de arena</b> por regiÃ£o, <b>AmeaÃ§as</b> (NPCs e bestantes), infecÃ§Ã£o e <b>Erva Preta</b>. Exige D20. Liga tambÃ©m fome/sede, sanidade, sangramento e ervas, e <b>muda todas as fichas</b>. Substitui o Percy Jackson.", !d20)}
-      ${row("percy", percyRule, "ðŸ›ï¸ sistema Percy Jackson", "Fichas de semideuses: parente divino (16 deuses), poderes, presente divino, soco, armas e armaduras, dracmas e ataques com alvo. Exige D20. <b>Muda todas as fichas da campanha</b> (ponto forte/fraco viram personalidade; alimento e bebida saem do inventÃ¡rio).", !d20)}
+      ${row("sanity", sanityOn, "🌀 sanidade", "Ao chegar em 100% o personagem fica insano: perde o juízo, não luta direito, pode ferir os colegas e chama atenção.", hgRule)}
+      ${row("bleeding", bleedOn, "🩸 sangramento", "Estados ligados ao dano: Normal (até 50%), Mancando (51–80%) e No Chão (81–99%). O narrador pode marcar um personagem como Sangrando: 5% de dano a cada 10 min durante 1 hora (30% no total).", hgRule)}
+      ${row("herbs", herbsOn, "🌿 ervas", "Exige sanidade ou sangramento ativos. Itens prontos: 🌿 Verde restaura vida, mas não para o sangramento · 🌺 Vermelha para o sangramento · 🫐 Azul restaura 20% de sanidade · podem ser misturadas 2 ou 3 de cores diferentes (+25% de eficiência com 2, +35% com 3) — narrador ou dono da ficha.", (!(sanityOn || bleedOn) && !herbsOn) || hgRule)}
+      ${row("hunger_games", hgRule, "🏹 sistema Jogos Vorazes", "Arena de tributos: <b>Distrito</b> (1–12, máx. 3 fichas cada) com passiva, <b>Cornucópia</b> com armas e suprimentos limitados, <b>presentes de patrocinadores</b> sorteados por local, <b>locais da arena</b> (norte, sul, leste, oeste), <b>eventos de arena</b> por região, <b>Ameaças</b> (NPCs e bestantes), infecção e <b>Erva Preta</b>. Exige D20. Liga também fome/sede, sanidade, sangramento e ervas, e <b>muda todas as fichas</b>. Substitui o Percy Jackson.", !d20)}
+      ${row("percy", percyRule, "🏛️ sistema Percy Jackson", "Fichas de semideuses: parente divino (16 deuses), poderes, presente divino, soco, armas e armaduras, dracmas e ataques com alvo. Exige D20. <b>Muda todas as fichas da campanha</b> (ponto forte/fraco viram personalidade; alimento e bebida saem do inventário).", !d20)}
       <p class="rules-error" id="htError"></p>
     </div>`;
 
@@ -2940,12 +2940,12 @@ function renderRulesPanel(campaign){
       if (key === "bleeding") { patch.bleedingEnabled = !bleedOn; label = "sangramento"; if (!patch.bleedingEnabled && !sanityOn) patch.herbsEnabled = false; }
       if (key === "herbs") { patch.herbsEnabled = !herbsOn; label = "ervas"; }
       if (key === "percy") {
-        if (!percyRule && !confirm("Ativar o sistema Percy Jackson?\n\nIsso muda TODAS as fichas da campanha: ponto forte/fraco viram personalidade, cada semideus passa a ter parente divino, poderes, presente divino, soco e dracmas, e alimento/bebida saem do inventÃ¡rio.\n\nFichas jÃ¡ existentes precisam que o dono escolha o parente divino (botÃ£o âœŽ na ficha).")) return;
+        if (!percyRule && !confirm("Ativar o sistema Percy Jackson?\n\nIsso muda TODAS as fichas da campanha: ponto forte/fraco viram personalidade, cada semideus passa a ter parente divino, poderes, presente divino, soco e dracmas, e alimento/bebida saem do inventário.\n\nFichas já existentes precisam que o dono escolha o parente divino (botão ✎ na ficha).")) return;
         patch.percyEnabled = !percyRule; label = "Percy Jackson (semideuses)";
         if (patch.percyEnabled) patch.hungerGamesEnabled = false;
       }
       if (key === "hunger_games") {
-        if (!hgRule && !confirm("Ativar o sistema Jogos Vorazes?\n\nIsso muda TODAS as fichas da campanha: cada tributo passa a ter Distrito (mÃ¡x. 3 por distrito) e passiva, a CornucÃ³pia e a arena ganham painel prÃ³prio, o bestiÃ¡rio vira AmeaÃ§as e a campanha liga fome/sede, sanidade, sangramento e ervas.\n\nFichas jÃ¡ existentes precisam que o dono escolha o distrito (botÃ£o âœŽ na ficha). O sistema Percy Jackson serÃ¡ desligado.")) return;
+        if (!hgRule && !confirm("Ativar o sistema Jogos Vorazes?\n\nIsso muda TODAS as fichas da campanha: cada tributo passa a ter Distrito (máx. 3 por distrito) e passiva, a Cornucópia e a arena ganham painel próprio, o bestiário vira Ameaças e a campanha liga fome/sede, sanidade, sangramento e ervas.\n\nFichas já existentes precisam que o dono escolha o distrito (botão ✎ na ficha). O sistema Percy Jackson será desligado.")) return;
         patch.hungerGamesEnabled = !hgRule; label = "Jogos Vorazes";
         if (patch.hungerGamesEnabled) Object.assign(patch, { percyEnabled: false, hungerThirstEnabled: true, sanityEnabled: true, bleedingEnabled: true, herbsEnabled: true });
       }
@@ -2953,7 +2953,7 @@ function renderRulesPanel(campaign){
       btn.disabled = true;
       try {
         await campaignsAPI.patchCampaign(campaign.id, patch);
-        logEvent("âš™ï¸", `<b>${escapeHtml(getCurrentHandle())}</b> ${turnedOn ? "ativou" : "desativou"} o sistema de ${label}.`);
+        logEvent("⚙️", `<b>${escapeHtml(getCurrentHandle())}</b> ${turnedOn ? "ativou" : "desativou"} o sistema de ${label}.`);
       } catch (err) {
         console.error("Falha ao alterar regra:", err);
         errEl.textContent = describeError(err, "erro ao alterar a regra.");
@@ -2966,7 +2966,7 @@ function renderRulesPanel(campaign){
   if (diceSel) diceSel.addEventListener("change", async () => {
     try {
       await campaignsAPI.patchCampaign(campaign.id, diceSel.value === "d20" ? { diceSystem: "d20" } : { diceSystem: diceSel.value, percyEnabled: false, hungerGamesEnabled: false });
-      logEvent("âš™ï¸", `<b>${escapeHtml(getCurrentHandle())}</b> mudou o sistema de dados da campanha para <b>${diceSel.value === "d20" ? "D20 + atributos" : "D6"}</b>.`);
+      logEvent("⚙️", `<b>${escapeHtml(getCurrentHandle())}</b> mudou o sistema de dados da campanha para <b>${diceSel.value === "d20" ? "D20 + atributos" : "D6"}</b>.`);
     } catch (err) {
       console.error("Falha ao mudar o sistema de dados:", err);
       errEl.textContent = describeError(err, "erro ao mudar o sistema de dados.");
@@ -2981,7 +2981,7 @@ function renderRulesPanel(campaign){
     penaltySaveBtn.disabled = true;
     try {
       await campaignsAPI.patchCampaign(campaign.id, { htDamagePenalty: val });
-      logEvent("âš™ï¸", `<b>${escapeHtml(getCurrentHandle())}</b> definiu a penalidade de dano por fome/sede zerada em ${val}%.`);
+      logEvent("⚙️", `<b>${escapeHtml(getCurrentHandle())}</b> definiu a penalidade de dano por fome/sede zerada em ${val}%.`);
     } catch (err) {
       console.error("Falha ao salvar penalidade:", err);
       errEl.textContent = describeError(err, "erro ao salvar penalidade.");
@@ -2990,9 +2990,9 @@ function renderRulesPanel(campaign){
   });
 
   const bulkHunger = rulesPanelEl.querySelector("#htBulkHungerMinus");
-  if (bulkHunger) bulkHunger.addEventListener("click", () => bulkAdjustAll("hunger", -1, "fome", "ðŸ—"));
+  if (bulkHunger) bulkHunger.addEventListener("click", () => bulkAdjustAll("hunger", -1, "fome", "🍗"));
   const bulkThirst = rulesPanelEl.querySelector("#htBulkThirstMinus");
-  if (bulkThirst) bulkThirst.addEventListener("click", () => bulkAdjustAll("thirst", -1, "sede", "ðŸ’§"));
+  if (bulkThirst) bulkThirst.addEventListener("click", () => bulkAdjustAll("thirst", -1, "sede", "💧"));
 }
 
 // ---------- rolagem de dados dentro da campanha ----------
@@ -3014,8 +3014,8 @@ function d6ResultHtml(r){
 
 function d20ResultHtml(r){
   const cls = r.success === true ? "ok" : (r.success === false ? "fail" : "");
-  const verdict = r.test ? (r.success ? "âœ” SUCESSO" : "âœ– FALHA") : "resultado";
-  // destaque sÃ³ visual: 20 ou 1 no dado (o resultado do teste continua sendo o total vs. dificuldade)
+  const verdict = r.test ? (r.success ? "✔ SUCESSO" : "✖ FALHA") : "resultado";
+  // destaque só visual: 20 ou 1 no dado (o resultado do teste continua sendo o total vs. dificuldade)
   const nat = r.die === 20 ? "nat20" : (r.die === 1 ? "nat1" : "");
   const natTag = nat === "nat20" ? `<span class="dice-nat">20 NATURAL</span>` : (nat === "nat1" ? `<span class="dice-nat">1 NATURAL</span>` : "");
   return `<div class="dice-result-card ${cls} ${nat}">
@@ -3042,14 +3042,14 @@ function renderDicePanel(campaign){
   const bar = (t) => `<div class="ht-panel-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="ht-panel-title">${t}</span></div>`;
 
   if (d20) {
-    diceHostEl.innerHTML = `${bar("/dev/dados â€” d20")}
+    diceHostEl.innerHTML = `${bar("/dev/dados — d20")}
       <div class="ht-panel-body">
-        <p class="mode-intro">Role um <b>d20 puro</b> aqui. Para rolar um <b>atributo</b>, clique nele na <b>sua ficha</b> e escolha o teste (Normal, DifÃ­cil ou Arriscado) â€” a rolagem acontece na hora. O narrador pode rolar pelos atributos de qualquer ficha.</p>
+        <p class="mode-intro">Role um <b>d20 puro</b> aqui. Para rolar um <b>atributo</b>, clique nele na <b>sua ficha</b> e escolha o teste (Normal, Difícil ou Arriscado) — a rolagem acontece na hora. O narrador pode rolar pelos atributos de qualquer ficha.</p>
         <button class="roll-btn dice-roll" data-dice="roll"><span class="roll-btn-text">ROLAR D20 (PURO)</span></button>
         <div class="dice-result" data-dice="result">${diceUI.resultHtml}</div>
       </div>`;
   } else {
-    diceHostEl.innerHTML = `${bar("/dev/dados â€” d6")}
+    diceHostEl.innerHTML = `${bar("/dev/dados — d6")}
       <div class="ht-panel-body">
         <div class="mode-select">${Object.entries(DICE_TABLES).map(([k, t]) => `<button class="mode-btn ${k === diceUI.mode ? "active" : ""}" data-dice-mode="${k}">${t.label}</button>`).join("")}</div>
         <p class="mode-intro">${escapeHtml(DICE_TABLES[diceUI.mode].intro)}</p>
@@ -3090,16 +3090,16 @@ async function rollInCampaign(){
 
   const who = `<b>${escapeHtml(handle)}</b>`;
   if (d20) {
-    logEvent("ðŸŽ²", `${who} rolou ${escapeHtml(d20Message(final))}.`);
+    logEvent("🎲", `${who} rolou ${escapeHtml(d20Message(final))}.`);
   } else {
     const table = DICE_TABLES[final.mode] || DICE_TABLES[DEFAULT_MODE];
     const entry = table.entries[final.value];
-    if (entry.emoji === "ðŸ”´") playDeathAlert();
-    logEvent("ðŸŽ²", `${who} rolou <b>${final.value}</b> (${escapeHtml(table.label)}) â€” ${entry.emoji} ${escapeHtml(entry.title)}.`);
+    if (entry.emoji === "🔴") playDeathAlert();
+    logEvent("🎲", `${who} rolou <b>${final.value}</b> (${escapeHtml(table.label)}) — ${entry.emoji} ${escapeHtml(entry.title)}.`);
   }
 }
 
-// rolagem de atributo clicando na ficha (sÃ³ o dono da ficha ou o narrador)
+// rolagem de atributo clicando na ficha (só o dono da ficha ou o narrador)
 async function rollAttributeFromSheet(character, attrKey, testKey, cardEl){
   if (!currentCampaign || currentCampaign.diceSystem !== "d20" || !attrKey || diceUI.rolling) return;
   const narrator = isCurrentUserCampaignCreator(currentCampaign);
@@ -3123,7 +3123,7 @@ async function rollAttributeFromSheet(character, attrKey, testKey, cardEl){
   applyCharacterFilter();
   const panelEl = diceHostEl.querySelector('[data-dice="result"]');
   if (panelEl) panelEl.innerHTML = html;
-  logEvent("ðŸŽ²", `<b>${escapeHtml(handle)}</b> (<b>${escapeHtml(fresh.fullName)}</b>) rolou ${escapeHtml(d20Message(final))}.`);
+  logEvent("🎲", `<b>${escapeHtml(handle)}</b> (<b>${escapeHtml(fresh.fullName)}</b>) rolou ${escapeHtml(d20Message(final))}.`);
 }
 
 // ---------- sangramento: aplica os "ticks" de 5% a cada 10 min ----------
@@ -3160,9 +3160,9 @@ async function checkBleedingTicks(){
       const res = await campaignsAPI.applyBleeding(currentCampaign.id, c.id, now);
       if (res) {
         const name = escapeHtml(c.fullName);
-        if (res.ticks > 0) logEvent("ðŸ©¸", `<b>${name}</b> sangrou +${res.ticks * 5}% de dano â€” agora em ${res.newDamage}%.`);
-        if (res.newDamage >= res.max && res.oldDamage < res.max) logEvent("â˜ ï¸", `<b>${name}</b> morreu.`);
-        else if (res.finished) logEvent("ðŸ©¹", `O sangramento de <b>${name}</b> terminou.`);
+        if (res.ticks > 0) logEvent("🩸", `<b>${name}</b> sangrou +${res.ticks * 5}% de dano — agora em ${res.newDamage}%.`);
+        if (res.newDamage >= res.max && res.oldDamage < res.max) logEvent("☠️", `<b>${name}</b> morreu.`);
+        else if (res.finished) logEvent("🩹", `O sangramento de <b>${name}</b> terminou.`);
       }
     } catch (err) {
       console.error("Falha ao aplicar sangramento:", err);
@@ -3174,7 +3174,7 @@ async function checkBleedingTicks(){
 
 
 // ============================================================
-// TESTE DE SANIDADE (narrador): teste de Carisma em vÃ¡rias fichas de uma vez
+// TESTE DE SANIDADE (narrador): teste de Carisma em várias fichas de uma vez
 // ============================================================
 function refreshSanityTestBtn(campaign){
   sanityTestBtn.hidden = !(campaign && campaign.sanityEnabled && isCurrentUserCampaignCreator(campaign));
@@ -3193,8 +3193,8 @@ function openSanityTest(){
     const dead = (c.damage || 0) >= maxDamageOf(c);
     return `<label class="sanity-pick ${dead ? "dead" : ""}">
       <input type="checkbox" data-pick="${c.id}" ${dead ? "disabled" : "checked"}>
-      <span class="sanity-pick-name">${escapeHtml(c.fullName)}${dead ? " â˜ ï¸" : ""}</span>
-      <span class="sanity-pick-meta">${disadvantageFor(c) ? "âš ï¸ desvantagem Â· " : ""}${d20 ? `Carisma ${attrValue(c, "carisma")} Â· ` : ""}sanidade ${Math.round(c.sanity || 0)}%</span>
+      <span class="sanity-pick-name">${escapeHtml(c.fullName)}${dead ? " ☠️" : ""}</span>
+      <span class="sanity-pick-meta">${disadvantageFor(c) ? "⚠️ desvantagem · " : ""}${d20 ? `Carisma ${attrValue(c, "carisma")} · ` : ""}sanidade ${Math.round(c.sanity || 0)}%</span>
     </label>`;
   }).join("") || `<p class="modal-rules">nenhuma ficha nesta campanha.</p>`;
   sanityModal.classList.remove("hidden");
@@ -3237,23 +3237,23 @@ sanitySubmit.addEventListener("click", async () => {
 
   const label = D20_TESTS[testKey].label;
   sanityResults.innerHTML = `
-    <p class="sanity-summary">${failed.length ? `âœ– falharam: <b>${failed.map((x) => escapeHtml(x.c.fullName)).join(", ")}</b> (+${dmg}% de abalo mental)` : "âœ” todos passaram no teste."}</p>
+    <p class="sanity-summary">${failed.length ? `✖ falharam: <b>${failed.map((x) => escapeHtml(x.c.fullName)).join(", ")}</b> (+${dmg}% de abalo mental)` : "✔ todos passaram no teste."}</p>
     ${results.map((x) => `
       <div class="sanity-result ${x.r.success ? "ok" : "fail"}">
-        <span class="sanity-result-name">${x.r.success ? "âœ”" : "âœ–"} ${escapeHtml(x.c.fullName)}</span>
+        <span class="sanity-result-name">${x.r.success ? "✔" : "✖"} ${escapeHtml(x.c.fullName)}</span>
         <span class="sanity-result-calc">${escapeHtml(d20Message(x.r))}</span>
-        <span class="sanity-result-effect">${x.r.success ? "sem abalo" : `sanidade ${x.before}% â†’ ${x.after}%${x.after >= 100 && x.before < 100 ? " Â· INSANO ðŸŒ€" : ""}`}</span>
+        <span class="sanity-result-effect">${x.r.success ? "sem abalo" : `sanidade ${x.before}% → ${x.after}%${x.after >= 100 && x.before < 100 ? " · INSANO 🌀" : ""}`}</span>
       </div>`).join("")}`;
 
   const who = escapeHtml(getCurrentHandle());
-  logEvent("ðŸŒ€", `<b>${who}</b> pediu um teste de ${d20 ? "Carisma" : "sanidade"} (${label}, â‰¥${D20_TESTS[testKey].min}) a ${results.length} ficha${results.length === 1 ? "" : "s"}: ${results.map((x) => `${escapeHtml(x.c.fullName)} ${x.r.total}${x.r.success ? "âœ”" : "âœ–"}`).join(" Â· ")}.`);
-  if (failed.length) logEvent("ðŸŒ€", `Falharam: <b>${failed.map((x) => escapeHtml(x.c.fullName)).join(", ")}</b> â€” +${dmg}% de abalo mental.`);
-  failed.forEach((x) => { if (x.after >= 100 && x.before < 100) logEvent("ðŸŒ€", `<b>${escapeHtml(x.c.fullName)}</b> perdeu o juÃ­zo e ficou <b>INSANO</b>.`); });
+  logEvent("🌀", `<b>${who}</b> pediu um teste de ${d20 ? "Carisma" : "sanidade"} (${label}, ≥${D20_TESTS[testKey].min}) a ${results.length} ficha${results.length === 1 ? "" : "s"}: ${results.map((x) => `${escapeHtml(x.c.fullName)} ${x.r.total}${x.r.success ? "✔" : "✖"}`).join(" · ")}.`);
+  if (failed.length) logEvent("🌀", `Falharam: <b>${failed.map((x) => escapeHtml(x.c.fullName)).join(", ")}</b> — +${dmg}% de abalo mental.`);
+  failed.forEach((x) => { if (x.after >= 100 && x.before < 100) logEvent("🌀", `<b>${escapeHtml(x.c.fullName)}</b> perdeu o juízo e ficou <b>INSANO</b>.`); });
 });
 
 
-// Mancando ou No ChÃ£o (sistema de sangramento ativo): todos os testes da ficha saem com
-// desvantagem (2d20, vale o menor) atÃ© ela voltar ao estado Normal. Devolve o nome do
+// Mancando ou No Chão (sistema de sangramento ativo): todos os testes da ficha saem com
+// desvantagem (2d20, vale o menor) até ela voltar ao estado Normal. Devolve o nome do
 // estado (motivo) ou false.
 function disadvantageFor(character){
   if (!currentCampaign || !currentCampaign.bleedingEnabled) return false;
@@ -3263,7 +3263,7 @@ function disadvantageFor(character){
 
 
 // ------------------------------------------------------------
-// sistema Percy Jackson: liga o mÃ³dulo ao restante do site
+// sistema Percy Jackson: liga o módulo ao restante do site
 // ------------------------------------------------------------
 initPercy({
   campaign: () => currentCampaign,
@@ -3291,7 +3291,7 @@ initHunger({
   disadv: (character) => disadvantageFor(character),
 });
 initArena();
-initEmojiIcons();             // emojis da tela viram Ã­cones SVG (e continuam assim quando a tela muda)
+initEmojiIcons();             // emojis da tela viram ícones SVG (e continuam assim quando a tela muda)
 
 initScene({
   campaign: () => currentCampaign,
