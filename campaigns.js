@@ -11,7 +11,7 @@ import { icon, stateIcon } from "./icons.js";
 import { initBestiary, renderBestiary } from "./bestiary.js";
 import { setPassivesActive, maxExtra } from "./rules.js";
 import { initEmojiIcons, iconDataUri } from "./emoji-icons.js";
-import { hungerSeal, hungerBanner, hungerQuickRow, hungerStatusPanel, initHunger, hungerSections, hungerItemMeta, hungerItemActions, hungerControls, bindHungerCard, mountDistrictBlock, districtHeaderHtml, attrPassiveBadge, catalogPresets } from "./hunger.js";
+import { hungerSeal, hungerBanner, hungerQuickRow, hungerStatusPanel, initHunger, hungerSections, hungerItemMeta, hungerItemActions, hungerControls, hungerCraftActions, bindHungerCard, mountDistrictBlock, districtHeaderHtml, attrPassiveBadge, catalogPresets } from "./hunger.js";
 import { initArena, setArenaData, resetArenaData, renderArena, refreshMap } from "./hunger-arena.js";
 import { renderCounter, fallenTributeFx, popDamages, showArenaIntro } from "./hunger-fx.js";
 import * as HE from "./hunger-engine.js";
@@ -2290,6 +2290,7 @@ function renderCharacterCard(character){
           }).join("")}
         </div>
         ${(character.items || []).length === 0 ? `<p class="inventory-empty"><span>🎒</span>mochila vazia${canManageItems ? " — use <b>+ item</b> para equipar este personagem." : "."}</p>` : ""}
+        ${hgOn && canTransferItems ? hungerCraftActions(character) : ""}
       </section>
 
       ${canEditDamage ? `
@@ -3108,6 +3109,15 @@ async function rollAttributeFromSheet(character, attrKey, testKey, cardEl){
 
   const fresh = lastCharacterList.find((c) => c.id === character.id) || character;
   const final = rollD20(attrKey, attrValue(fresh, attrKey) + attrBonusOf(fresh, attrKey), testKey, Math.random, disadvantageFor(fresh));
+  let frustrationLoss = 0, becameInsane = false;
+  if (isHunger(currentCampaign) && final.success === false) {
+    const before = Math.max(0, Math.min(100, Math.round(fresh.sanity || 0)));
+    const after = Math.min(100, before + HE.cutSanity(fresh, 5));
+    frustrationLoss = after - before;
+    becameInsane = after >= 100 && before < 100;
+    try { await campaignsAPI.patchCharacter(currentCampaign.id, fresh.id, { sanity: after }); }
+    catch (err) { console.error("Falha ao aplicar frustração do teste:", err); frustrationLoss = 0; becameInsane = false; }
+  }
 
   attrMenu = null;
   if (cardEl) { const m = cardEl.querySelector(".attr-roll-menu"); if (m) m.remove(); }
@@ -3122,7 +3132,8 @@ async function rollAttributeFromSheet(character, attrKey, testKey, cardEl){
   applyCharacterFilter();
   const panelEl = diceHostEl.querySelector('[data-dice="result"]');
   if (panelEl) panelEl.innerHTML = html;
-  logEvent("🎲", `<b>${escapeHtml(handle)}</b> (<b>${escapeHtml(fresh.fullName)}</b>) rolou ${escapeHtml(d20Message(final))}.`);
+  logEvent("🎲", `<b>${escapeHtml(handle)}</b> (<b>${escapeHtml(fresh.fullName)}</b>) rolou ${escapeHtml(d20Message(final))}${frustrationLoss || final.success === false && isHunger(currentCampaign) ? ` — falha: +${frustrationLoss}% de sanidade pela frustração` : ""}.`);
+  if (becameInsane) logEvent("🌀", `<b>${escapeHtml(fresh.fullName)}</b> perdeu o juízo e ficou <b>INSANO</b>.`);
 }
 
 // ---------- sangramento: aplica os "ticks" de 5% a cada 10 min ----------
@@ -3218,8 +3229,9 @@ sanitySubmit.addEventListener("click", async () => {
   const results = picked.map((id) => lastCharacterList.find((c) => c.id === id)).filter(Boolean).map((c) => {
     const r = rollD20(d20 ? "carisma" : null, d20 ? attrValue(c, "carisma") : 0, testKey, Math.random, disadvantageFor(c));
     const before = Math.max(0, Math.min(100, Math.round(c.sanity || 0)));
-    const after = r.success ? before : Math.min(100, before + dmg);
-    return { c, r, before, after };
+    const frustration = !r.success && isHunger(currentCampaign) ? HE.cutSanity(c, 5) : 0;
+    const after = r.success ? before : Math.min(100, before + dmg + frustration);
+    return { c, r, before, after, frustration };
   });
   const failed = results.filter((x) => !x.r.success);
   const updates = failed.filter((x) => x.after !== x.before).map((x) => ({ characterId: x.c.id, patch: { sanity: x.after } }));
@@ -3236,7 +3248,7 @@ sanitySubmit.addEventListener("click", async () => {
 
   const label = D20_TESTS[testKey].label;
   sanityResults.innerHTML = `
-    <p class="sanity-summary">${failed.length ? `✖ falharam: <b>${failed.map((x) => escapeHtml(x.c.fullName)).join(", ")}</b> (+${dmg}% de abalo mental)` : "✔ todos passaram no teste."}</p>
+    <p class="sanity-summary">${failed.length ? `✖ falharam: <b>${failed.map((x) => escapeHtml(x.c.fullName)).join(", ")}</b> (+${dmg}% de abalo mental${isHunger(currentCampaign) ? " e +5% pela frustração" : ""})` : "✔ todos passaram no teste."}</p>
     ${results.map((x) => `
       <div class="sanity-result ${x.r.success ? "ok" : "fail"}">
         <span class="sanity-result-name">${x.r.success ? "✔" : "✖"} ${escapeHtml(x.c.fullName)}</span>
@@ -3246,7 +3258,7 @@ sanitySubmit.addEventListener("click", async () => {
 
   const who = escapeHtml(getCurrentHandle());
   logEvent("🌀", `<b>${who}</b> pediu um teste de ${d20 ? "Carisma" : "sanidade"} (${label}, ≥${D20_TESTS[testKey].min}) a ${results.length} ficha${results.length === 1 ? "" : "s"}: ${results.map((x) => `${escapeHtml(x.c.fullName)} ${x.r.total}${x.r.success ? "✔" : "✖"}`).join(" · ")}.`);
-  if (failed.length) logEvent("🌀", `Falharam: <b>${failed.map((x) => escapeHtml(x.c.fullName)).join(", ")}</b> — +${dmg}% de abalo mental.`);
+  if (failed.length) logEvent("🌀", `Falharam: <b>${failed.map((x) => escapeHtml(x.c.fullName)).join(", ")}</b> — +${dmg}% de abalo mental${isHunger(currentCampaign) ? " e +5% pela frustração" : ""}.`);
   failed.forEach((x) => { if (x.after >= 100 && x.before < 100) logEvent("🌀", `<b>${escapeHtml(x.c.fullName)}</b> perdeu o juízo e ficou <b>INSANO</b>.`); });
 });
 

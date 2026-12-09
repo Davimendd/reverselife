@@ -451,6 +451,12 @@ O mapa fica em `hunger-map.js` e mostra a Cornucópia no centro e as regiões No
 - **Quem pega o item (Cornucópia, presentes e banquete):** em vez de uma lista, aparecem **cards detalhados só das fichas que o próprio usuário criou** (foto, nome, distrito, barra de dano, posição na arena, inventário usado/limite, fome e sede). Fichas que não podem pegar o item aparecem apagadas com o motivo (inventário cheio, item único que já tem, tributo caído). Com uma ficha só, ela já vem selecionada. O narrador também vê só as próprias fichas (para dar itens a outras, use "+ item" na ficha).
 - **Presentes de fornecedores só na região onde caíram:** o card da ficha que está longe aparece tracejado. Ao tocar nele abre a tela **"Está longe!"**, com o local e a região do presente e o botão **🧭 IR PARA <REGIÃO> AGORA**, que muda a posição da ficha (mapa, rastro e histórico incluídos) e volta direto para a reivindicação com a ficha já escolhida. A regra é conferida de novo na hora de gravar, então não dá para burlar abrindo a tela antes e mudando de região depois. Itens da Cornucópia continuam sem exigir região.
 
+### Jogos Vorazes — fogueira, vasilha e frustração
+
+- **Fogueira improvisada:** o dono da ficha ou o narrador pode tentar acender uma fogueira com gravetos e pedras. O site rola Intelecto contra DT 15; após uma falha, a ficha só pode tentar novamente em 4 horas. Uma fogueira acesa permite cozinhar ou ferver durante 30 minutos.
+- **Vasilha improvisada:** exige uma cena com pelo menos 30 letras e um teste automático de Agilidade contra DT 15. Após falhar, só pode tentar de novo em 2 horas. A vasilha ocupa espaço, serve uma vez e, com uma fogueira acesa, purifica um alimento ou uma água. A panela continua reutilizável.
+- **Frustração:** uma falha em ataques e testes de atributo aumenta a sanidade em 5% (respeitando o limite de 100% e a passiva do Distrito 9). Comer ou beber algo que infecte o tributo também aumenta a sanidade em 5%.
+
 ### Jogos Vorazes — banquete da Última Ceia (nova versão)
 
 - **Veneno realmente secreto:** o banco não guarda mais nada sobre veneno. Cada porção tem **cerca de 32% de chance de estar envenenada, sorteada no instante em que alguém come ou bebe** (pequeno 50%, médio 30%, grande 20% dos casos envenenados). Nem narradores nem jogadores têm como saber antes; os narradores só continuam vendo os locais escondidos dos antídotos.

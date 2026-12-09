@@ -160,12 +160,12 @@ export function hungerItemMeta(item){
   return chips.join("");
 }
 
-const FN_LABEL = { drink: "beber", eat: "comer", cure: "usar", antiseptic: "aplicar", purify: "purificar água", fire: "acender fogueira", buff: "usar", fish: "pescar", cook: "cozinhar/ferver", fill: "encher", antidote: "tomar antídoto", blackherb: "" };
+const FN_LABEL = { drink: "beber", eat: "comer", cure: "usar", antiseptic: "aplicar", purify: "purificar água", fire: "acender fogueira", buff: "usar", fish: "pescar", cook: "cozinhar/ferver", cook_once: "usar vasilha", fill: "encher", antidote: "tomar antídoto", blackherb: "" };
 export function hungerItemActions(item, character){
   if (!active() || !canAct(character)) return "";
   const out = [];
   if (item.atk && item.atk.ammo != null) out.push(`<button class="btn-mini" data-hg-reload="${esc(item.id)}" title="Registra a cena e repõe a munição desta arma">↻ repor munição</button>`);
-  const f = HE.fnOf(item);
+  const f = HE.fnOf(item) || item.fn;
   if (!f || !FN_LABEL[f.type] && f.type !== "blackherb") return out.join("");
   if (f.type === "blackherb") {
     out.push(`<button class="btn-mini pz-use" data-hg-black="attack" data-hg-item="${item.id}">🖤 ministrar (10)</button>
@@ -182,6 +182,21 @@ export function hungerControls(character){
       ? `<button class="btn-mini" data-hg-infect="stop">curar</button>`
       : `<button class="btn-mini" data-hg-infect="start">🦠 infectar</button>`}</div>`;
 }
+
+export function hungerCraftActions(character){
+  if (!active() || !canAct(character) || Math.round(character.damage || 0) >= maxDamageOf(character)) return "";
+  const fireUntil = craftCooldown(character, "fire");
+  const bowlUntil = craftCooldown(character, "bowl");
+  return `<div class="hg-craft-actions">
+    <button type="button" class="btn-mini" data-hg-craft="fire" data-hg-cooldown="${fireUntil}" ${fireUntil > Date.now() ? "disabled" : ""}><span>🔥 acender fogueira</span><small data-hg-cooldown-text ${fireUntil > Date.now() ? "" : "hidden"}>${fireUntil > Date.now() ? ` · ${fmtMs(fireUntil - Date.now())}` : ""}</small></button>
+    <button type="button" class="btn-mini" data-hg-craft="bowl" data-hg-cooldown="${bowlUntil}" ${bowlUntil > Date.now() ? "disabled" : ""}><span>🥣 criar vasilha</span><small data-hg-cooldown-text ${bowlUntil > Date.now() ? "" : "hidden"}>${bowlUntil > Date.now() ? ` · ${fmtMs(bowlUntil - Date.now())}` : ""}</small></button>
+  </div>`;
+}
+const craftCooldown = (character, kind) => {
+  const tag = kind === "fire" ? "hg_cooldown_fire" : "hg_cooldown_bowl";
+  const fx = (character.fx || []).find((f) => f.tag === tag && f.until > Date.now());
+  return fx ? fx.until : 0;
+};
 
 // ============================================================
 // ligação dos botões da ficha
@@ -205,7 +220,82 @@ export function bindHungerCard(card, character){
     mut((d) => ({ infection: start ? { startedAt: Date.now(), ticksApplied: 0 } : null }));
     log(start ? "🦠" : "🌺", start ? `${name()} contraiu uma <b>infecção</b> (aplicada pelo narrador).` : `A infecção de ${name()} foi curada (pelo narrador).`);
   }));
+  card.querySelectorAll("[data-hg-craft]").forEach((b) => b.addEventListener("click", () => {
+    const ch = fresh(character);
+    if (b.dataset.hgCraft === "bowl") openBowlModal(ch);
+    else craftWithNature(ch, "fire");
+  }));
   card.querySelectorAll("[data-hg-reload]").forEach((rl) => rl.addEventListener("click", () => openReloadModal(fresh(character), rl.dataset.hgReload)));
+}
+
+function openBowlModal(character){
+  let scene = "";
+  const countLetters = (s) => (s.match(/\S/g) || []).length;
+  const m = openModal(`${modalBar("/bin/criar vasilha")}<div class="modal-body">
+    <h3 class="pz-modal-title">🥣 Criar vasilha improvisada</h3>
+    <p class="modal-rules">Descreva como o tributo molda uma vasilha com madeira ou outros materiais. Depois, fará um teste de Agilidade DT 15.</p>
+    <label class="modal-label">cena (mínimo 30 letras)</label>
+    <textarea class="modal-textarea" data-bowl-scene maxlength="600" placeholder="Separo a casca de uma madeira macia e escavo o centro até formar uma pequena vasilha..."></textarea>
+    <small class="hg-hint"><span data-bowl-count>0</span>/30 letras</small>
+    <p class="modal-error" data-bowl-error></p>
+    <button class="roll-btn" data-bowl-confirm><span class="roll-btn-text">FAZER TESTE DE AGILIDADE</span></button>
+  </div>`, "hg-claim-card");
+  const ta = m.querySelector("[data-bowl-scene]"), count = m.querySelector("[data-bowl-count]");
+  ta.addEventListener("input", () => { scene = ta.value; count.textContent = countLetters(scene); });
+  m.querySelector("[data-bowl-confirm]").addEventListener("click", (ev) => {
+    scene = ta.value.trim();
+    const error = m.querySelector("[data-bowl-error]");
+    if (countLetters(scene) < 30) { error.textContent = "Descreva a ação com pelo menos 30 letras."; return; }
+    ev.currentTarget.disabled = true;
+    closeModal();
+    craftWithNature(fresh(character), "bowl", scene);
+  });
+}
+
+async function craftWithNature(character, kind, scene = ""){
+  const isFire = kind === "fire";
+  if (Math.round(character.damage || 0) >= maxDamageOf(character)) { toast("⚠ Um tributo caído não pode criar itens."); return; }
+  const now = Date.now();
+  const cooldownTag = isFire ? "hg_cooldown_fire" : "hg_cooldown_bowl";
+  const retryAt = craftCooldown(character, kind);
+  if (retryAt > now) { toast(`⏳ Tente novamente em ${fmtMs(retryAt - now)}.`); return; }
+  if (!isFire && itemsCarried(character.items || []) >= carryCapacity(character)) {
+    toast("⚠ Inventário cheio: libere um espaço antes de criar a vasilha."); return;
+  }
+  const attr = isFire ? "intelecto" : "agilidade";
+  const roll = rollD20(attr, effAttr(character, attr, now), "dificil", Math.random, ctx.disadv(character));
+  const who = `<b>${esc(character.fullName)}</b>`;
+  if (!roll.success) {
+    const waitMs = (isFire ? 4 : 2) * 60 * 60 * 1000;
+    const until = now + waitMs;
+    const before = Math.max(0, Math.min(100, Math.round(character.sanity || 0)));
+    const sanity = Math.min(100, before + HE.cutSanity(character, 5));
+    await mutate(character, (data) => {
+      const fx = (data.fx || []).filter((f) => f.tag !== cooldownTag);
+      fx.push({ ...makeFx({ l: isFire ? "Falha ao acender fogueira" : "Falha ao criar vasilha", min: waitMs / 60000 }, "Tentativa de criação", now), tag: cooldownTag });
+      return { fx, sanity };
+    });
+    document.querySelectorAll(`[data-hg-craft="${kind}"]`).forEach((el) => { el.dataset.hgCooldown = String(until); });
+    const label = isFire ? "acender uma fogueira" : "criar uma vasilha";
+    ctx.log("🎲", `${who} falhou ao tentar ${label} (${esc(d20Message(roll))}). Frustração: +${sanity - before}% de sanidade; nova tentativa em ${isFire ? "4" : "2"} h.${!isFire ? ` Cena: <i>“${esc(scene)}”</i>.` : ""}`);
+    if (sanity >= 100 && before < 100) ctx.log("🌀", `${who} perdeu o juízo e ficou <b>INSANO</b>.`);
+    toast(`❌ Falhou. Tente ${label} novamente em ${isFire ? "4" : "2"} horas.`);
+    return;
+  }
+  if (isFire) {
+    const fx = liveFx(character, now).filter((x) => x.tag !== "fogueira");
+    fx.push({ ...makeFx({ l: "Fogueira acesa (cozinhar e ferver; denuncia sua posição)", min: FIRE_MIN }, "Gravetos e pedras", now), tag: "fogueira" });
+    await mutate(character, () => ({ fx }));
+    ctx.log("🔥", `${who} acendeu uma fogueira com gravetos e pedras (${FIRE_MIN} min): ${esc(d20Message(roll))}.`);
+    toast("🔥 Fogueira acesa: já pode cozinhar ou ferver água.");
+    return;
+  }
+  const vessel = { id: `i_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, key: "vasilha_improvisada", name: "Vasilha improvisada", description: "Uma vasilha feita à mão; permite purificar um alimento ou uma água junto de uma fogueira.", category: "equipamento", quantity: 1, uses: 1, usesMax: 1, fn: { type: "cook_once" } };
+  try {
+    await mutate(character, (d) => ({ items: HE.addItemChecked(d, vessel) }));
+    ctx.log("🥣", `${who} criou uma <b>vasilha improvisada</b>: ${esc(d20Message(roll))}. Ela permite purificar uma comida ou água junto de uma fogueira. Cena: <i>“${esc(scene)}”</i>.`);
+    toast("🥣 Vasilha criada. Ela desaparece após um uso.");
+  } catch (e) { toast(`⚠ ${esc(errMsg(e))}`); }
 }
 
 function openReloadModal(character, itemId){
@@ -272,14 +362,14 @@ function pickItem(title, hint, options){
 async function useItem(character, itemId){
   const item = (character.items || []).find((i) => i.id === itemId);
   if (!item) return;
-  const f = HE.fnOf(item);
+  const f = HE.fnOf(item) || item.fn;
   if (!f) return;
   const now = Date.now();
   const who = `<b>${esc(character.fullName)}</b>`;
   const nm = `<b>${esc(item.name)}</b>`;
   const hunger = character.hunger ?? 3, thirst = character.thirst ?? 3;
   const dmg0 = Math.round(character.damage || 0), max = maxDamageOf(character);
-  let msg = null, logIcon = "🎒", out = null;
+  let msg = null, logIcon = "🎒", out = null, sanityInsane = false;
 
   try {
     if (f.type === "drink" || f.type === "eat") {
@@ -295,6 +385,12 @@ async function useItem(character, itemId){
       }
       const r = HE.rollInfection(character, item, now);
       if (r.chance > 0 && !character.infection && r.infected) patch.infection = { startedAt: now, ticksApplied: 0 };
+      if (r.infected) {
+        const before = Math.max(0, Math.min(100, Math.round(character.sanity || 0)));
+        patch.sanity = Math.min(100, before + HE.cutSanity(character, 5));
+        sanityInsane = patch.sanity >= 100 && before < 100;
+        bits.push(`+${patch.sanity - before}% de sanidade pela frustração`);
+      }
       bits.push(r.chance > 0 ? fmtInf(r) : "sem risco de infecção");
       out = patch;
       msg = `${who} ${f.type === "drink" ? "bebeu" : "comeu"} (${nm}): ${bits.join(" · ")}.`;
@@ -333,7 +429,16 @@ async function useItem(character, itemId){
     } else if (f.type === "fire") {
       if (f.test) {
         const r = rollD20("agilidade", effAttr(character, "agilidade", now), "normal", Math.random, ctx.disadv(character));
-        if (!r.success) { toast(`🪨 A pederneira não pegou (${esc(d20Message(r))}). Tente de novo.`); log("🪨", `${who} tentou acender uma fogueira com ${nm}, mas a faísca falhou (${esc(d20Message(r))}).`); return; }
+        if (!r.success) {
+          const before = Math.max(0, Math.min(100, Math.round(character.sanity || 0)));
+          const after = Math.min(100, before + HE.cutSanity(character, 5));
+          await mutate(character, () => ({ sanity: after }));
+          sanityInsane = after >= 100 && before < 100;
+          toast(`🪨 A pederneira não pegou (${esc(d20Message(r))}). Tente de novo.`);
+          log("🪨", `${who} tentou acender uma fogueira com ${nm}, mas a faísca falhou (${esc(d20Message(r))}); frustração: +${after - before}% de sanidade.`);
+          if (sanityInsane) ctx.log("🌀", `${who} perdeu o juízo e ficou <b>INSANO</b>.`);
+          return;
+        }
       }
       const items = f.test ? character.items : HE.spendUse(character.items, itemId).items;
       const fx = liveFx(character, now).filter((x) => x.tag !== "fogueira");
@@ -355,21 +460,29 @@ async function useItem(character, itemId){
         const fish = HE.buildItem("peixe");
         try { items = HE.addItemChecked({ ...character, items }, fish); text = `pescou um <b>Peixe</b> (${esc(d20Message(r))})`; }
         catch { text = `pescou um peixe, mas não tinha espaço para carregá-lo (${esc(d20Message(r))})`; }
-      } else text = `não pescou nada (${esc(d20Message(r))})`;
-      out = { items };
+      } else {
+        const before = Math.max(0, Math.min(100, Math.round(character.sanity || 0)));
+        const after = Math.min(100, before + HE.cutSanity(character, 5));
+        out = { items, sanity: after };
+        sanityInsane = after >= 100 && before < 100;
+        text = `não pescou nada (${esc(d20Message(r))}); frustração: +${after - before}% de sanidade`;
+      }
+      if (r.success) out = { items };
       logIcon = "🎣";
       msg = `${who} usou ${nm} e ${text}. Uma isca foi gasta.`;
-    } else if (f.type === "cook") {
+    } else if (f.type === "cook" || f.type === "cook_once") {
       if (!liveFx(character, now).some((x) => x.tag === "fogueira")) { toast("🔥 Acenda uma fogueira primeiro (fósforos ou pederneira)."); return; }
       const targets = (character.items || []).filter((i) => (i.category === "alimento" || i.category === "bebida") && (!i.safe || i.contam));
       if (!targets.length) { toast("⚠ Não há comida ou água para cozinhar/ferver."); return; }
-      const id = await pickItem("panela na fogueira", "Escolha o que cozinhar (alimento) ou ferver (água): o risco de infecção vai a 0%.", targets.map((t) => ({ id: t.id, label: `${t.category === "bebida" ? "💧" : "🍗"} ${t.name}${t.contam ? " (contaminado)" : ""}` })));
+      const vessel = f.type === "cook_once";
+      const id = await pickItem(vessel ? "vasilha na fogueira" : "panela na fogueira", "Escolha um alimento ou uma água: a fogueira remove o risco de infecção.", targets.map((t) => ({ id: t.id, label: `${t.category === "bebida" ? "💧" : "🍗"} ${t.name}${t.contam ? " (contaminado)" : ""}` })));
       if (!id) return;
       const tr = HE.transformOne(fresh(character).items, id, { safe: true, contam: false });
       if (!tr) return;
-      out = { items: tr.items };
+      const spent = vessel ? HE.spendUse(tr.items, itemId) : null;
+      out = { items: spent ? spent.items : tr.items };
       logIcon = "🍳";
-      msg = `${who} ${tr.item.category === "bebida" ? "ferveu" : "cozinhou"} <b>${esc(tr.item.name)}</b> na panela: sem risco de infecção.`;
+      msg = `${who} ${tr.item.category === "bebida" ? "ferveu" : "cozinhou"} <b>${esc(tr.item.name)}</b> ${vessel ? "na vasilha improvisada (vasilha consumida)" : "na panela"}: sem risco de infecção.`;
     } else if (f.type === "fill") {
       const items = (character.items || []).flatMap((i) => (i.id !== itemId ? [i] : (i.quantity > 1 ? [{ ...i, quantity: i.quantity - 1 }] : [])));
       out = { items: HE.addItem(items, HE.buildItem("cantil_cheio")) };
@@ -386,6 +499,7 @@ async function useItem(character, itemId){
 
     await mutate(character, () => out);
     if (msg) { log_(logIcon, msg); toast(msg); }
+    if (sanityInsane) ctx.log("🌀", `${who} perdeu o juízo e ficou <b>INSANO</b>.`);
   } catch (err) {
     console.error("hunger useItem:", err);
     toast(`⚠ ${esc(errMsg(err))}`);
@@ -419,6 +533,21 @@ export function tick(){
   const now = Date.now();
   updateTimelines(now);
   document.querySelectorAll("[data-hg-next]").forEach((el) => { el.textContent = fmtMs(Math.max(0, parseInt(el.dataset.hgNext, 10) - now)); });
+  document.querySelectorAll("[data-hg-craft]").forEach((el) => {
+    const until = Number(el.dataset.hgCooldown) || 0;
+    el.disabled = until > now;
+    const countdown = el.querySelector("[data-hg-cooldown-text]");
+    if (countdown) {
+      const label = until > now ? ` · ${fmtMs(until - now)}` : "";
+      countdown.hidden = until <= now;
+      if (countdown.textContent !== label) countdown.textContent = label;
+    }
+  });
+  document.querySelectorAll("[data-hg-craft]").forEach((el) => {
+    const until = Number(el.dataset.hgCooldown) || 0, locked = until > now;
+    el.disabled = locked;
+    el.textContent = locked ? `${el.dataset.hgCraft === "fire" ? "🔥 acender fogueira" : "🥣 criar vasilha"} · ${fmtMs(until - now)}` : `${el.dataset.hgCraft === "fire" ? "🔥 acender fogueira" : "🥣 criar vasilha"}`;
+  });
   ctx.characters().forEach((c) => {
     if (!canAct(c) || inflight.has(c.id)) return;
     const hasInf = c.infection && HE.computeInfectionTicks(c, now);

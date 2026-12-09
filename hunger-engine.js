@@ -253,6 +253,11 @@ export function processSched(char, now = Date.now(), rng = Math.random){
         const r = rollD20(e.test.attr, effAttr({ ...char, fx }, e.test.attr, now), e.test.dc || "normal", rng, false);
         R = (r.success ? e.onPass : e.onFail) || {};
         testTxt = ` (${r.die}+${r.bonus}=${r.total} vs ${D20_TESTS[e.test.dc || "normal"].min}: ${r.success ? "passou" : "falhou"})`;
+        if (!r.success) {
+          const add = cutSanity(char, 5);
+          sanity = Math.min(100, sanity + add);
+          if (add) logs.push({ icon: "🌀", text: `${name} sofreu +${add}% de sanidade pela frustração do teste.` });
+        }
       }
       const bits = [];
       if (R.dmg) { const add = Math.round(R.dmg); damage = Math.min(max, damage + add); bits.push(`sofreu <b>${add}%</b> de dano`); }

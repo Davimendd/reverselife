@@ -11,7 +11,7 @@ import * as EN from "./percy-engine.js";
 import { icon } from "./icons.js";
 import { playFx, fxEnabled, setFxEnabled } from "./percy-fx.js";
 import { autoOpt, actWarnings } from "./scene.js";
-import { isHungerCampaign, coatDice } from "./hunger-engine.js";
+import { isHungerCampaign, coatDice, cutSanity } from "./hunger-engine.js";
 import { attackHeroHtml } from "./hunger-fx.js";
 import { lineFor, randomLine, PUNCH_LINES, WEAPON_LINES, MAGIC_ITEM_LINES, MONSTER_LINES, FAIL_LINES, CRIT_LINES } from "./olympus-lines.js";
 
@@ -78,6 +78,7 @@ function entryCard(character, kind, entry, writable, now){
 
 export function fxChips(character, writable, now, opts = {}){
   let list = EN.liveFx(character, now);
+  list = list.filter((f) => f.tag !== "hg_cooldown_fire" && f.tag !== "hg_cooldown_bowl");
   if (opts.noSched) list = list.filter((f) => !(f.sched && f.sched.length));     // efeitos com agenda ganham linha do tempo própria
   if (!list.length) return "";
   return `<div class="pz-fx-list">${list.map((f) => {
@@ -444,10 +445,17 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   const selfFx = plan.selfFx;
   const cost = plan.failed ? 0 : plan.cost;
   let selfMsg = "";
+  let frustration = null;
   await mutateT(character, (data) => {
     const t0 = Date.now();
     const patch = { cds: EN.startCd(data.cds, entry, act, t0) };
     if (entry.id === "punch" || String(entry.id).startsWith("item:") || String(entry.id).startsWith("mon:")) delete patch.cds;
+    if (plan.failed && isHunger(ctx.campaign()) && !character.isMonster && (act.dmg || act.melee || act.ranged)) {
+      const before = Math.max(0, Math.min(100, Math.round(data.sanity || 0)));
+      const after = Math.min(100, before + cutSanity(data, 5));
+      patch.sanity = after;
+      frustration = { amount: after - before, insane: after >= 100 && before < 100 };
+    }
     // Jogos Vorazes: munição gasta, erva preta usada (uma vez só) e item consumível
     if (kind === "item" && isHunger(ctx.campaign())) {
       const iid = String(entry.id).slice(5);
@@ -470,6 +478,11 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
     }
     return patch;
   });
+  if (frustration) {
+    rows.push(`<div class="pz-line">Frustração: +${frustration.amount}% de sanidade.</div>`);
+    logs.push(`🌀 ${who} recebeu +${frustration.amount}% de sanidade pela frustração do ataque.`);
+    if (frustration.insane) logs.push(`🌀 ${who} perdeu o juízo e ficou <b>INSANO</b>.`);
+  }
   if (!plan.failed) {
     selfFx.forEach((f) => rows.push(`<div class="pz-line good">Você ganhou: ${esc(f.l)}</div>`));
     if (cost) rows.push(`<div class="pz-line">Custo: ${cost}% de dano${selfMsg.includes("inconsciente") ? " — <b>inconsciente</b>" : ""}</div>`);
