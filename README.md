@@ -494,3 +494,12 @@ Um arquivo novo, `design-system.css`, carregado depois de `style.css`, define os
 - **Onde o emoji continua:** `alert()`/`confirm()`, `<option>`/`<select>`, campos de texto, atributos (`title`, `placeholder`), título da aba e notificações do sistema, porque esses lugares não aceitam SVG. Ao **copiar** texto da tela, os ícones voltam a ser os emojis.
 - **Origem dos ícones:** [Lucide](https://lucide.dev) (licença ISC) e seis desenhados para o projeto: paraquedas, cornucópia, vulcão, cacto, cogumelo e tridente. O mapa emoji → ícone fica em `tools/icon-map.mjs`; depois de editá-lo rode `npm i --no-save lucide-static && node tools/build-icons.mjs`, que regera `icon-set.js` (não edite esse arquivo à mão).
 - A página `styleguide.html` ganhou as seções **Tipografia** e **Ícones** (galeria com todos os ícones, o emoji que cada um substitui e os tons).
+
+
+## Dado 3D (D20 e D6)
+
+- `dice3d.js`: D20 (icosaedro) e D6 (cubo) em CSS 3D puro, sem biblioteca. O dado gira, quica e para com a face do resultado de frente.
+- Painel de dados da campanha: dado, resultado em destaque e, embaixo, o histórico de rolagens (eventos 🎲 da campanha, de todos os jogadores).
+- Rolagem de atributo pela ficha: abre uma janela flutuante com o dado (2 dados quando há desvantagem).
+- Respeita "reduzir movimento" do sistema. Nenhuma regra do Firestore mudou.
+- Ao publicar, o service worker já foi atualizado (`CACHE_NAME` v33 e `dice3d.js` no app shell).

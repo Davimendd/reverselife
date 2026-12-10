@@ -4306,3 +4306,155 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
   .bq-sum{ gap:8px; } .bq-sum-title h3{ font-size:.9rem; letter-spacing:.1em; }
   .bq-sum > .bq-candle{ display:none; }
 }
+
+
+/* ============================================================
+   DADO 3D (dice3d.js) — D20 icosaedro, D6 cubo, resultado em destaque e histórico
+   ============================================================ */
+.d3-stage{
+  --tone:#f4e6d6; --glow:rgba(216,30,30,0.16);
+  position:relative; display:flex; justify-content:center; align-items:flex-end; gap:6px;
+  min-height:196px; margin:2px 0 4px; user-select:none; -webkit-user-select:none;
+}
+.d3-stage::before{               /* brilho no chão, na cor do resultado */
+  content:""; position:absolute; left:50%; bottom:-6px; width:300px; max-width:96%; height:120px; transform:translateX(-50%);
+  background:radial-gradient(ellipse at 50% 70%, var(--glow), transparent 68%);
+  opacity:0.55; transition:opacity .35s, background .35s; pointer-events:none;
+}
+.d3-stage.has-result::before{ opacity:1; }
+.d3-stage.tone-ok{ --tone:var(--ok); --glow:rgba(79,214,122,0.22); }
+.d3-stage.tone-fail{ --tone:var(--red-bright); --glow:rgba(255,46,46,0.24); }
+.d3-stage.tone-nat20{ --tone:var(--crit); --glow:rgba(255,210,74,0.32); }
+.d3-stage.tone-nat1{ --tone:var(--red-bright); --glow:rgba(255,46,46,0.4); }
+
+.d3-slot{ position:relative; width:170px; height:196px; perspective:560px; perspective-origin:50% 36%; transition:opacity .3s; }
+.d3-slot.is-dropped{ opacity:0.38; }
+.d3-slot.is-dropped .d3-shadow{ opacity:0.2 !important; }
+.d3-slot.is-kept::after{
+  content:"vale"; position:absolute; left:50%; top:4px; transform:translateX(-50%);
+  font-size:10px; letter-spacing:0.22em; text-transform:uppercase; color:var(--tone);
+}
+.d3-slot.is-dropped::after{
+  content:"descartado"; position:absolute; left:50%; top:4px; transform:translateX(-50%);
+  font-size:10px; letter-spacing:0.18em; text-transform:uppercase; color:var(--mute);
+}
+.d3-die{ position:absolute; left:50%; top:54%; width:0; height:0; transform-style:preserve-3d; will-change:transform;  scale:1.1; }
+.d3-shadow{
+  position:absolute; left:50%; bottom:8px; width:108px; height:18px; margin-left:-54px; border-radius:50%;
+  background:radial-gradient(ellipse at center, rgba(0,0,0,0.9), rgba(0,0,0,0) 70%); opacity:0.55;
+}
+
+.d3-face{
+  position:absolute; left:50%; top:50%;
+  backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  display:flex; align-items:center; justify-content:center;
+}
+/* D20: triângulo com contorno vermelho e miolo escuro iluminado conforme a orientação */
+.d3-d20 .d3-face{
+  background:hsl(0 72% calc(9% + var(--l) * 20%));
+  clip-path:polygon(50% 0, 6.7% 75%, 93.3% 75%);
+}
+.d3-d20 .d3-face::before{
+  content:""; position:absolute; inset:0;
+  clip-path:polygon(50% 4%, 10.2% 73%, 89.8% 73%);
+  background:linear-gradient(165deg, hsl(0 58% calc(6% + var(--l) * 21%)), hsl(0 66% calc(3% + var(--l) * 10%)));
+}
+.d3-num{
+  position:relative; font-family:var(--disp); font-weight:700; line-height:1; margin-top:2px;
+  color:hsl(30 32% calc(52% + var(--l) * 42%));
+  text-shadow:0 1px 2px rgba(0,0,0,0.85);
+}
+.d3-num.d3-ul{ text-decoration:underline; text-underline-offset:0.12em; text-decoration-thickness:0.07em; }
+.d3-face.is-hit .d3-num{ color:var(--tone); text-shadow:0 0 12px var(--tone), 0 1px 2px rgba(0,0,0,0.85); }
+
+/* D6: cubo de cantos arredondados com pontos */
+.d3-cube{
+  border-radius:13px;
+  background:linear-gradient(150deg, hsl(0 56% calc(8% + var(--l) * 24%)), hsl(0 66% calc(4% + var(--l) * 11%)));
+  box-shadow:inset 0 0 0 2px hsl(0 72% calc(13% + var(--l) * 16%)), inset 0 0 20px rgba(0,0,0,0.5);
+}
+.d3-pips{ width:72%; height:72%; display:grid; grid-template:repeat(3,1fr) / repeat(3,1fr); place-items:center; }
+.d3-pips b{ display:block; }
+.d3-pips i{
+  display:block; width:80%; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #fff, #e9d9c9 55%, #a99683);
+  filter:brightness(calc(0.45 + var(--l) * 0.6));
+  box-shadow:0 1px 2px rgba(0,0,0,0.65);
+}
+.d3-pips.p1 i{ width:62%; background:radial-gradient(circle at 35% 30%, #ff9a9a, var(--red-bright) 55%, var(--red-deep)); }
+.d3-face.is-hit .d3-pips i{ background:radial-gradient(circle at 35% 30%, #fff, var(--tone) 60%, rgba(0,0,0,0.4)); box-shadow:0 0 10px var(--tone); }
+
+.d3-stage.tone-nat20.has-result .d3-slot:not(.is-dropped){ animation:d3Gold 1.4s ease-in-out infinite; }   /* o filtro vai no slot: no próprio dado ele achataria o 3D */
+.d3-stage.tone-nat1.has-result .d3-slot{ animation:d3Shake .5s linear 1; }
+@keyframes d3Gold{ 0%,100%{ filter:drop-shadow(0 0 4px rgba(255,210,74,0.2)); } 50%{ filter:drop-shadow(0 0 16px rgba(255,210,74,0.75)); } }
+@keyframes d3Shake{ 0%,100%{ translate:0 0; } 20%{ translate:-5px 0; } 40%{ translate:5px 0; } 60%{ translate:-3px 0; } 80%{ translate:3px 0; } }
+@keyframes d3Pop{ 0%{ transform:scale(0.4); opacity:0; } 60%{ transform:scale(1.12); opacity:1; } 100%{ transform:scale(1); } }
+
+/* resultado em destaque (painel de dados da campanha) */
+.dice-result.hero .dice-result-card{
+  flex-direction:column; text-align:center; gap:4px; padding:16px 18px 18px;
+  border-left-width:1px; border-top:3px solid var(--red);
+}
+.dice-result.hero .dice-result-card.ok{ border-top-color:var(--ok); }
+.dice-result.hero .dice-result-card.fail{ border-top-color:var(--red-bright); }
+.dice-result.hero .dice-result-card.nat20{ border-top-color:var(--crit); }
+.dice-result.hero .dice-big{ font-size:78px; line-height:1; min-width:0; }
+.dice-result.hero .dice-outcome b{ font-size:15px; letter-spacing:0.08em; }
+.dice-result.hero .dice-outcome p{ max-width:620px; margin:6px auto 0; font-size:12.5px; }
+.dice-result.hero .dice-result-card.is-new .dice-big{ animation:d3Pop .5s cubic-bezier(.2,1.4,.4,1) both; }
+.dice-result.hero .dice-result-card.is-new .dice-outcome{ animation:d3Pop .5s .08s cubic-bezier(.2,1.4,.4,1) both; }
+
+/* histórico de rolagens, embaixo do resultado */
+.dice-history{ border-top:1px solid var(--line); padding-top:10px; }
+.dice-history-head{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; font-size:11px; letter-spacing:0.2em; text-transform:uppercase; color:var(--mute); }
+.dice-history-head em{ font-style:normal; letter-spacing:0.06em; text-transform:none; opacity:0.7; }
+.dice-history-list{ display:flex; flex-direction:column; gap:4px; }
+.dice-history-empty{ margin:0; font-size:12px; color:var(--mute); }
+.dice-hist-row{
+  display:flex; align-items:center; gap:10px; padding:6px 10px 6px 8px;
+  background:rgba(255,255,255,0.025); border-left:2px solid var(--line);
+  font-size:12px; color:var(--mute); line-height:1.45;
+}
+.dice-hist-row:first-child{ background:rgba(255,255,255,0.05); color:var(--off); }
+.dice-hist-row.ok{ border-left-color:var(--ok); }
+.dice-hist-row.fail{ border-left-color:var(--red-bright); }
+.dice-hist-chip{
+  flex:none; min-width:38px; text-align:center; padding:1px 6px;
+  font-family:var(--disp); font-weight:700; font-size:17px; color:var(--off);
+  border:1px solid var(--line); background:var(--black);
+}
+.dice-hist-row.ok .dice-hist-chip{ color:var(--ok); border-color:rgba(79,214,122,0.4); }
+.dice-hist-row.fail .dice-hist-chip{ color:var(--red-bright); border-color:rgba(255,46,46,0.4); }
+.dice-hist-text{ flex:1; min-width:0; overflow-wrap:anywhere; }
+.dice-hist-text b{ color:var(--off); font-weight:600; }
+.dice-hist-time{ flex:none; font-size:11px; opacity:0.65; }
+
+/* janela flutuante (rolagem feita direto na ficha) */
+.d3-overlay{
+  position:fixed; inset:0; z-index:9500; display:flex; align-items:center; justify-content:center;
+  background:rgba(3,0,0,0); transition:background .25s; cursor:pointer; -webkit-tap-highlight-color:transparent;
+}
+.d3-overlay.in{ background:rgba(3,0,0,0.74); }
+.d3-overlay-card{ text-align:center; transform:scale(.92); opacity:0; transition:transform .25s, opacity .25s; padding:0 12px; }
+.d3-overlay.in .d3-overlay-card{ transform:none; opacity:1; }
+.d3-overlay-result{ display:flex; flex-direction:column; align-items:center; gap:6px; margin-top:2px; animation:d3Pop .5s cubic-bezier(.2,1.4,.4,1) both; }
+.d3-overlay-result[hidden]{ display:none; }
+.d3-overlay-big{ font-family:var(--disp); font-size:84px; line-height:1; color:var(--off); text-shadow:0 0 22px rgba(255,46,46,0.5); }
+.d3-overlay-cap{ font-size:12.5px; letter-spacing:0.14em; text-transform:uppercase; color:var(--off); max-width:420px; line-height:1.5; }
+.d3-overlay-result.tone-ok .d3-overlay-big{ color:var(--ok); text-shadow:0 0 22px rgba(79,214,122,0.5); }
+.d3-overlay-result.tone-fail .d3-overlay-big, .d3-overlay-result.tone-nat1 .d3-overlay-big{ color:var(--red-bright); }
+.d3-overlay-result.tone-nat20 .d3-overlay-big{ color:var(--crit); text-shadow:0 0 26px rgba(255,210,74,0.7); }
+
+@media (max-width:640px){
+  .d3-stage{ min-height:176px; }
+  .d3-slot{ width:140px; height:176px; }
+  .d3-die{ scale:0.86; }
+  .d3-shadow{ width:92px; margin-left:-46px; }
+  .dice-result.hero .dice-big{ font-size:64px; }
+  .dice-hist-row{ flex-wrap:wrap; }
+  .dice-hist-text{ flex-basis:60%; }
+  .d3-overlay-big{ font-size:68px; }
+}
+@media (prefers-reduced-motion: reduce){
+  .d3-stage.tone-nat20.has-result .d3-slot, .d3-stage.tone-nat1.has-result .d3-slot{ animation:none; }
+}

@@ -6,7 +6,8 @@ import {
   HERBS, HERB_MIX_BONUS, HERB_SANITY_RESTORE, herbEffect, herbEffectText, INSANE_DESC, carryCapacity, itemsCarried
 } from "./rules.js";
 import { DICE_TABLES, DEFAULT_MODE } from "./dice-data.js";
-import { playDiceTick, playDeathAlert } from "./sound.js";
+import { playDeathAlert } from "./sound.js";
+import { mountDice, rollOverlay } from "./dice3d.js";
 import { icon, stateIcon } from "./icons.js";
 import { initBestiary, renderBestiary } from "./bestiary.js";
 import { setPassivesActive, maxExtra } from "./rules.js";
@@ -1327,6 +1328,8 @@ function eventTimeLabel(date){
 }
 
 function renderEventLog(events){
+  diceEventsCache = events || [];
+  renderDiceHistory();
   eventList.innerHTML = "";
   eventLogEmpty.hidden = events.length > 0;
   eventLogEmpty.textContent = "nenhum evento registrado ainda.";
@@ -1378,6 +1381,9 @@ function openCampaign(campaign){
   renderNarratorsPanel(campaign);
   attrRollResults.clear();
   attrMenu = null;
+  diceEventsCache = [];
+  diceUI.resultHtml = "";
+  diceUI.last = null;
   renderRulesPanel(campaign);
   renderScene(sceneHost, campaign);
   refreshSanityTestBtn(campaign);
@@ -1493,6 +1499,7 @@ backToCampaignsBtn.addEventListener("click", () => {
   sanityTestBtn.hidden = true;
   rulesPanelEl.hidden = true;
   rulesPanelEl.innerHTML = "";
+  if (diceCtl) { diceCtl.destroy(); diceCtl = null; }
   diceHostEl.hidden = true;
   diceHostEl.innerHTML = "";
   stopBleedTimer();
@@ -2996,8 +3003,12 @@ function renderRulesPanel(campaign){
 }
 
 // ---------- rolagem de dados dentro da campanha ----------
-const diceUI = { mode: localStorage.getItem("rl_dice_mode") || DEFAULT_MODE, resultHtml: "", rolling: false };
+const diceUI = { mode: localStorage.getItem("rl_dice_mode") || DEFAULT_MODE, resultHtml: "", rolling: false, last: null };
 if (!DICE_TABLES[diceUI.mode]) diceUI.mode = DEFAULT_MODE;
+
+// dado 3D do painel + cópia local dos eventos da campanha (alimenta o histórico de rolagens)
+let diceCtl = null;
+let diceEventsCache = [];
 
 // resultado de atributo mostrado dentro de cada ficha + menu de teste aberto
 const attrRollResults = new Map();
@@ -3024,47 +3035,86 @@ function d20ResultHtml(r){
   </div>`;
 }
 
-function shuffleDice(getEl, sides){
-  return new Promise((resolve) => {
-    let n = 0;
-    const t = setInterval(() => {
-      const el = getEl();
-      if (el) el.innerHTML = `<div class="dice-result-card"><div class="dice-big shuffle">${1 + Math.floor(Math.random() * sides)}</div></div>`;
-      playDiceTick();
-      if (++n >= 9) { clearInterval(t); resolve(); }
-    }, 55);
-  });
+// cor do brilho do dado depois que ele para (20/1 naturais têm prioridade sobre sucesso/falha)
+function d20Tone(r){
+  if (r.die === 20) return "nat20";
+  if (r.die === 1) return "nat1";
+  return r.success === true ? "ok" : (r.success === false ? "fail" : "");
+}
+function d6Tone(entry){
+  return ({ "🔴": "nat1", "🟠": "fail", "⚔️": "fail", "🟣": "ok", "🏃": "ok" })[entry.emoji] || "";
+}
+
+// ---------- histórico de rolagens (os eventos 🎲 da campanha, de todos os jogadores) ----------
+function diceHistoryRowHtml(ev){
+  const text = ev.text || "";
+  const m = /rolou\s+(?:<b>(\d+)<\/b>|[^=]*?=\s*(\d+))/.exec(text);
+  const chip = m ? (m[1] || m[2]) : "🎲";
+  const cls = /SUCESSO|🟣|🏃/.test(text) ? "ok" : (/FALHA|🔴|🟠|⚔️/.test(text) ? "fail" : "");
+  return `<div class="dice-hist-row ${cls}">
+    <span class="dice-hist-chip">${chip}</span>
+    <span class="dice-hist-text">${text}</span>
+    <span class="dice-hist-time">${ev.date ? eventTimeLabel(ev.date) : ""}</span>
+  </div>`;
+}
+
+function renderDiceHistory(){
+  const host = diceHostEl.querySelector('[data-dice="history"]');
+  if (!host) return;
+  const rolls = diceEventsCache.filter((e) => e.icon === "🎲").slice(-10).reverse();
+  host.innerHTML = `<div class="dice-history-head"><span>histórico de rolagens</span><em>${rolls.length ? `últimas ${rolls.length}` : ""}</em></div>
+    ${rolls.length
+      ? `<div class="dice-history-list">${rolls.map(diceHistoryRowHtml).join("")}</div>`
+      : `<p class="dice-history-empty">nenhuma rolagem nesta campanha ainda.</p>`}`;
 }
 
 function renderDicePanel(campaign){
   const d20 = campaign.diceSystem === "d20";
+  const sides = d20 ? 20 : 6;
+  if (diceCtl) { diceCtl.destroy(); diceCtl = null; }
   diceHostEl.hidden = false;
   const bar = (t) => `<div class="ht-panel-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="ht-panel-title">${t}</span></div>`;
+  const stage = `<div data-dice="stage" aria-hidden="true"></div>`;
+  const tail = `<button class="roll-btn dice-roll" data-dice="roll"><span class="roll-btn-text">ROLAR ${d20 ? "D20 (PURO)" : "D6"}</span></button>
+        <div class="dice-result hero" data-dice="result">${diceUI.resultHtml}</div>
+        <div class="dice-history" data-dice="history"></div>`;
 
   if (d20) {
     diceHostEl.innerHTML = `${bar("/dev/dados — d20")}
       <div class="ht-panel-body">
-        <p class="mode-intro">Role um <b>d20 puro</b> aqui. Para rolar um <b>atributo</b>, clique nele na <b>sua ficha</b> e escolha o teste (Normal, Difícil ou Arriscado) — a rolagem acontece na hora. O narrador pode rolar pelos atributos de qualquer ficha.</p>
-        <button class="roll-btn dice-roll" data-dice="roll"><span class="roll-btn-text">ROLAR D20 (PURO)</span></button>
-        <div class="dice-result" data-dice="result">${diceUI.resultHtml}</div>
+        <p class="mode-intro">Role um <b>d20 puro</b> aqui. Para rolar um <b>atributo</b>, clique nele na <b>sua ficha</b> e escolha o teste (Normal, Difícil ou Arriscado) — a rolagem acontece na hora, com o dado rolando na tela. O narrador pode rolar pelos atributos de qualquer ficha.</p>
+        ${stage}
+        ${tail}
       </div>`;
   } else {
     diceHostEl.innerHTML = `${bar("/dev/dados — d6")}
       <div class="ht-panel-body">
         <div class="mode-select">${Object.entries(DICE_TABLES).map(([k, t]) => `<button class="mode-btn ${k === diceUI.mode ? "active" : ""}" data-dice-mode="${k}">${t.label}</button>`).join("")}</div>
         <p class="mode-intro">${escapeHtml(DICE_TABLES[diceUI.mode].intro)}</p>
-        <button class="roll-btn dice-roll" data-dice="roll"><span class="roll-btn-text">ROLAR D6</span></button>
-        <div class="dice-result" data-dice="result">${diceUI.resultHtml}</div>
+        ${stage}
+        ${tail}
       </div>`;
     diceHostEl.querySelectorAll("[data-dice-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         diceUI.mode = btn.dataset.diceMode;
         localStorage.setItem("rl_dice_mode", diceUI.mode);
         diceUI.resultHtml = "";
+        diceUI.last = null;
         renderDicePanel(currentCampaign);
       });
     });
   }
+
+  // dado 3D: começa parado mostrando a última rolagem (ou o valor máximo, se ainda não rolou nada)
+  try {
+    diceCtl = mountDice(diceHostEl.querySelector('[data-dice="stage"]'), { sides, count: 1 });
+    if (diceUI.last && diceUI.last.sides === sides) diceCtl.show(diceUI.last.values, { tone: diceUI.last.tone });
+    else diceCtl.show([sides], { idle: true });
+  } catch (err) {
+    console.warn("Dado 3D indisponível neste navegador:", err);
+    diceCtl = null;
+  }
+  renderDiceHistory();
   diceHostEl.querySelector('[data-dice="roll"]').addEventListener("click", rollInCampaign);
 }
 
@@ -3074,17 +3124,33 @@ async function rollInCampaign(){
   if (!handle || !currentCampaign) return;
 
   const d20 = currentCampaign.diceSystem === "d20";
+  const sides = d20 ? 20 : 6;
   const final = d20 ? rollD20(null, 0, null) : { value: 1 + Math.floor(Math.random() * 6), mode: diceUI.mode };
+  const shown = d20 ? final.die : final.value;
+  const table = d20 ? null : (DICE_TABLES[final.mode] || DICE_TABLES[DEFAULT_MODE]);
+  const tone = d20 ? d20Tone(final) : d6Tone(table.entries[final.value]);
 
   diceUI.rolling = true;
   const rollBtn = diceHostEl.querySelector('[data-dice="roll"]');
   if (rollBtn) rollBtn.disabled = true;
-  await shuffleDice(() => diceHostEl.querySelector('[data-dice="result"]'), d20 ? 20 : 6);
+  const resEl0 = diceHostEl.querySelector('[data-dice="result"]');
+  if (resEl0) resEl0.innerHTML = "";          // o card anterior sai enquanto o dado rola
+  try {
+    if (diceCtl && diceCtl.sides === sides) await diceCtl.roll([shown], { tone });
+    else await new Promise((r) => setTimeout(r, 500));
+  } catch (err) {
+    console.warn("Falha na animação do dado:", err);
+  }
   diceUI.rolling = false;
 
+  diceUI.last = { sides, values: [shown], tone };
   diceUI.resultHtml = d20 ? d20ResultHtml(final) : d6ResultHtml(final);
   const el = diceHostEl.querySelector('[data-dice="result"]');
-  if (el) el.innerHTML = diceUI.resultHtml;
+  if (el) {
+    el.innerHTML = diceUI.resultHtml;
+    const card = el.querySelector(".dice-result-card");
+    if (card) card.classList.add("is-new");
+  }
   const btn2 = diceHostEl.querySelector('[data-dice="roll"]');
   if (btn2) btn2.disabled = false;
 
@@ -3092,7 +3158,6 @@ async function rollInCampaign(){
   if (d20) {
     logEvent("🎲", `${who} rolou ${escapeHtml(d20Message(final))}.`);
   } else {
-    const table = DICE_TABLES[final.mode] || DICE_TABLES[DEFAULT_MODE];
     const entry = table.entries[final.value];
     if (entry.emoji === "🔴") playDeathAlert();
     logEvent("🎲", `${who} rolou <b>${final.value}</b> (${escapeHtml(table.label)}) — ${entry.emoji} ${escapeHtml(entry.title)}.`);
@@ -3122,16 +3187,31 @@ async function rollAttributeFromSheet(character, attrKey, testKey, cardEl){
   attrMenu = null;
   if (cardEl) { const m = cardEl.querySelector(".attr-roll-menu"); if (m) m.remove(); }
   diceUI.rolling = true;
-  const sel = `.attr-roll-result[data-char-id="${CSS.escape(character.id)}"]`;
-  await shuffleDice(() => document.querySelector(sel), 20);
+  const attrDef = ATTRS.find((a) => a.key === attrKey);
+  const tone = d20Tone(final);
+  const caption = [
+    attrDef ? attrDef.label : "d20",
+    final.test ? `${final.test.label} — ${final.success ? "sucesso" : "falha"}` : "",
+    final.disadvantage ? "desvantagem" : ""
+  ].filter(Boolean).join(" · ");
+  try {
+    await rollOverlay({
+      sides: 20, values: final.rolls, keep: final.rolls.length > 1 ? final.rolls.indexOf(final.die) : null,
+      tone, big: final.total, caption
+    });
+  } catch (err) {
+    console.warn("Falha na animação do dado:", err);
+  }
   diceUI.rolling = false;
 
   const html = d20ResultHtml(final);
   attrRollResults.set(character.id, html);
   diceUI.resultHtml = html;
+  diceUI.last = { sides: 20, values: [final.die], tone };
   applyCharacterFilter();
   const panelEl = diceHostEl.querySelector('[data-dice="result"]');
   if (panelEl) panelEl.innerHTML = html;
+  if (diceCtl && diceCtl.sides === 20 && !diceCtl.rolling) diceCtl.show([final.die], { tone });
   logEvent("🎲", `<b>${escapeHtml(handle)}</b> (<b>${escapeHtml(fresh.fullName)}</b>) rolou ${escapeHtml(d20Message(final))}${frustrationLoss || final.success === false && isHunger(currentCampaign) ? ` — falha: +${frustrationLoss}% de sanidade pela frustração` : ""}.`);
   if (becameInsane) logEvent("🌀", `<b>${escapeHtml(fresh.fullName)}</b> perdeu o juízo e ficou <b>INSANO</b>.`);
 }
