@@ -302,11 +302,13 @@ export function mountDice(host, { sides = 20, count = 1 } = {}){
   };
 }
 
-// ---------- janela flutuante (usada nas rolagens feitas na ficha) ----------
+// ---------- janela flutuante (rolagens da ficha e ataques) ----------
 // Aparece no meio da tela, rola o dado, mostra o resultado grande e some sozinha.
+// Com waitClose, a promessa só resolve quando a janela fecha (útil pra tocar efeitos de tela depois).
 let overlayEl = null;
-export function rollOverlay({ sides = 20, values = [1], keep = null, tone = "", big = "", caption = "", hold = 2300 } = {}){
-  if (overlayEl) { overlayEl.remove(); overlayEl = null; }
+let overlayClose = null;
+export function rollOverlay({ sides = 20, values = [1], keep = null, tone = "", big = "", caption = "", hold = 2300, waitClose = false } = {}){
+  if (overlayClose) overlayClose();
   const ov = document.createElement("div");
   ov.className = "d3-overlay";
   ov.innerHTML = `<div class="d3-overlay-card" role="status" aria-live="polite">
@@ -320,14 +322,17 @@ export function rollOverlay({ sides = 20, values = [1], keep = null, tone = "", 
   const stage = ov.querySelector(".d3-overlay-stage");
   const ctl = mountDice(stage, { sides, count: values.length });
   let closed = false;
+  let resolveClosed;
+  const closedP = new Promise((r) => { resolveClosed = r; });
   const close = () => {
     if (closed) return; closed = true;
     ov.classList.remove("in");
-    setTimeout(() => { ctl.destroy(); ov.remove(); if (overlayEl === ov) overlayEl = null; }, 260);
+    setTimeout(() => { ctl.destroy(); ov.remove(); if (overlayEl === ov) { overlayEl = null; overlayClose = null; } resolveClosed(); }, 260);
   };
+  overlayClose = close;
   ov.addEventListener("click", close);
 
-  return ctl.roll(values, { keep, tone }).then(() => {
+  const landed = ctl.roll(values, { keep, tone }).then(() => {
     if (closed) return;
     const res = ov.querySelector(".d3-overlay-result");
     res.hidden = false;
@@ -336,6 +341,7 @@ export function rollOverlay({ sides = 20, values = [1], keep = null, tone = "", 
     res.querySelector(".d3-overlay-cap").textContent = caption;
     setTimeout(close, hold);
   });
+  return waitClose ? landed.then(() => closedP) : landed;
 }
 
 // (só pra testes automatizados da geometria)

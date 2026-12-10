@@ -501,5 +501,6 @@ Um arquivo novo, `design-system.css`, carregado depois de `style.css`, define os
 - `dice3d.js`: D20 (icosaedro) e D6 (cubo) em CSS 3D puro, sem biblioteca. O dado gira, quica e para com a face do resultado de frente.
 - Painel de dados da campanha: dado e resultado em destaque. As rolagens ficam no histórico da campanha.
 - Rolagem de atributo pela ficha: abre uma janela flutuante com o dado (2 dados quando há desvantagem).
+- Ataques e poderes (Percy Jackson e Jogos Vorazes): o teste do conjurador também rola o dado 3D numa janela flutuante, que fecha antes dos efeitos de tela e do resultado. Poderes sem teste não rolam dado.
 - Respeita "reduzir movimento" do sistema. Nenhuma regra do Firestore mudou.
 - Ao publicar, o service worker já foi atualizado (`CACHE_NAME` v33 e `dice3d.js` no app shell).

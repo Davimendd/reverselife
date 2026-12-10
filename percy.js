@@ -13,6 +13,7 @@ import { playFx, fxEnabled, setFxEnabled } from "./percy-fx.js";
 import { autoOpt, actWarnings } from "./scene.js";
 import { isHungerCampaign, coatDice, cutSanity } from "./hunger-engine.js";
 import { attackHeroHtml } from "./hunger-fx.js";
+import { rollOverlay } from "./dice3d.js";
 import { lineFor, randomLine, PUNCH_LINES, WEAPON_LINES, MAGIC_ITEM_LINES, MONSTER_LINES, FAIL_LINES, CRIT_LINES } from "./olympus-lines.js";
 
 let ctx = null;
@@ -390,6 +391,23 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   const now = Date.now();
   const plan = EN.planAction({ caster: character, foes, allies, entry, act, dcKey, opts, disadv: character.isMonster ? false : ctx.disadv(character), now });
   const who = `<b>${esc(character.fullName)}</b>`;
+
+  // dado 3D do teste do conjurador (ataque ou poder): rola e fecha antes dos efeitos de tela
+  if (plan.test && Array.isArray(plan.test.rolls)) {
+    const tr = plan.test;
+    const tone = tr.die === 20 ? "nat20" : (tr.die === 1 ? "nat1" : (tr.success === true ? "ok" : (tr.success === false ? "fail" : "")));
+    const caption = [
+      entry.n,
+      act.l && act.l !== entry.n ? act.l : "",
+      tr.success === true ? "sucesso" : (tr.success === false ? "falha" : ""),
+      tr.disadvantage ? "desvantagem" : ""
+    ].filter(Boolean).join(" · ");
+    try {
+      await rollOverlay({ sides: 20, values: tr.rolls, keep: tr.rolls.length > 1 ? tr.rolls.indexOf(tr.die) : null, tone, big: tr.total, caption, hold: 1100, waitClose: true });
+    } catch (err) {
+      console.warn("Falha na animação do dado:", err);
+    }
+  }
 
   // efeitos de tela e som: um por deus; ultimate e 20 natural ocupam a tela inteira
   const godFx = (kind === "comum" || kind === "ultimate" || kind === "presente") ? godOf(character) : null;
