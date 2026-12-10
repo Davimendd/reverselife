@@ -149,6 +149,7 @@ export function hungerItemMeta(item){
   const chips = [];
   const chip = (cls, html, title) => chips.push(`<span class="item-tag ${cls}"${title ? ` title="${esc(title)}"` : ""}>${html}</span>`);
   if (item.usesMax > 1) chip("", `🔸 ${item.uses ?? item.usesMax}/${item.usesMax} usos`);
+  if (item.key === "cantil_cheio" || item.key === "cantil_vazio") chip("", `🫗 ${Math.min(3, Number(item.refills) || 0)}/3 recargas`, "Após a terceira recarga, o cantil quebra ao esvaziar.");
   const t = HE.fnOf(item) && HE.fnOf(item).type;
   if (t === "drink" || t === "eat") {
     if (item.contam) chip("bad", "☣ contaminado · 50% infecção", "a Chuva Escarlate contaminou este item");
@@ -376,7 +377,13 @@ async function useItem(character, itemId){
       const sp = HE.spendUse(character.items, itemId);
       const patch = { items: sp.items };
       const bits = [];
-      if (f.type === "drink") { patch.thirst = Math.min(MAX_NEED, thirst + f.thirst); bits.push(`sede ${patch.thirst}/3`); logIcon = "💧"; }
+      if (f.type === "drink") {
+        patch.thirst = Math.min(MAX_NEED, thirst + f.thirst); bits.push(`sede ${patch.thirst}/3`); logIcon = "💧";
+        if (item.key === "cantil_cheio" && sp.left === 0) {
+          const refills = Number(item.refills) || 0;
+          bits.push(refills >= 3 ? "o cantil quebrou e foi descartado" : `o cantil ficou vazio (${3 - refills} recargas restantes)`);
+        }
+      }
       else {
         if (f.hunger) { patch.hunger = Math.min(MAX_NEED, hunger + f.hunger); bits.push(`fome ${patch.hunger}/3`); }
         if (f.thirst) { patch.thirst = Math.max(0, Math.min(MAX_NEED, thirst + f.thirst)); bits.push(`sede ${patch.thirst}/3`); }
@@ -495,10 +502,12 @@ async function useItem(character, itemId){
       logIcon = "🍳";
       msg = `${who} ${tr.item.category === "bebida" ? "ferveu" : "cozinhou"} <b>${esc(tr.item.name)}</b> ${vessel ? "na vasilha improvisada (vasilha consumida)" : "na panela"}: sem risco de infecção.`;
     } else if (f.type === "fill") {
+      const refills = Number(item.refills) || 0;
+      if (refills >= 3) { toast("⚠ Este cantil já atingiu o limite e não pode ser reabastecido."); return; }
       const items = (character.items || []).flatMap((i) => (i.id !== itemId ? [i] : (i.quantity > 1 ? [{ ...i, quantity: i.quantity - 1 }] : [])));
-      out = { items: HE.addItem(items, HE.buildItem("cantil_cheio")) };
+      out = { items: HE.addItem(items, HE.buildItem("cantil_cheio", 1, { refills: refills + 1 })) };
       logIcon = "💧";
-      msg = `${who} encheu o cantil numa fonte: <b>Cantil com 1 litro</b> (água crua: ${HE.INFECTION_CHANCE}% de infecção até ser purificada).`;
+      msg = `${who} reabasteceu o cantil (${refills + 1}/3): <b>Cantil com 1 litro</b> (água crua: ${HE.INFECTION_CHANCE}% de infecção até ser purificada).`;
     } else if (f.type === "antidote") {
       const has = liveFx(character, now).some((x) => x.tag === "veneno" || x.tag === "veneno_leve" || x.tag === "veneno_fruto");
       if (!has) { toast("⚠ Nenhum envenenamento ativo para tratar."); return; }

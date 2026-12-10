@@ -88,7 +88,7 @@ export function buildItem(key, quantity = 1, over = {}){
 // só empilha item "intacto" e do mesmo tipo (arma, escudo, item já aberto ou contaminado ficam separados)
 const stateless = (it) => !it.atk && !it.def && !it.contam && !it.coated && (it.usesMax == null || it.uses === it.usesMax);
 export function canStack(a, b){
-  return !!a.key && a.key === b.key && !!a.safe === !!b.safe && stateless(a) && stateless(b);
+  return !!a.key && a.key === b.key && !!a.safe === !!b.safe && (Number(a.refills) || 0) === (Number(b.refills) || 0) && stateless(a) && stateless(b);
 }
 export function addItem(items, newItem){
   const list = [...(items || [])];
@@ -124,7 +124,9 @@ export function spendUse(items, itemId){
     list.splice(idx, 1);
   }
   let out = list;
-  if (left <= 0 && it.key === "cantil_cheio") out = addItem(list, buildItem("cantil_vazio"));
+  if (left <= 0 && it.key === "cantil_cheio" && (Number(it.refills) || 0) < 3) {
+    out = addItem(list, buildItem("cantil_vazio", 1, { refills: Number(it.refills) || 0 }));
+  }
   return { items: out, left: Math.max(0, left), item: it };
 }
 
