@@ -1328,8 +1328,6 @@ function eventTimeLabel(date){
 }
 
 function renderEventLog(events){
-  diceEventsCache = events || [];
-  renderDiceHistory();
   eventList.innerHTML = "";
   eventLogEmpty.hidden = events.length > 0;
   eventLogEmpty.textContent = "nenhum evento registrado ainda.";
@@ -1381,7 +1379,6 @@ function openCampaign(campaign){
   renderNarratorsPanel(campaign);
   attrRollResults.clear();
   attrMenu = null;
-  diceEventsCache = [];
   diceUI.resultHtml = "";
   diceUI.last = null;
   renderRulesPanel(campaign);
@@ -3006,9 +3003,8 @@ function renderRulesPanel(campaign){
 const diceUI = { mode: localStorage.getItem("rl_dice_mode") || DEFAULT_MODE, resultHtml: "", rolling: false, last: null };
 if (!DICE_TABLES[diceUI.mode]) diceUI.mode = DEFAULT_MODE;
 
-// dado 3D do painel + cópia local dos eventos da campanha (alimenta o histórico de rolagens)
+// dado 3D do painel
 let diceCtl = null;
-let diceEventsCache = [];
 
 // resultado de atributo mostrado dentro de cada ficha + menu de teste aberto
 const attrRollResults = new Map();
@@ -3045,29 +3041,6 @@ function d6Tone(entry){
   return ({ "🔴": "nat1", "🟠": "fail", "⚔️": "fail", "🟣": "ok", "🏃": "ok" })[entry.emoji] || "";
 }
 
-// ---------- histórico de rolagens (os eventos 🎲 da campanha, de todos os jogadores) ----------
-function diceHistoryRowHtml(ev){
-  const text = ev.text || "";
-  const m = /rolou\s+(?:<b>(\d+)<\/b>|[^=]*?=\s*(\d+))/.exec(text);
-  const chip = m ? (m[1] || m[2]) : "🎲";
-  const cls = /SUCESSO|🟣|🏃/.test(text) ? "ok" : (/FALHA|🔴|🟠|⚔️/.test(text) ? "fail" : "");
-  return `<div class="dice-hist-row ${cls}">
-    <span class="dice-hist-chip">${chip}</span>
-    <span class="dice-hist-text">${text}</span>
-    <span class="dice-hist-time">${ev.date ? eventTimeLabel(ev.date) : ""}</span>
-  </div>`;
-}
-
-function renderDiceHistory(){
-  const host = diceHostEl.querySelector('[data-dice="history"]');
-  if (!host) return;
-  const rolls = diceEventsCache.filter((e) => e.icon === "🎲").slice(-10).reverse();
-  host.innerHTML = `<div class="dice-history-head"><span>histórico de rolagens</span><em>${rolls.length ? `últimas ${rolls.length}` : ""}</em></div>
-    ${rolls.length
-      ? `<div class="dice-history-list">${rolls.map(diceHistoryRowHtml).join("")}</div>`
-      : `<p class="dice-history-empty">nenhuma rolagem nesta campanha ainda.</p>`}`;
-}
-
 function renderDicePanel(campaign){
   const d20 = campaign.diceSystem === "d20";
   const sides = d20 ? 20 : 6;
@@ -3076,8 +3049,7 @@ function renderDicePanel(campaign){
   const bar = (t) => `<div class="ht-panel-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="ht-panel-title">${t}</span></div>`;
   const stage = `<div data-dice="stage" aria-hidden="true"></div>`;
   const tail = `<button class="roll-btn dice-roll" data-dice="roll"><span class="roll-btn-text">ROLAR ${d20 ? "D20 (PURO)" : "D6"}</span></button>
-        <div class="dice-result hero" data-dice="result">${diceUI.resultHtml}</div>
-        <div class="dice-history" data-dice="history"></div>`;
+        <div class="dice-result hero" data-dice="result">${diceUI.resultHtml}</div>`;
 
   if (d20) {
     diceHostEl.innerHTML = `${bar("/dev/dados — d20")}
@@ -3114,7 +3086,6 @@ function renderDicePanel(campaign){
     console.warn("Dado 3D indisponível neste navegador:", err);
     diceCtl = null;
   }
-  renderDiceHistory();
   diceHostEl.querySelector('[data-dice="roll"]').addEventListener("click", rollInCampaign);
 }
 

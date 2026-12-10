@@ -499,7 +499,7 @@ Um arquivo novo, `design-system.css`, carregado depois de `style.css`, define os
 ## Dado 3D (D20 e D6)
 
 - `dice3d.js`: D20 (icosaedro) e D6 (cubo) em CSS 3D puro, sem biblioteca. O dado gira, quica e para com a face do resultado de frente.
-- Painel de dados da campanha: dado, resultado em destaque e, embaixo, o histórico de rolagens (eventos 🎲 da campanha, de todos os jogadores).
+- Painel de dados da campanha: dado e resultado em destaque. As rolagens ficam no histórico da campanha.
 - Rolagem de atributo pela ficha: abre uma janela flutuante com o dado (2 dados quando há desvantagem).
 - Respeita "reduzir movimento" do sistema. Nenhuma regra do Firestore mudou.
 - Ao publicar, o service worker já foi atualizado (`CACHE_NAME` v33 e `dice3d.js` no app shell).

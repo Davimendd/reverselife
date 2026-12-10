@@ -4404,31 +4404,6 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
 .dice-result.hero .dice-result-card.is-new .dice-big{ animation:d3Pop .5s cubic-bezier(.2,1.4,.4,1) both; }
 .dice-result.hero .dice-result-card.is-new .dice-outcome{ animation:d3Pop .5s .08s cubic-bezier(.2,1.4,.4,1) both; }
 
-/* histórico de rolagens, embaixo do resultado */
-.dice-history{ border-top:1px solid var(--line); padding-top:10px; }
-.dice-history-head{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; font-size:11px; letter-spacing:0.2em; text-transform:uppercase; color:var(--mute); }
-.dice-history-head em{ font-style:normal; letter-spacing:0.06em; text-transform:none; opacity:0.7; }
-.dice-history-list{ display:flex; flex-direction:column; gap:4px; }
-.dice-history-empty{ margin:0; font-size:12px; color:var(--mute); }
-.dice-hist-row{
-  display:flex; align-items:center; gap:10px; padding:6px 10px 6px 8px;
-  background:rgba(255,255,255,0.025); border-left:2px solid var(--line);
-  font-size:12px; color:var(--mute); line-height:1.45;
-}
-.dice-hist-row:first-child{ background:rgba(255,255,255,0.05); color:var(--off); }
-.dice-hist-row.ok{ border-left-color:var(--ok); }
-.dice-hist-row.fail{ border-left-color:var(--red-bright); }
-.dice-hist-chip{
-  flex:none; min-width:38px; text-align:center; padding:1px 6px;
-  font-family:var(--disp); font-weight:700; font-size:17px; color:var(--off);
-  border:1px solid var(--line); background:var(--black);
-}
-.dice-hist-row.ok .dice-hist-chip{ color:var(--ok); border-color:rgba(79,214,122,0.4); }
-.dice-hist-row.fail .dice-hist-chip{ color:var(--red-bright); border-color:rgba(255,46,46,0.4); }
-.dice-hist-text{ flex:1; min-width:0; overflow-wrap:anywhere; }
-.dice-hist-text b{ color:var(--off); font-weight:600; }
-.dice-hist-time{ flex:none; font-size:11px; opacity:0.65; }
-
 /* janela flutuante (rolagem feita direto na ficha) */
 .d3-overlay{
   position:fixed; inset:0; z-index:9500; display:flex; align-items:center; justify-content:center;
@@ -4451,8 +4426,6 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
   .d3-die{ scale:0.86; }
   .d3-shadow{ width:92px; margin-left:-46px; }
   .dice-result.hero .dice-big{ font-size:64px; }
-  .dice-hist-row{ flex-wrap:wrap; }
-  .dice-hist-text{ flex-basis:60%; }
   .d3-overlay-big{ font-size:68px; }
 }
 @media (prefers-reduced-motion: reduce){
