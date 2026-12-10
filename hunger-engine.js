@@ -81,7 +81,7 @@ export function buildItem(key, quantity = 1, over = {}){
   if (c.capBonus) it.capBonus = c.capBonus;
   if (c.heal !== undefined) it.heal = c.heal;
   const t = c.fn && c.fn.type;
-  if (t === "drink" || t === "eat") it.safe = false;
+  if (t === "drink" || t === "eat") it.safe = !!c.safe;
   return strip({ ...it, ...over });
 }
 

@@ -383,10 +383,21 @@ async function useItem(character, itemId){
         if (f.hp) { patch.damage = Math.max(0, dmg0 - f.hp); bits.push(`+${f.hp} HP`); }
         logIcon = "🍗";
       }
+      if (f.fx) {
+        const fx = liveFx(character, now).filter((x) => !f.fx.tag || x.tag !== f.fx.tag);
+        fx.push({ ...makeFx({ l: f.fx.l, min: f.fx.min, ...(f.fx.m ? { m: f.fx.m } : {}) }, item.name, now), ...(f.fx.tag ? { tag: f.fx.tag } : {}) });
+        patch.fx = fx;
+        bits.push(`${esc(f.fx.l)}${f.fx.min ? ` por ${f.fx.min >= 60 ? `${f.fx.min / 60} h` : `${f.fx.min} min`}` : ""}`);
+      }
+      if (f.sanity) {
+        const before = Math.max(0, Math.min(100, Math.round(patch.sanity ?? character.sanity ?? 0)));
+        patch.sanity = Math.max(0, Math.min(100, before + f.sanity));
+        bits.push(`sanidade ${before}% → ${patch.sanity}%`);
+      }
       const r = HE.rollInfection(character, item, now);
       if (r.chance > 0 && !character.infection && r.infected) patch.infection = { startedAt: now, ticksApplied: 0 };
       if (r.infected) {
-        const before = Math.max(0, Math.min(100, Math.round(character.sanity || 0)));
+        const before = Math.max(0, Math.min(100, Math.round(patch.sanity ?? character.sanity ?? 0)));
         patch.sanity = Math.min(100, before + HE.cutSanity(character, 5));
         sanityInsane = patch.sanity >= 100 && before < 100;
         bits.push(`+${patch.sanity - before}% de sanidade pela frustração`);
