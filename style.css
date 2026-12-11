@@ -4431,3 +4431,63 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
 @media (prefers-reduced-motion: reduce){
   .d3-stage.tone-nat20.has-result .d3-slot, .d3-stage.tone-nat1.has-result .d3-slot{ animation:none; }
 }
+
+
+/* ============================================================
+   RELÓGIOS DA ARENA (Jogos Vorazes): próximo presente e próxima queda de fome/sede
+   ============================================================ */
+.hg-clocks{ position:relative; overflow:hidden; background:linear-gradient(180deg, #0d0b06, #0a0a0a 60%); }
+.hg-clocks::before{ content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 15% 0%, rgba(212,175,55,0.08), transparent 55%), radial-gradient(ellipse at 90% 100%, rgba(255,46,46,0.06), transparent 55%); }
+.hg-clock-grid{ position:relative; display:grid; grid-template-columns:repeat(auto-fit, minmax(270px, 1fr)); gap:12px; margin-top:12px; }
+
+.hg-clock{
+  --c1:#f1d98a; --c2:#d4af37; --glow:rgba(212,175,55,0.35);
+  position:relative; display:flex; align-items:center; gap:16px; padding:14px 16px;
+  border:1px solid color-mix(in srgb, var(--c2) 38%, var(--line)); border-radius:8px;
+  background:linear-gradient(135deg, color-mix(in srgb, var(--c2) 9%, #0b0b0b), #0b0b0b 70%);
+  transition:box-shadow .4s, border-color .4s;
+}
+.hg-clock-needs{ --c1:#ff9a6a; --c2:#ff3d2e; --glow:rgba(255,61,46,0.38); }
+
+.hg-clock-ring{ position:relative; flex:none; width:92px; height:92px; }
+.hg-clock-ring svg{ width:100%; height:100%; transform:rotate(-90deg); overflow:visible; }
+.hg-clock-ring .trk{ fill:none; stroke:rgba(255,255,255,0.07); stroke-width:9; }
+.hg-clock-ring .bar{
+  fill:none; stroke:var(--c2); stroke-width:9; stroke-linecap:round;
+  filter:drop-shadow(0 0 6px var(--glow)); transition:stroke-dashoffset .9s linear;
+}
+.hg-clock-ico{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:30px; filter:drop-shadow(0 2px 6px rgba(0,0,0,0.6)); }
+
+.hg-clock-info{ min-width:0; display:flex; flex-direction:column; gap:3px; }
+.hg-clock-title{ font-size:10.5px; letter-spacing:0.16em; text-transform:uppercase; color:var(--mute); line-height:1.35; }
+.hg-clock-cd{
+  font-family:var(--disp); font-weight:700; font-size:40px; line-height:1; letter-spacing:0.02em;
+  font-variant-numeric:tabular-nums; color:var(--c1); text-shadow:0 0 18px var(--glow);
+}
+.hg-clock-at{ font-size:12.5px; color:var(--off); }
+.hg-clock-at b{ font-family:var(--disp); font-size:1.15em; letter-spacing:0.04em; color:#fff; }
+.hg-clock-at em{ font-style:normal; color:var(--mute); margin-left:2px; }
+.hg-clock-meta{ display:flex; flex-wrap:wrap; gap:5px; margin-top:3px; }
+.hg-clock .hg-chip{
+  font-size:10.5px; line-height:1; padding:4px 7px; border-radius:999px; color:var(--mute);
+  border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.03);
+}
+.hg-clock .hg-chip-h{ color:#ffb28a; border-color:rgba(255,120,70,0.4); }
+.hg-clock .hg-chip-t{ color:#7cc6ff; border-color:rgba(90,170,255,0.4); }
+
+.hg-clock.soon{ border-color:var(--c2); box-shadow:0 0 22px var(--glow); }
+.hg-clock.soon .hg-clock-cd{ animation:hgClockPulse 1s ease-in-out infinite; }
+.hg-clock.due .hg-clock-cd{ font-size:26px; letter-spacing:0.08em; text-transform:uppercase; animation:hgClockPulse .8s ease-in-out infinite; }
+.hg-clock.due{ border-color:var(--c2); box-shadow:0 0 26px var(--glow); }
+@keyframes hgClockPulse{ 0%,100%{ opacity:1; } 50%{ opacity:0.55; } }
+
+@media (max-width:640px){
+  .hg-clock{ gap:12px; padding:12px; }
+  .hg-clock-ring{ width:76px; height:76px; }
+  .hg-clock-ico{ font-size:24px; }
+  .hg-clock-cd{ font-size:32px; }
+}
+@media (prefers-reduced-motion: reduce){
+  .hg-clock.soon .hg-clock-cd, .hg-clock.due .hg-clock-cd{ animation:none; }
+  .hg-clock-ring .bar{ transition:none; }
+}

@@ -191,6 +191,8 @@ const campaignsAPI = {
   listenEvents: null,
   transferItem: null,
   patchCampaign: null,
+  claimTick: null,
+  claimAutoDrop: null,
   bulkPatchCharacters: null,
   applyBleeding: null
 };
@@ -335,6 +337,36 @@ async function initFirebaseBackend(){
 
   campaignsAPI.patchCampaign = async (campaignId, patch) => {
     await updateDoc(doc(db, "campaigns", campaignId), patch);
+  };
+  // reivindica um relógio automático da arena (hgAuto = presentes, hgNeeds = fome e sede): numa transação,
+  // confere se já deu a hora e empurra o nextAt. Só UM cliente (narrador ou jogador) vence cada rodada.
+  campaignsAPI.claimTick = async (campaignId, field, now) => {
+    const ref = doc(db, "campaigns", campaignId);
+    return runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) return null;
+      const cfg = snap.data()[field];
+      if (!cfg || !cfg.on || !cfg.everyMin || now < cfg.nextAt) return null;
+      const every = cfg.everyMin * 60000;
+      tx.update(ref, { [field]: { ...cfg, nextAt: now + every } });
+      return { prevNextAt: cfg.nextAt, every, cfg };
+    });
+  };
+  // sorteio automático de presentes: vira a rodada E cria o paraquedas na MESMA transação. O id do presente é
+  // "auto_<nextAt anterior>": as regras do Firestore só deixam um jogador criar o presente se esse id bater com a rodada
+  // que ele acabou de virar (então não dá pra forjar presente fora da hora nem criar dois da mesma rodada).
+  campaignsAPI.claimAutoDrop = async (campaignId, now, drop) => {
+    const ref = doc(db, "campaigns", campaignId);
+    return runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) return null;
+      const cfg = snap.data().hgAuto;
+      if (!cfg || !cfg.on || !cfg.everyMin || now < cfg.nextAt) return null;
+      const every = cfg.everyMin * 60000;
+      tx.update(ref, { hgAuto: { ...cfg, nextAt: now + every } });
+      tx.set(doc(db, "campaigns", campaignId, "drops", `auto_${cfg.nextAt}`), { ...drop, auto: true, createdAt: serverTimestamp() });
+      return { prevNextAt: cfg.nextAt, every, cfg };
+    });
   };
   // procura um usuário pelo @nome (coleção usernames, leitura pública)
   campaignsAPI.findUserByHandle = async (handle) => {
@@ -720,6 +752,20 @@ function initLocalBackend(){
     writeCampaigns(list);
     notifyCampaigns();
     if (channel) channel.postMessage({ type: "campaign" });
+  };
+
+  campaignsAPI.claimTick = async (campaignId, field, now) => {
+    const c = readCampaigns().find((x) => x.id === campaignId);
+    const cfg = c && c[field];
+    if (!cfg || !cfg.on || !cfg.everyMin || now < cfg.nextAt) return null;
+    const every = cfg.everyMin * 60000;
+    await campaignsAPI.patchCampaign(campaignId, { [field]: { ...cfg, nextAt: now + every } });
+    return { prevNextAt: cfg.nextAt, every, cfg };
+  };
+  campaignsAPI.claimAutoDrop = async (campaignId, now, drop) => {
+    const claim = await campaignsAPI.claimTick(campaignId, "hgAuto", now);
+    if (claim) await campaignsAPI.createDrop(campaignId, { ...drop, auto: true });
+    return claim;
   };
 
   campaignsAPI.bulkPatchCharacters = async (campaignId, updates) => {
