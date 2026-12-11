@@ -11,7 +11,7 @@ import * as EN from "./percy-engine.js";
 import { icon } from "./icons.js";
 import { playFx, fxEnabled, setFxEnabled } from "./percy-fx.js";
 import { autoOpt, actWarnings } from "./scene.js";
-import { isHungerCampaign, coatDice, cutSanity } from "./hunger-engine.js";
+import { isHungerCampaign, coatDice, cutSanity, discardItem, isInsane } from "./hunger-engine.js";
 import { attackHeroHtml } from "./hunger-fx.js";
 import { rollOverlay } from "./dice3d.js";
 import { lineFor, randomLine, PUNCH_LINES, WEAPON_LINES, MAGIC_ITEM_LINES, MONSTER_LINES, FAIL_LINES, CRIT_LINES } from "./olympus-lines.js";
@@ -817,3 +817,4 @@ export function mountItemFields(el){
     },
   };
 }
+
