@@ -81,14 +81,14 @@ export function buildItem(key, quantity = 1, over = {}){
   if (c.capBonus) it.capBonus = c.capBonus;
   if (c.heal !== undefined) it.heal = c.heal;
   const t = c.fn && c.fn.type;
-  if (t === "drink" || t === "eat") it.safe = !!c.safe;
+  if (t === "drink" || t === "eat") it.safe = false;
   return strip({ ...it, ...over });
 }
 
 // só empilha item "intacto" e do mesmo tipo (arma, escudo, item já aberto ou contaminado ficam separados)
 const stateless = (it) => !it.atk && !it.def && !it.contam && !it.coated && (it.usesMax == null || it.uses === it.usesMax);
 export function canStack(a, b){
-  return !!a.key && a.key === b.key && !!a.safe === !!b.safe && (Number(a.refills) || 0) === (Number(b.refills) || 0) && stateless(a) && stateless(b);
+  return !!a.key && a.key === b.key && !!a.safe === !!b.safe && stateless(a) && stateless(b);
 }
 export function addItem(items, newItem){
   const list = [...(items || [])];
@@ -105,6 +105,17 @@ export function addItemChecked(character, newItem){
   if (!newItem.noSlot && itemsCarried(items) + newItem.quantity > carryCapacity(character)) throw new Error("INVENTORY_FULL");
   return addItem(items, newItem);
 }
+
+// Descarta uma unidade sem consumir usos normalmente: item perdido por insanidade.
+export function discardItem(items, itemId){
+  const list = [...(items || [])];
+  const idx = list.findIndex((i) => i.id === itemId);
+  if (idx < 0) return list;
+  if (list[idx].quantity > 1) list[idx] = { ...list[idx], quantity: list[idx].quantity - 1 };
+  else list.splice(idx, 1);
+  return list;
+}
+export const isInsane = (char) => Math.round(char && char.sanity || 0) >= 100;
 
 // gasta 1 uso de um item (cantil 2 goles, saco de frutas 3 frutas, pastilhas, fósforos...)
 export function spendUse(items, itemId){
@@ -124,9 +135,7 @@ export function spendUse(items, itemId){
     list.splice(idx, 1);
   }
   let out = list;
-  if (left <= 0 && it.key === "cantil_cheio" && (Number(it.refills) || 0) < 3) {
-    out = addItem(list, buildItem("cantil_vazio", 1, { refills: Number(it.refills) || 0 }));
-  }
+  if (left <= 0 && it.key === "cantil_cheio") out = addItem(list, buildItem("cantil_vazio"));
   return { items: out, left: Math.max(0, left), item: it };
 }
 
@@ -252,14 +261,9 @@ export function processSched(char, now = Date.now(), rng = Math.random){
       f.last = e.at; f.done = (f.done || 0) + 1;
       let R = e, testTxt = "";
       if (e.test) {
-        const r = rollD20(e.test.attr, effAttr({ ...char, fx }, e.test.attr, now), e.test.dc || "normal", rng, false);
+        const r = rollD20(e.test.attr, (isInsane(char) ? 0 : effAttr({ ...char, fx }, e.test.attr, now)), e.test.dc || "normal", rng, false);
         R = (r.success ? e.onPass : e.onFail) || {};
         testTxt = ` (${r.die}+${r.bonus}=${r.total} vs ${D20_TESTS[e.test.dc || "normal"].min}: ${r.success ? "passou" : "falhou"})`;
-        if (!r.success) {
-          const add = cutSanity(char, 5);
-          sanity = Math.min(100, sanity + add);
-          if (add) logs.push({ icon: "🌀", text: `${name} sofreu +${add}% de sanidade pela frustração do teste.` });
-        }
       }
       const bits = [];
       if (R.dmg) { const add = Math.round(R.dmg); damage = Math.min(max, damage + add); bits.push(`sofreu <b>${add}%</b> de dano`); }
@@ -337,6 +341,6 @@ export function applyResult(char, res, now = Date.now(), rng = Math.random){
 // utilidades para os eventos
 export const hasTag = (char, tag, now = Date.now()) => liveFx(char, now).some((f) => f.tag === tag);
 export function attrTest(char, attr, dc, now = Date.now(), rng = Math.random){
-  return rollD20(attr, effAttr(char, attr, now), dc, rng, false);
+  return rollD20(attr, isInsane(char) ? 0 : effAttr(char, attr, now), dc, rng, false);
 }
 export { rollDice, liveFx };

@@ -11,9 +11,8 @@ import * as EN from "./percy-engine.js";
 import { icon } from "./icons.js";
 import { playFx, fxEnabled, setFxEnabled } from "./percy-fx.js";
 import { autoOpt, actWarnings } from "./scene.js";
-import { isHungerCampaign, coatDice, cutSanity } from "./hunger-engine.js";
+import { isHungerCampaign, coatDice, discardItem, isInsane } from "./hunger-engine.js";
 import { attackHeroHtml } from "./hunger-fx.js";
-import { rollOverlay } from "./dice3d.js";
 import { lineFor, randomLine, PUNCH_LINES, WEAPON_LINES, MAGIC_ITEM_LINES, MONSTER_LINES, FAIL_LINES, CRIT_LINES } from "./olympus-lines.js";
 
 let ctx = null;
@@ -79,7 +78,6 @@ function entryCard(character, kind, entry, writable, now){
 
 export function fxChips(character, writable, now, opts = {}){
   let list = EN.liveFx(character, now);
-  list = list.filter((f) => f.tag !== "hg_cooldown_fire" && f.tag !== "hg_cooldown_bowl");
   if (opts.noSched) list = list.filter((f) => !(f.sched && f.sched.length));     // efeitos com agenda ganham linha do tempo própria
   if (!list.length) return "";
   return `<div class="pz-fx-list">${list.map((f) => {
@@ -298,10 +296,12 @@ export function openAction(character, kind, entryId, actId){
   const mons = monstersNow().filter((m) => m.id !== character.id);
   const all = [...chars, ...mons];
   const now = Date.now();
-  const bonus = act.t ? EN.effAttr(character, act.t, now) + (act.tb || 0) + (act.dmg || act.melee || act.ranged ? EN.fxMod(character, "ataque", now) : 0) : 0;
+  const insane = !!ctx.campaign().sanityEnabled && isInsane(character);
+  const bonus = act.t ? (insane ? 0 : EN.effAttr(character, act.t, now)) + (act.tb || 0) + (act.dmg || act.melee || act.ranged ? EN.fxMod(character, "ataque", now) : 0) : 0;
   const disadv = character.isMonster ? false : ctx.disadv(character);
   const lines = [];
   if (act.t) lines.push(`Teste: <b>${attrLabel(act.t)}</b> (${bonus >= 0 ? "+" : ""}${bonus})${disadv ? " — com desvantagem" : ""}`);
+  if (insane) lines.push("🌀 INSANO: todos os atributos valem +0 nos testes; ao atacar, 50% de chance de atingir a si mesmo; ao usar item, 50% de chance de perdê-lo.");
   if (act.dmg) lines.push(`Dano: <b>${esc(act.dmg)}</b>${act.melee ? ` + Força (${EN.effAttr(character, "forca", now)})` : ""}${act.dt ? ` ${esc(act.dt)}` : ""} · crítico (20 natural): dano ×${act.ranged ? 3 : 2}`);
   if (act.heal || act.healS) lines.push(`Cura: <b>${esc(act.healS && !act.heal ? act.healS : act.heal)}</b>`);
   if (act.hg && act.tags && act.tags.length) lines.push(`Bônus de distrito pode somar dano fixo (tags da arma: ${act.tags.map(esc).join(", ")})`);
@@ -389,25 +389,20 @@ export function openAction(character, kind, entryId, actId){
 async function execute({ character, kind, entry, act, foes, allies, dcKey, opts }){
   const cid = ctx.campaign().id;
   const now = Date.now();
-  const plan = EN.planAction({ caster: character, foes, allies, entry, act, dcKey, opts, disadv: character.isMonster ? false : ctx.disadv(character), now });
-  const who = `<b>${esc(character.fullName)}</b>`;
-
-  // dado 3D do teste do conjurador (ataque ou poder): rola e fecha antes dos efeitos de tela
-  if (plan.test && Array.isArray(plan.test.rolls)) {
-    const tr = plan.test;
-    const tone = tr.die === 20 ? "nat20" : (tr.die === 1 ? "nat1" : (tr.success === true ? "ok" : (tr.success === false ? "fail" : "")));
-    const caption = [
-      entry.n,
-      act.l && act.l !== entry.n ? act.l : "",
-      tr.success === true ? "sucesso" : (tr.success === false ? "falha" : ""),
-      tr.disadvantage ? "desvantagem" : ""
-    ].filter(Boolean).join(" · ");
-    try {
-      await rollOverlay({ sides: 20, values: tr.rolls, keep: tr.rolls.length > 1 ? tr.rolls.indexOf(tr.die) : null, tone, big: tr.total, caption, hold: 1100, waitClose: true });
-    } catch (err) {
-      console.warn("Falha na animação do dado:", err);
+  const campaign = ctx.campaign();
+  const insane = !!campaign.sanityEnabled && isInsane(character) && !character.isMonster;
+  if (insane && kind === "item" && Math.random() < 0.5) {
+    const item = (character.items || []).find((i) => `item:${i.id}` === entry.id);
+    if (item) {
+      await mutateT(character, (data) => ({ items: discardItem(data.items, item.id) }));
+      ctx.log("🌀", `<b>${esc(character.fullName)}</b>, INSANO, quebrou ou jogou fora <b>${esc(item.name)}</b> antes de usar; o item foi perdido.`);
+      return `<div class="pz-line fail">🌀 A insanidade fez você perder <b>${esc(item.name)}</b>. A ação foi interrompida.</div>`;
     }
   }
+  const selfAttack = insane && act.dmg && foes.some((f) => f.id !== character.id) && Math.random() < 0.5;
+  const actualFoes = selfAttack ? [character] : foes;
+  const plan = EN.planAction({ caster: character, foes: actualFoes, allies, entry, act, dcKey, opts, disadv: character.isMonster ? false : ctx.disadv(character), now, sanityOn: !!campaign.sanityEnabled });
+  const who = `<b>${esc(character.fullName)}</b>`;
 
   // efeitos de tela e som: um por deus; ultimate e 20 natural ocupam a tela inteira
   const godFx = (kind === "comum" || kind === "ultimate" || kind === "presente") ? godOf(character) : null;
@@ -431,8 +426,10 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   const narrHtml = narr ? `<span class="pz-narr">“${esc(narr)}”</span>` : "";
   if (narr) rows.push(`<div class="pz-narr-line">“${esc(narr)}”</div>`);
 
+  if (selfAttack) rows.push(`<div class="pz-line fail">🌀 INSANO: você atacou a si mesmo!</div>`);
   if (plan.test) rows.push(`<div class="pz-line pz-test ${plan.failed ? "fail" : "ok"}${plan.crit ? " crit" : ""}">${plan.crit ? "★ 20 NATURAL — " : (plan.test.die === 1 ? "1 natural — " : "")}${esc(d20Message(plan.test))}</div>`);
   if (plan.contest != null) rows.push(`<div class="pz-line">Seu total para a contestação: <b>${plan.contest}</b></div>`);
+  if (selfAttack) logs.push(`🌀 ${who}, INSANO, atacou a si mesmo.`);
   if (plan.failed) logs.push(`🎲 ${who} tentou <b>${esc(entry.n)}</b> (${esc(act.l)}), mas o teste falhou.${narrHtml ? `<br>${narrHtml}` : ""}`);
 
   // 1) alvos
@@ -463,17 +460,10 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   const selfFx = plan.selfFx;
   const cost = plan.failed ? 0 : plan.cost;
   let selfMsg = "";
-  let frustration = null;
   await mutateT(character, (data) => {
     const t0 = Date.now();
     const patch = { cds: EN.startCd(data.cds, entry, act, t0) };
     if (entry.id === "punch" || String(entry.id).startsWith("item:") || String(entry.id).startsWith("mon:")) delete patch.cds;
-    if (plan.failed && isHunger(ctx.campaign()) && !character.isMonster && (act.dmg || act.melee || act.ranged)) {
-      const before = Math.max(0, Math.min(100, Math.round(data.sanity || 0)));
-      const after = Math.min(100, before + cutSanity(data, 5));
-      patch.sanity = after;
-      frustration = { amount: after - before, insane: after >= 100 && before < 100 };
-    }
     // Jogos Vorazes: munição gasta, erva preta usada (uma vez só) e item consumível
     if (kind === "item" && isHunger(ctx.campaign())) {
       const iid = String(entry.id).slice(5);
@@ -496,11 +486,6 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
     }
     return patch;
   });
-  if (frustration) {
-    rows.push(`<div class="pz-line">Frustração: +${frustration.amount}% de sanidade.</div>`);
-    logs.push(`🌀 ${who} recebeu +${frustration.amount}% de sanidade pela frustração do ataque.`);
-    if (frustration.insane) logs.push(`🌀 ${who} perdeu o juízo e ficou <b>INSANO</b>.`);
-  }
   if (!plan.failed) {
     selfFx.forEach((f) => rows.push(`<div class="pz-line good">Você ganhou: ${esc(f.l)}</div>`));
     if (cost) rows.push(`<div class="pz-line">Custo: ${cost}% de dano${selfMsg.includes("inconsciente") ? " — <b>inconsciente</b>" : ""}</div>`);

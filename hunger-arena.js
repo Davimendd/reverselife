@@ -36,7 +36,6 @@ const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignora *
 export function initArena(){
   ctx = getCtx();
   autoTimer = setInterval(() => { autoTick(); needsTick(); }, 5000);
-  setInterval(updateClocks, 1000);      // cronômetros da arena: batem a cada segundo, sem redesenhar o painel
   document.addEventListener("hg-map-fs-exit", () => renderArena());      // painel pendente enquanto o mapa estava em tela cheia
 }
 const camp = () => ctx.campaign();
@@ -54,7 +53,6 @@ export function resetArenaData(){
   data = { stock: null, drops: [], loaded: false };
   primed = { events: false, drops: false };
   seenEvents.clear(); seenDrops.clear(); glow.clear();
-  tickDenied.needs = 0; tickDenied.drop = 0;
 }
 
 // paraquedas novo (ou revelado) -> animação na tela de todo mundo
@@ -129,8 +127,6 @@ export function renderArena(){
     <div class="ht-panel-body hg-body">
       ${live.map((e) => eventBanner(e, narr, now)).join("")}
 
-      ${clocksHtml(c)}
-
       <section class="hg-block hg-sponsor ${[...glow.values()].some((t) => Date.now() - t < GLOW_MS) ? "hg-glow" : ""}">
         <h3>🪂 Presentes de Patrocinadores <small>${sponsors.length ? `${sponsors.length} no ar` : "nada caiu ainda"}</small></h3>
         <p class="hg-hint">Cada paraquedas fica no local onde caiu. Reivindique como na Cornucópia.</p>
@@ -166,93 +162,6 @@ export function renderArena(){
   bind(host);
   const slot = host.querySelector("[data-hg-map-slot]");
   if (slot) { slot.replaceWith(getMapRoot()); updateMap({ drops: data.drops }); }
-}
-
-// ============================================================
-// relógios da arena: quando cai o próximo presente e quando cai a fome/sede (visível a todos)
-// ============================================================
-const CLOCK_R = 52, CLOCK_C = 2 * Math.PI * CLOCK_R;
-const hhmm = (t) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-function clockDay(t){
-  const d = new Date(t), n = new Date();
-  const dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 86400000);
-  return dd === 0 ? "hoje" : dd === 1 ? "amanhã" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-}
-function clockCd(ms){
-  const t = Math.max(0, Math.ceil(ms / 1000));
-  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
-  const p = (x) => String(x).padStart(2, "0");
-  return h > 0 ? `${p(h)}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
-}
-function everyLabel(min){
-  const m = Math.round(min);
-  return m >= 60 && m % 60 === 0 ? `a cada ${m / 60} h` : (m > 60 ? `a cada ${Math.floor(m / 60)} h ${m % 60} min` : `a cada ${m} min`);
-}
-// os dois relógios que estão ligados (ou nenhum)
-function clockDefs(c){
-  const out = [];
-  const a = c.hgAuto, n = c.hgNeeds;
-  if (a && a.on && a.nextAt && a.everyMin) out.push({ id: "drop", ico: "🪂", title: "Próximo presente de patrocinador", next: a.nextAt, every: a.everyMin,
-    chips: `<span class="hg-chip">sorteado entre erva, bebida e comida</span>` });
-  if (n && n.on && n.nextAt && n.everyMin) {
-    const h = n.hunger || 0, t = n.thirst || 0;
-    out.push({ id: "needs", ico: "🍗", title: "Próxima queda de fome e sede", next: n.nextAt, every: n.everyMin,
-      chips: `${h ? `<span class="hg-chip hg-chip-h">−${h} 🍗 fome</span>` : ""}${t ? `<span class="hg-chip hg-chip-t">−${t} 💧 sede</span>` : ""}` || `<span class="hg-chip">sem perda configurada</span>` });
-  }
-  return out;
-}
-function clockCard(d, now){
-  return `<div class="hg-clock hg-clock-${d.id}" data-hg-clock="${d.id}">
-    <div class="hg-clock-ring">
-      <svg viewBox="0 0 120 120" aria-hidden="true">
-        <circle class="trk" cx="60" cy="60" r="${CLOCK_R}"></circle>
-        <circle class="bar" cx="60" cy="60" r="${CLOCK_R}" stroke-dasharray="${CLOCK_C.toFixed(1)}" stroke-dashoffset="${CLOCK_C.toFixed(1)}"></circle>
-      </svg>
-      <span class="hg-clock-ico">${d.ico}</span>
-    </div>
-    <div class="hg-clock-info">
-      <small class="hg-clock-title">${d.title}</small>
-      <b class="hg-clock-cd" data-cd>--:--</b>
-      <span class="hg-clock-at">cai às <b data-at>${hhmm(d.next)}</b> <em data-day>${clockDay(d.next)}</em></span>
-      <span class="hg-clock-meta"><span class="hg-chip hg-chip-every">⏱ ${everyLabel(d.every)}</span>${d.chips}</span>
-    </div>
-  </div>`;
-}
-function clocksHtml(c){
-  const defs = clockDefs(c);
-  if (!defs.length) return "";
-  const now = Date.now();
-  return `<section class="hg-block hg-clocks" data-hg-clocks="${defs.map((d) => d.id).join(",")}">
-    <h3>⏳ Relógios da arena <small>${defs.length === 2 ? "presentes · fome e sede" : (defs[0].id === "drop" ? "presentes" : "fome e sede")}</small></h3>
-    <div class="hg-clock-grid">${defs.map((d) => clockCard(d, now)).join("")}</div>
-  </section>`;
-}
-function updateClocks(){
-  if (!active()) return;
-  const host = hostEl();
-  if (!host || host.hidden) return;
-  const defs = clockDefs(camp());
-  const have = (host.querySelector("[data-hg-clocks]") || { dataset: { hgClocks: "" } }).dataset.hgClocks;
-  if (have !== defs.map((d) => d.id).join(",")) { renderArena(); return; }     // ligou/desligou um relógio
-  const now = Date.now();
-  defs.forEach((d) => {
-    const el = host.querySelector(`[data-hg-clock="${d.id}"]`);
-    if (!el) return;
-    const total = d.every * 60000, left = d.next - now;
-    const frac = Math.min(1, Math.max(0, 1 - left / total));
-    const bar = el.querySelector(".bar");
-    if (bar) bar.style.strokeDashoffset = String(CLOCK_C * (1 - frac));
-    const cd = el.querySelector("[data-cd]");
-    const overdue = left < -20000;
-    if (cd) cd.textContent = left <= 0 ? (overdue ? "aguardando" : "agora!") : clockCd(left);
-    el.classList.toggle("soon", left > 0 && left <= 60000);
-    el.classList.toggle("due", left <= 0);
-    const at = el.querySelector("[data-at]"), day = el.querySelector("[data-day]");
-    const atTxt = hhmm(d.next);
-    if (at && at.textContent !== atTxt) at.textContent = atTxt;
-    if (day) { const dt = clockDay(d.next); if (day.textContent !== dt) day.textContent = dt; }
-    el.title = overdue ? "precisa de alguém com a campanha aberta para acontecer" : "";
-  });
 }
 
 const err = (m) => { const e = document.getElementById("hgError"); if (e) e.textContent = m || ""; if (m) toast(`⚠ ${esc(m)}`); };
@@ -486,7 +395,7 @@ function narratorTools(c){
         <input type="number" class="damage-input" min="1" max="1440" value="${auto.everyMin || 60}" data-hg-everymin> <span>min</span>
         <button class="btn-mini" data-hg-autosave>salvar</button>
       </div>
-      <small class="hg-hint">${auto.on ? `Próximo drop às ${new Date(auto.nextAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Roda enquanto a campanha estiver aberta na aba de qualquer pessoa (narrador ou jogador).` : "Sorteio automático desligado."}</small>`)}
+      <small class="hg-hint">${auto.on ? `Próximo drop às ${new Date(auto.nextAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Roda enquanto a sua aba estiver aberta.` : "Sorteio automático desligado."}</small>`)}
 
     ${pane("eventos", `
       ${liveNow.length ? `<div class="nf-live">${liveNow.map((e) => { const ev = EVENT_BY_ID[e.type]; return ev ? `<div class="nf-live-row" style="--ev:${ev.color}"><span>${ev.ico} <b>${esc(ev.name)}</b> <small>${esc(regionLabel(e.region))}</small></span><span><button class="btn-mini pz-use" data-hg-apply="${e.id}">aplicar</button><button class="btn-mini" data-hg-endev="${e.id}">encerrar</button></span></div>` : ""; }).join("")}</div>` : ""}
@@ -524,7 +433,7 @@ function narratorTools(c){
           <span>níveis</span>
         </div>
         <button class="btn-mini pz-use" data-nd-save>salvar queda automática</button>
-        <small class="hg-hint">${nd.on ? `Próxima queda às ${new Date(nd.nextAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Roda enquanto a campanha estiver aberta na aba de qualquer pessoa (narrador ou jogador); se ficar fechada por muito tempo, recupera no máximo 3 quedas de uma vez.` : "Queda automática desligada."}</small>
+        <small class="hg-hint">${nd.on ? `Próxima queda às ${new Date(nd.nextAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Roda enquanto a aba de algum narrador estiver aberta; se ficar fechada por muito tempo, recupera no máximo 3 quedas de uma vez.` : "Queda automática desligada."}</small>
       </div>`)}
 
     ${pane("historico", hist.length ? hist.slice(0, 8).map((e) => { const ev = EVENT_BY_ID[e.type]; return `<div class="hg-hist"><span>${ev ? ev.ico : "•"} ${esc(ev ? ev.name : e.type)} <small>${esc(regionLabel(e.region))}</small></span><small>${isLive(e) ? "ativo" : "encerrado"}</small>${ev ? `<button class="btn-mini" data-hg-apply="${e.id}">aplicar</button>` : ""}</div>`; }).join("") : `<p class="hg-hint">nenhum evento ainda.</p>`)}
@@ -651,26 +560,13 @@ function bind(host){
 // ============================================================
 // presentes (drops)
 // ============================================================
-const dropAnnounce = (info, loc) => ctx.log("🪂", `<b>PRESENTE DE PATROCINADOR!</b> Um paraquedas prateado desce com <b>${esc(info.name)}</b> em <b>${esc(loc.name)}</b>${loc.region !== "cornucopia" ? ` (região ${esc(regionLabel(loc.region))})` : ""}. Corra para reivindicar!`);
-const dropDoc = (k, info, loc) => ({ key: k, kind: "item", name: info.name, qty: 1, locId: loc.id, locName: loc.name, region: loc.region, source: "sponsor", hidden: false });
-
-// presente manual (só o narrador chama)
-async function doDrop(key, locId){
+async function doDrop(key, locId, source){
   const k = key || HE.rollSponsorKey();
   const loc = locId ? HE.dropLocations(locsOf()).find((l) => l.id === locId) : HE.pickLocation(locsOf());
   const info = HE.itemInfo(k);
-  await ctx.api.createDrop(cid(), dropDoc(k, info, loc));
-  dropAnnounce(info, loc);
+  await ctx.api.createDrop(cid(), { key: k, kind: "item", name: info.name, qty: 1, locId: loc.id, locName: loc.name, region: loc.region, source: "sponsor", hidden: false });
+  ctx.log("🪂", `<b>PRESENTE DE PATROCINADOR!</b> Um paraquedas prateado desce com <b>${esc(info.name)}</b> em <b>${esc(loc.name)}</b>${loc.region !== "cornucopia" ? ` (região ${esc(regionLabel(loc.region))})` : ""}. Corra para reivindicar!`);
   return loc;
-}
-// presente do sorteio automático: vira a rodada e cria o paraquedas juntos (claimAutoDrop); null = outra aba já fez
-async function autoDrop(){
-  const k = HE.rollSponsorKey();
-  const loc = HE.pickLocation(locsOf());
-  const info = HE.itemInfo(k);
-  const claim = await ctx.api.claimAutoDrop(cid(), Date.now(), dropDoc(k, info, loc));
-  if (claim) dropAnnounce(info, loc);
-  return claim;
 }
 
 // o narrador tira o banquete da tela de todos quando quiser (os efeitos já aplicados nas fichas continuam)
@@ -724,44 +620,31 @@ async function adjustNeeds(dh, dt, origin){
   toast(`🍗💧 ${targets.length} ficha${targets.length > 1 ? "s" : ""} atualizada${targets.length > 1 ? "s" : ""}.`);
 }
 
-// Os relógios rodam na aba de QUALQUER pessoa com a campanha aberta (narrador ou jogador). Para não cair duas vezes,
-// quem chega primeiro reivindica a rodada numa transação (claimTick) e os outros veem o nextAt já adiantado.
-// O narrador age na hora; os jogadores esperam alguns segundos de "carência" (assim o narrador, se estiver online, vai primeiro).
-const GRACE_MS = 3000 + Math.floor(Math.random() * 4000);
-const tickDenied = { needs: 0, drop: 0 };     // até quando o jogador não tenta de novo (regras antigas ou relógio do aparelho fora do horário do servidor)
-const DENIED_COOLDOWN = 90000;
-const isDenied = (e) => /permission|insufficient/i.test(String((e && (e.code || e.message)) || ""));
-const dueFor = (cfg) => !!(cfg && cfg.on && cfg.everyMin && cfg.nextAt && Date.now() >= cfg.nextAt + (ctx.isNarrator() ? 0 : GRACE_MS));
-
 let needsBusy = false;
 async function needsTick(){
-  if (!active() || needsBusy || !dueFor(camp().hgNeeds)) return;
-  if (!ctx.isNarrator() && Date.now() < tickDenied.needs) return;
+  if (!active() || !ctx.isNarrator() || needsBusy) return;
+  const n = camp().hgNeeds;
+  if (!n || !n.on || !n.everyMin || Date.now() < n.nextAt) return;
   needsBusy = true;
   try {
-    const claim = await ctx.api.claimTick(cid(), "hgNeeds", Date.now());       // marca antes: evita cair duas vezes
-    if (claim) {
-      const missed = Math.min(3, Math.floor((Date.now() - claim.prevNextAt) / claim.every) + 1);
-      await adjustNeeds(-(claim.cfg.hunger || 0) * missed, -(claim.cfg.thirst || 0) * missed, "auto");
-    }
-  } catch (e) {
-    if (!ctx.isNarrator() && isDenied(e)) { tickDenied.needs = Date.now() + DENIED_COOLDOWN; console.warn("queda automática: o Firestore não liberou ainda (regras antigas ou relógio do aparelho fora de hora); tenta de novo em instantes."); }
-    else console.error("queda automática:", e);
-  }
+    const every = n.everyMin * 60000;
+    const missed = Math.min(3, Math.floor((Date.now() - n.nextAt) / every) + 1);
+    await ctx.api.patchCampaign(cid(), { hgNeeds: { ...n, nextAt: Date.now() + every } });       // marca antes: evita cair duas vezes
+    await adjustNeeds(-(n.hunger || 0) * missed, -(n.thirst || 0) * missed, "auto");
+  } catch (e) { console.error("queda automática:", e); }
   needsBusy = false;
 }
 
 let autoBusy = false;
 async function autoTick(){
-  if (!active() || autoBusy || !dueFor(camp().hgAuto)) return;
-  if (!ctx.isNarrator() && Date.now() < tickDenied.drop) return;
+  if (!active() || !ctx.isNarrator() || autoBusy) return;
+  const a = camp().hgAuto;
+  if (!a || !a.on || Date.now() < a.nextAt) return;
   autoBusy = true;
   try {
-    await autoDrop();                                                           // vira a rodada e cria o paraquedas na mesma transação
-  } catch (e) {
-    if (!ctx.isNarrator() && isDenied(e)) { tickDenied.drop = Date.now() + DENIED_COOLDOWN; console.warn("sorteio automático: o Firestore não liberou ainda (regras antigas ou relógio do aparelho fora de hora); tenta de novo em instantes."); }
-    else console.error("auto drop:", e);
-  }
+    await ctx.api.patchCampaign(cid(), { hgAuto: { ...a, nextAt: Date.now() + a.everyMin * 60000 } });   // marca antes: evita soltar duas vezes
+    await doDrop(null, null, "auto");
+  } catch (e) { console.error("auto drop:", e); }
   autoBusy = false;
 }
 

@@ -208,7 +208,8 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
 // ---------- planejamento de uma ação (poder, presente, soco, arma, objeto mágico) ----------
 const DC_DEFAULT = "normal";
 
-export function planAction({ caster, foes = [], allies = [], entry, act, dcKey = DC_DEFAULT, opts = {}, disadv = false, now = Date.now(), rng = Math.random }){
+export function planAction({ caster, foes = [], allies = [], entry, act, dcKey = DC_DEFAULT, opts = {}, disadv = false, now = Date.now(), rng = Math.random, sanityOn = false }){
+  const testAttr = (ch, key) => sanityOn && !ch.isMonster && Math.round(ch.sanity || 0) >= 100 ? 0 : effAttr(ch, key, now);
   const src = entry.n || entry.name || act.l;
   const out = { src, act, test: null, failed: false, crit: false, mult: 1, targets: [], selfFx: [], selfPacket: null, lines: [] };
 
@@ -222,7 +223,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
   // teste do conjurador
   if (act.t) {
     const atkBonus = act.dmg || act.melee || act.ranged ? fxMod(caster, "ataque", now) : 0;
-    const r = rollD20(act.t, effAttr(caster, act.t, now) + (act.tb || 0) + atkBonus, dcKey, rng, disadv);
+    const r = rollD20(act.t, testAttr(caster, act.t) + (act.tb || 0) + atkBonus, dcKey, rng, disadv);
     out.test = r;
     out.failed = r.success === false;
     out.crit = r.die === 20;
@@ -243,7 +244,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
   let casterContest = null;
   if (act.rs && act.rs.vs === "c") {
     const ca = act.rs.ca || act.t;
-    casterContest = (out.test && ca === act.t) ? out.test.total : rollD20(ca, effAttr(caster, ca, now), null, rng, disadv).total;
+    casterContest = (out.test && ca === act.t) ? out.test.total : rollD20(ca, testAttr(caster, ca), null, rng, disadv).total;
     out.contest = casterContest;
   }
   const dcMin = D20_TESTS.normal.min;
@@ -251,7 +252,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
   foes.forEach((foe) => {
     const t = { target: foe, kind: "foe", dmg: null, heal: 0, fx: [], resist: null, resisted: false, lines: [] };
     if (act.rs) {
-      const r = rollD20(act.rs.a, effAttr(foe, act.rs.a, now) + rsPen, null, rng, false);
+      const r = rollD20(act.rs.a, testAttr(foe, act.rs.a) + rsPen, null, rng, false);
       const need = act.rs.vs === "c" ? casterContest + 1 : dcMin;
       t.resisted = r.total >= need;
       t.resist = { total: r.total, die: r.die, need, attr: act.rs.a, contest: act.rs.vs === "c" };
