@@ -98,9 +98,9 @@ export const SUPPLIES = [
   { key: "mochila", name: "Mochila de Sobrevivência Vazia", n: 7, category: "equipamento", unique: true, noSlot: true, capBonus: 5,
     desc: "+5 de espaço e não ocupa lugar. Só uma por pessoa.", fn: { type: "pack" } },
   { key: "cantil_cheio", name: "Cantil com 1 litro de água", n: 5, category: "bebida", uses: 2, raw: true,
-    desc: "2 goles (+1 sede cada). Água crua: 15% de infecção.", fn: { type: "drink", thirst: 1 } },
+    desc: "2 goles (+1 sede cada). Água crua: 15% de infecção. O cantil pode ser reabastecido 3 vezes; depois quebra.", fn: { type: "drink", thirst: 1 } },
   { key: "cantil_vazio", name: "Cantil Vazio", n: 4, category: "equipamento",
-    desc: "Encha numa fonte: vira cantil de 1 litro (água crua).", fn: { type: "fill" } },
+    desc: "Pode ser reabastecido até completar 3 recargas no total. Após a terceira, quebra quando esvaziar.", fn: { type: "fill" } },
   { key: "garrafa", name: "Garrafa de Água 500 ml", n: 4, category: "bebida", uses: 1, raw: true,
     desc: "1 gole (+1 sede). Água crua: 15% de infecção.", fn: { type: "drink", thirst: 1 } },
   { key: "racao", name: "Ração de Sobrevivência", n: 6, category: "alimento", uses: 1,
@@ -148,6 +148,22 @@ export const SUPPLY_BY_KEY = Object.fromEntries(SUPPLIES.map((s) => [s.key, s]))
 export const EXTRA_ITEMS = [
   { key: "peixe", name: "Peixe", category: "alimento", uses: 1, raw: false,
     desc: "+2 fome. Cozido na panela não infecta.", fn: { type: "eat", hunger: 2 } },
+  { key: "garrafa_1l", name: "Garrafa de Água 1 litro", category: "bebida", uses: 2, raw: true,
+    desc: "2 goles (+1 sede cada). Água crua: 15% de infecção. Ao esvaziar, a garrafa some.", fn: { type: "drink", thirst: 1 } },
+  { key: "garrafa_purificada_1l", name: "Garrafa Purificada de 1 litro", category: "bebida", uses: 2, safe: true,
+    desc: "2 goles (+1 sede cada), sem risco de infecção. A garrafa some ao esvaziar.", fn: { type: "drink", thirst: 1 } },
+  { key: "barra_purificada", name: "Barra Energética Purificada", category: "alimento", uses: 1, safe: true,
+    desc: "+1 fome e +5 HP, sem risco de infecção.", fn: { type: "eat", hunger: 1, hp: 5 } },
+  { key: "fruta_suculenta", name: "Fruta Suculenta", category: "alimento", uses: 1,
+    desc: "+1 fome e +1 sede. Dá +1 Vigor por 1 h.", fn: { type: "eat", hunger: 1, thirst: 1, fx: { l: "Revigorado (+1 Vigor)", min: 60, m: { vigor: 1 }, tag: "revigorado" } } },
+  { key: "biscoito_proteico", name: "Biscoito Proteico", category: "alimento", uses: 1,
+    desc: "+1 fome e +5 HP.", fn: { type: "eat", hunger: 1, hp: 5 } },
+  { key: "suco_energetico", name: "Suco Energético de Frutas", category: "bebida", uses: 1,
+    desc: "+1 sede e +1 Agilidade por 1 h.", fn: { type: "drink", thirst: 1, fx: { l: "Energia frutada (+1 Agilidade)", min: 60, m: { agilidade: 1 }, tag: "energia_frutada" } } },
+  { key: "cha_calmante", name: "Chá Calmante", category: "bebida", uses: 1,
+    desc: "+1 sede e reduz 5% da sanidade.", fn: { type: "drink", thirst: 1, sanity: -5 } },
+  { key: "vasilha_improvisada", name: "Vasilha Improvisada", category: "equipamento", uses: 1,
+    desc: "Com uma fogueira, purifica um alimento ou uma água. Desaparece após um uso.", fn: { type: "cook_once" } },
   { key: "antidoto", name: "Antídoto", category: "cura",
     desc: "Remove o envenenamento da Última Ceia.", fn: { type: "antidote" } },
   { key: "erva_preta", name: "Erva Preta", category: "erva_preta",
@@ -167,18 +183,25 @@ export const BLACK_HERB_DMG = 10;
 export const FIRE_MIN = 30;
 
 // ---------- sorteio de presentes de patrocinadores ----------
-// "uma das 4 ervas, uma bebida ou um alimento"
+// ervas, comida e bebida; comida/água purificadas e vasilha são raras
 export const SPONSOR_POOL = [
   { key: "erva_verde", w: 2, kind: "herb" },
   { key: "erva_vermelha", w: 2, kind: "herb" },
   { key: "erva_azul", w: 2, kind: "herb" },
   { key: "erva_preta", w: 1, kind: "herb" },
   { key: "garrafa", w: 2, kind: "drink" },
-  { key: "cantil_cheio", w: 2, kind: "drink" },
+  { key: "garrafa_1l", w: 2, kind: "drink" },
   { key: "racao", w: 2, kind: "food" },
   { key: "barra", w: 2, kind: "food" },
   { key: "carne_seca", w: 1, kind: "food" },
   { key: "frutas", w: 1, kind: "food" },
+  { key: "fruta_suculenta", w: 1, kind: "food" },
+  { key: "biscoito_proteico", w: 1, kind: "food" },
+  { key: "suco_energetico", w: 1, kind: "drink" },
+  { key: "cha_calmante", w: 1, kind: "drink" },
+  { key: "garrafa_purificada_1l", w: 0.5, kind: "drink" },
+  { key: "barra_purificada", w: 0.5, kind: "food" },
+  { key: "vasilha_improvisada", w: 0.35, kind: "supply" },
 ];
 
 // ---------- modelos de Ameaças (NPCs inimigos e bestantes) ----------

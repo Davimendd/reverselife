@@ -11,8 +11,9 @@ import * as EN from "./percy-engine.js";
 import { icon } from "./icons.js";
 import { playFx, fxEnabled, setFxEnabled } from "./percy-fx.js";
 import { autoOpt, actWarnings } from "./scene.js";
-import { isHungerCampaign, coatDice, discardItem, isInsane } from "./hunger-engine.js";
+import { isHungerCampaign, coatDice, cutSanity } from "./hunger-engine.js";
 import { attackHeroHtml } from "./hunger-fx.js";
+import { rollOverlay } from "./dice3d.js";
 import { lineFor, randomLine, PUNCH_LINES, WEAPON_LINES, MAGIC_ITEM_LINES, MONSTER_LINES, FAIL_LINES, CRIT_LINES } from "./olympus-lines.js";
 
 let ctx = null;
@@ -78,6 +79,7 @@ function entryCard(character, kind, entry, writable, now){
 
 export function fxChips(character, writable, now, opts = {}){
   let list = EN.liveFx(character, now);
+  list = list.filter((f) => f.tag !== "hg_cooldown_fire" && f.tag !== "hg_cooldown_bowl");
   if (opts.noSched) list = list.filter((f) => !(f.sched && f.sched.length));     // efeitos com agenda ganham linha do tempo própria
   if (!list.length) return "";
   return `<div class="pz-fx-list">${list.map((f) => {
@@ -404,6 +406,23 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   const plan = EN.planAction({ caster: character, foes: actualFoes, allies, entry, act, dcKey, opts, disadv: character.isMonster ? false : ctx.disadv(character), now, sanityOn: !!campaign.sanityEnabled });
   const who = `<b>${esc(character.fullName)}</b>`;
 
+  // dado 3D do teste do conjurador (ataque ou poder): rola e fecha antes dos efeitos de tela
+  if (plan.test && Array.isArray(plan.test.rolls)) {
+    const tr = plan.test;
+    const tone = tr.die === 20 ? "nat20" : (tr.die === 1 ? "nat1" : (tr.success === true ? "ok" : (tr.success === false ? "fail" : "")));
+    const caption = [
+      entry.n,
+      act.l && act.l !== entry.n ? act.l : "",
+      tr.success === true ? "sucesso" : (tr.success === false ? "falha" : ""),
+      tr.disadvantage ? "desvantagem" : ""
+    ].filter(Boolean).join(" · ");
+    try {
+      await rollOverlay({ sides: 20, values: tr.rolls, keep: tr.rolls.length > 1 ? tr.rolls.indexOf(tr.die) : null, tone, big: tr.total, caption, hold: 1100, waitClose: true });
+    } catch (err) {
+      console.warn("Falha na animação do dado:", err);
+    }
+  }
+
   // efeitos de tela e som: um por deus; ultimate e 20 natural ocupam a tela inteira
   const godFx = (kind === "comum" || kind === "ultimate" || kind === "presente") ? godOf(character) : null;
   if (!plan.failed) playFx({ god: godFx, monster: kind === "mon", kind: kind === "ultimate" ? "ultimate" : "power", crit: plan.crit, title: entry.n });
@@ -460,10 +479,17 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   const selfFx = plan.selfFx;
   const cost = plan.failed ? 0 : plan.cost;
   let selfMsg = "";
+  let frustration = null;
   await mutateT(character, (data) => {
     const t0 = Date.now();
     const patch = { cds: EN.startCd(data.cds, entry, act, t0) };
     if (entry.id === "punch" || String(entry.id).startsWith("item:") || String(entry.id).startsWith("mon:")) delete patch.cds;
+    if (plan.failed && isHunger(ctx.campaign()) && !character.isMonster && (act.dmg || act.melee || act.ranged)) {
+      const before = Math.max(0, Math.min(100, Math.round(data.sanity || 0)));
+      const after = Math.min(100, before + cutSanity(data, 5));
+      patch.sanity = after;
+      frustration = { amount: after - before, insane: after >= 100 && before < 100 };
+    }
     // Jogos Vorazes: munição gasta, erva preta usada (uma vez só) e item consumível
     if (kind === "item" && isHunger(ctx.campaign())) {
       const iid = String(entry.id).slice(5);
@@ -486,6 +512,11 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
     }
     return patch;
   });
+  if (frustration) {
+    rows.push(`<div class="pz-line">Frustração: +${frustration.amount}% de sanidade.</div>`);
+    logs.push(`🌀 ${who} recebeu +${frustration.amount}% de sanidade pela frustração do ataque.`);
+    if (frustration.insane) logs.push(`🌀 ${who} perdeu o juízo e ficou <b>INSANO</b>.`);
+  }
   if (!plan.failed) {
     selfFx.forEach((f) => rows.push(`<div class="pz-line good">Você ganhou: ${esc(f.l)}</div>`));
     if (cost) rows.push(`<div class="pz-line">Custo: ${cost}% de dano${selfMsg.includes("inconsciente") ? " — <b>inconsciente</b>" : ""}</div>`);

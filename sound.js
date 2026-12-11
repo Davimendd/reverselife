@@ -59,6 +59,15 @@ export function playDiceTick(){
   noise.stop(now + duration);
 }
 
+// dado assentando na mesa: batida seca e grave + um estalo curto
+export function playDiceLand(){
+  if (muted) return;
+  const c = ctx();
+  const now = c.currentTime;
+  tone(c, now, { f: 170, to: 55, dur: 0.16, g: 0.22 });
+  noise(c, now, 0.07, { type: "bandpass", f: 1400, g: 0.16 });
+}
+
 // alarme de terminal: dois bipes graves seguidos de um agudo curto,
 // disparado quando o resultado é o pior possível (🔴).
 export function playDeathAlert(){

@@ -188,6 +188,40 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // narrador = dono da campanha OU co-narrador (uid em narratorUids)
+    // relógios automáticos da arena (Jogos Vorazes): um jogador só pode virar a rodada de hgNeeds/hgAuto quando
+    //   1) o relógio está ligado e JÁ DEU A HORA (conferido no horário do servidor, não no do aparelho);
+    //   2) o único campo que muda é o nextAt, e ele vira "agora + intervalo" (tolerância de 2 min pro relógio do aparelho);
+    //   3) no caso dos presentes (hgAuto), o paraquedas dessa rodada é criado NA MESMA operação (id auto_<nextAt antigo>).
+    // Então não dá pra adiantar, congelar, pular nem duplicar uma rodada fora da hora.
+    function onlyTick(campaignId, field) {
+      let k = request.resource.data.diff(resource.data).affectedKeys();
+      let b = resource.data[field];
+      let a = request.resource.data[field];
+      return k.hasOnly([field])
+        && a.diff(b).affectedKeys().hasOnly(['nextAt'])
+        && b.on == true
+        && b.nextAt <= request.time.toMillis()
+        && a.nextAt >= request.time.toMillis() + b.everyMin * 60000 - 120000
+        && a.nextAt <= request.time.toMillis() + b.everyMin * 60000 + 120000
+        && (field != 'hgAuto'
+            || existsAfter(/databases/$(database)/documents/campaigns/$(campaignId)/drops/$('auto_' + string(b.nextAt))));
+    }
+    // criação de presente do sorteio automático por um jogador: só junto com a virada da rodada (mesma operação)
+    function autoDropOk(campaignId, dropId) {
+      let c = /databases/$(database)/documents/campaigns/$(campaignId);
+      let b = get(c).data.hgAuto;
+      let a = getAfter(c).data.hgAuto;
+      let d = request.resource.data;
+      return b.on == true
+        && dropId == 'auto_' + string(b.nextAt)
+        && b.nextAt <= request.time.toMillis()
+        && a.nextAt >= request.time.toMillis() + b.everyMin * 60000 - 120000
+        && a.nextAt <= request.time.toMillis() + b.everyMin * 60000 + 120000
+        && a.everyMin == b.everyMin && a.on == b.on
+        && d.get('auto', false) == true && d.get('source', '') == 'sponsor' && d.get('kind', '') == 'item'
+        && d.get('hidden', false) == false && d.get('qty', 0) == 1
+        && d.get('key', '') in ['erva_verde', 'erva_vermelha', 'erva_azul', 'erva_preta', 'garrafa', 'garrafa_1l', 'racao', 'barra', 'carne_seca', 'frutas', 'fruta_suculenta', 'biscoito_proteico', 'suco_energetico', 'cha_calmante', 'garrafa_purificada_1l', 'barra_purificada', 'vasilha_improvisada'];
+    }
     function isNarrator(campaignId) {
       let c = get(/databases/$(database)/documents/campaigns/$(campaignId)).data;
       return request.auth != null && (request.auth.uid == c.creatorUid || request.auth.uid in c.get('narratorUids', []));
@@ -221,7 +255,9 @@ service cloud.firestore {
         (request.auth.uid in resource.data.get('narratorUids', [])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['narratorUids', 'coNarrators'])
           && !(request.auth.uid in request.resource.data.narratorUids)
-          && request.resource.data.narratorUids.size() == resource.data.narratorUids.size() - 1)
+          && request.resource.data.narratorUids.size() == resource.data.narratorUids.size() - 1) ||
+        // relógios automáticos da arena: qualquer jogador adianta o nextAt
+        onlyTick(campaignId, 'hgNeeds') || onlyTick(campaignId, 'hgAuto')
       );
       allow delete: if false;
 
@@ -271,8 +307,10 @@ service cloud.firestore {
       // Jogos Vorazes: presentes de patrocinadores e banquete — jogadores só baixam a quantidade (qty)
       match /drops/{dropId} {
         allow read: if true;
-        allow create, delete: if request.auth != null
+        allow delete: if request.auth != null
           && isNarrator(campaignId);
+        // jogadores só criam o presente do sorteio automático, e só junto com a virada da rodada (ver autoDropOk)
+        allow create: if request.auth != null && (isNarrator(campaignId) || autoDropOk(campaignId, dropId));
         allow update: if request.auth != null && (
           isNarrator(campaignId)
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qty'])
@@ -450,6 +488,14 @@ O mapa fica em `hunger-map.js` e mostra a Cornucópia no centro e as regiões No
   - *Queda automática:* a cada X minutos ou horas, cada ficha perde N níveis de fome e/ou de sede (0 a 3 de cada). Roda enquanto a aba de algum narrador estiver aberta; se ela ficou fechada por muito tempo, recupera no máximo 3 quedas de uma vez. A configuração fica em `hgNeeds` na campanha.
 - **Quem pega o item (Cornucópia, presentes e banquete):** em vez de uma lista, aparecem **cards detalhados só das fichas que o próprio usuário criou** (foto, nome, distrito, barra de dano, posição na arena, inventário usado/limite, fome e sede). Fichas que não podem pegar o item aparecem apagadas com o motivo (inventário cheio, item único que já tem, tributo caído). Com uma ficha só, ela já vem selecionada. O narrador também vê só as próprias fichas (para dar itens a outras, use "+ item" na ficha).
 - **Presentes de fornecedores só na região onde caíram:** o card da ficha que está longe aparece tracejado. Ao tocar nele abre a tela **"Está longe!"**, com o local e a região do presente e o botão **🧭 IR PARA <REGIÃO> AGORA**, que muda a posição da ficha (mapa, rastro e histórico incluídos) e volta direto para a reivindicação com a ficha já escolhida. A regra é conferida de novo na hora de gravar, então não dá para burlar abrindo a tela antes e mudando de região depois. Itens da Cornucópia continuam sem exigir região.
+- **Novos presentes de patrocinadores:** o sorteio pode trazer Fruta Suculenta (+1 fome, +1 sede e +1 Vigor por 1 h), Biscoito Proteico (+1 fome e +5 HP), Suco Energético (+1 sede e +1 Agilidade por 1 h) e Chá Calmante (+1 sede e -5% de sanidade). Garrafa Purificada de 1 litro e Barra Energética Purificada têm juntas cerca de **4,5% de chance** de serem sorteadas; a Vasilha Improvisada também pode cair, raramente. O antigo Cantil com 1 litro deixa de aparecer nos presentes: a Garrafa de 1 litro oferece os mesmos 2 goles e desaparece ao esvaziar.
+- **Durabilidade do cantil:** o Cantil com 1 litro pode ser reabastecido até **3 vezes**. O contador aparece no card. Depois de esvaziar a terceira recarga, o cantil quebra e não vira outro Cantil Vazio. Cantis com contagens diferentes de recarga não se empilham.
+
+### Jogos Vorazes — fogueira, vasilha e frustração
+
+- **Fogueira improvisada:** o dono da ficha ou o narrador pode tentar acender uma fogueira com gravetos e pedras. O site rola Intelecto contra DT 15; após uma falha, a ficha só pode tentar novamente em 4 horas. Uma fogueira acesa permite cozinhar ou ferver durante 30 minutos.
+- **Vasilha improvisada:** exige uma cena com pelo menos 30 letras e um teste automático de Agilidade contra DT 15. Após falhar, só pode tentar de novo em 2 horas. A vasilha ocupa espaço, serve uma vez e, com uma fogueira acesa, purifica um alimento ou uma água. A panela continua reutilizável.
+- **Frustração:** uma falha em ataques e testes de atributo aumenta a sanidade em 5% (respeitando o limite de 100% e a passiva do Distrito 9). Comer ou beber algo que infecte o tributo também aumenta a sanidade em 5%.
 
 ### Jogos Vorazes — banquete da Última Ceia (nova versão)
 
@@ -486,3 +532,30 @@ Um arquivo novo, `design-system.css`, carregado depois de `style.css`, define os
 - **Onde o emoji continua:** `alert()`/`confirm()`, `<option>`/`<select>`, campos de texto, atributos (`title`, `placeholder`), título da aba e notificações do sistema, porque esses lugares não aceitam SVG. Ao **copiar** texto da tela, os ícones voltam a ser os emojis.
 - **Origem dos ícones:** [Lucide](https://lucide.dev) (licença ISC) e seis desenhados para o projeto: paraquedas, cornucópia, vulcão, cacto, cogumelo e tridente. O mapa emoji → ícone fica em `tools/icon-map.mjs`; depois de editá-lo rode `npm i --no-save lucide-static && node tools/build-icons.mjs`, que regera `icon-set.js` (não edite esse arquivo à mão).
 - A página `styleguide.html` ganhou as seções **Tipografia** e **Ícones** (galeria com todos os ícones, o emoji que cada um substitui e os tons).
+
+
+## Dado 3D (D20 e D6)
+
+- `dice3d.js`: D20 (icosaedro) e D6 (cubo) em CSS 3D puro, sem biblioteca. O dado gira, quica e para com a face do resultado de frente.
+- Painel de dados da campanha: dado e resultado em destaque. As rolagens ficam no histórico da campanha.
+- Rolagem de atributo pela ficha: abre uma janela flutuante com o dado (2 dados quando há desvantagem).
+- Ataques e poderes (Percy Jackson e Jogos Vorazes): o teste do conjurador também rola o dado 3D numa janela flutuante, que fecha antes dos efeitos de tela e do resultado. Poderes sem teste não rolam dado.
+- Respeita "reduzir movimento" do sistema. Nenhuma regra do Firestore mudou.
+- Ao publicar, o service worker já foi atualizado (`CACHE_NAME` v33 e `dice3d.js` no app shell).
+
+## Relógios da arena (Jogos Vorazes)
+
+- Painel visível a todos (jogadores e narradores), no topo da arena: **próximo presente de patrocinador** e **próxima queda de fome e sede**, cada um com cronômetro ao vivo, horário de quando cai, anel de progresso e o intervalo configurado.
+- Aparece só para o que o narrador deixou ligado (sorteio automático de presentes e/ou queda automática, na aba do painel do narrador). Não mudou nenhum dado no Firestore: usa o que já existia (`hgAuto` e `hgNeeds`).
+- Nos últimos 60 s o card brilha. Se passar do horário e a aba do narrador estiver fechada, mostra "aguardando" (a queda só acontece com a aba de um narrador aberta).
+
+## Relógios automáticos com a aba de qualquer pessoa
+
+A **queda automática de fome e sede** e o **sorteio automático de presentes** (Jogos Vorazes) rodam na aba de **qualquer pessoa** com a campanha aberta, não só a do narrador:
+
+- Quando chega a hora, quem estiver com a campanha aberta "reivindica" a rodada numa **transação** do Firestore (`claimTick` / `claimAutoDrop`): só um cliente vence, então nada cai duas vezes. O narrador age na hora; os jogadores esperam uns 3 a 7 segundos (se o narrador estiver online, ele vai primeiro). A queda recupera no máximo 3 rodadas perdidas de uma vez.
+- No sorteio de presentes, virar a rodada e criar o paraquedas acontecem **na mesma transação**, e o paraquedas tem id `auto_<nextAt antigo>`.
+- ⚠️ **Exige publicar as regras do Firestore acima** (funções `onlyTick` e `autoDropOk`, o trecho `onlyTick(campaignId, 'hgNeeds') || onlyTick(campaignId, 'hgAuto')` em `campaigns` e a regra de criação em `drops`). Com regras antigas, a aba do jogador falha, espera 90 s e tenta de novo; nada quebra e o narrador continua disparando.
+- O que as regras impedem a um jogador: virar o relógio **antes da hora** (vale o horário do servidor), adiantá-lo ou congelá-lo (o novo horário tem de ser "agora + intervalo"), mudar o intervalo ou desligar o relógio, criar presente fora da virada da rodada, criar dois presentes da mesma rodada, criar item que não está no sorteio ou escondido.
+- O que **não** dá pra impedir só com regras (precisaria de Cloud Functions, que exigem o plano Blaze): um jogador mal-intencionado, mais rápido que o narrador, virar uma rodada de **fome e sede** que já estava vencida e **não aplicar** a queda (a rodada é pulada). Ele só consegue isso quando a hora realmente chegou. Também continua valendo a regra antiga de que qualquer jogador pode escrever fome/sede/dano nas fichas (isso é necessário para os ataques do Jogos Vorazes).
+- Se você trocar os itens do sorteio (`SPONSOR_POOL` em `hunger-data.js`), atualize a lista de `key` em `autoDropOk`.
