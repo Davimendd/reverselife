@@ -7,7 +7,7 @@ import {
 } from "./rules.js";
 import { DICE_TABLES, DEFAULT_MODE } from "./dice-data.js";
 import { playDeathAlert } from "./sound.js";
-import { mountDice, rollOverlay } from "./dice3d.js";
+import { rollOverlay } from "./dice3d.js";
 import { icon, stateIcon } from "./icons.js";
 import { initBestiary, renderBestiary } from "./bestiary.js";
 import { setPassivesActive, maxExtra } from "./rules.js";
@@ -52,9 +52,7 @@ const campaignEmpty = document.getElementById("campaignEmpty");
 const campaignsModeEl = document.getElementById("campaignsMode");
 const backToCampaignsBtn = document.getElementById("backToCampaigns");
 const campaignHeaderEl = document.getElementById("campaignHeader");
-const cureConfigEl = document.getElementById("cureConfig");
 const rulesPanelEl = document.getElementById("rulesPanel");
-const diceHostEl = document.getElementById("campDice");
 const charAttrBlock = document.getElementById("charAttrBlock");
 const mixModal = document.getElementById("mixModal");
 const mixModalClose = document.getElementById("mixModalClose");
@@ -1484,13 +1482,11 @@ function renderCampaignCard(campaign){
           currentCampaign = updated;
           setPassivesActive(HE.isHungerCampaign(updated));
           renderCampaignHeader(updated);
-          renderCureConfig(updated);
           renderNarratorsPanel(updated);
           renderCounter(lastCharacterList, isHunger(updated));
           renderRulesPanel(updated);
           renderScene(sceneHost, updated);
           refreshSanityTestBtn(updated);
-          renderDicePanel(updated);
           applyCharacterFilter();
           renderBestiaryNow();
           renderArena();
@@ -1653,9 +1649,6 @@ async function bulkAdjustAll(statKey, delta, label, icon){
 }
 
 // ------------------------------------------------------------
-// configuração da cura padrão dos itens de categoria "cura"
-// ------------------------------------------------------------
-// ------------------------------------------------------------
 // narradores da campanha: o dono nomeia co-narradores com as mesmas funções
 // ------------------------------------------------------------
 const narratorsEl = document.getElementById("campNarrators");
@@ -1717,44 +1710,6 @@ function renderNarratorsPanel(campaign){
   });
 }
 
-function renderCureConfig(campaign){
-  const isNarrator = isCurrentUserCampaignCreator(campaign);
-  if (!isNarrator) {
-    cureConfigEl.hidden = true;
-    cureConfigEl.innerHTML = "";
-    return;
-  }
-
-  cureConfigEl.hidden = false;
-  cureConfigEl.innerHTML = `
-    <span class="cure-config-label">💉 cura padrão dos itens de categoria "cura":</span>
-    <input type="number" id="curePercentInput" class="damage-input" min="1" max="100" value="${campaign.curePercent ?? 30}">
-    <span class="ht-penalty-suffix">%</span>
-    <button class="btn-mini" id="curePercentSave">salvar</button>
-    <p class="cure-config-error" id="cureConfigError"></p>
-  `;
-
-  const saveBtn = document.getElementById("curePercentSave");
-  saveBtn.addEventListener("click", async () => {
-    const input = document.getElementById("curePercentInput");
-    const errorEl = document.getElementById("cureConfigError");
-    const val = parseInt(input.value, 10);
-    if (!Number.isFinite(val) || val < 1 || val > 100) {
-      errorEl.textContent = "informe uma porcentagem entre 1 e 100.";
-      return;
-    }
-    saveBtn.disabled = true;
-    try {
-      await campaignsAPI.patchCampaign(campaign.id, { curePercent: val });
-      logEvent("💉", `<b>${escapeHtml(getCurrentHandle())}</b> definiu a cura padrão dos itens de cura em ${val}%.`);
-    } catch (err) {
-      console.error("Falha ao salvar cura padrão:", err);
-      errorEl.textContent = describeError(err, "erro ao salvar.");
-    }
-    saveBtn.disabled = false;
-  });
-}
-
 // ------------------------------------------------------------
 // histórico de eventos da campanha
 // ------------------------------------------------------------
@@ -1810,16 +1765,12 @@ function openCampaign(campaign){
   setPassivesActive(HE.isHungerCampaign(campaign));
   resetArenaData();
   renderCampaignHeader(campaign);
-  renderCureConfig(campaign);
   renderNarratorsPanel(campaign);
   attrRollResults.clear();
   attrMenu = null;
-  diceUI.resultHtml = "";
-  diceUI.last = null;
   renderRulesPanel(campaign);
   renderScene(sceneHost, campaign);
   refreshSanityTestBtn(campaign);
-  renderDicePanel(campaign);
   startBleedTimer();
   startPresence();
   campaignListView.hidden = true;
@@ -1929,14 +1880,9 @@ function leaveCampaignView(){
   renderNarratorsPanel(null);
   renderArena();
   previousCharacterStates = new Map();
-  cureConfigEl.hidden = true;
-  cureConfigEl.innerHTML = "";
   sanityTestBtn.hidden = true;
   rulesPanelEl.hidden = true;
   rulesPanelEl.innerHTML = "";
-  if (diceCtl) { diceCtl.destroy(); diceCtl = null; }
-  diceHostEl.hidden = true;
-  diceHostEl.innerHTML = "";
   stopBleedTimer();
   campaignDetailView.hidden = true;
   campaignListView.hidden = false;
@@ -2526,6 +2472,12 @@ function renderCharacterCard(character){
   const hasAttrs = !!(character.attrs && typeof character.attrs === "object");
   const d20On = !!(currentCampaign && currentCampaign.diceSystem === "d20");
   const canRollAttrs = isCampaignCreator || isCharCreator; // só o dono da ficha (ou o narrador) rola
+  // dado puro: d20 nas campanhas D20, d6 (com a variação escolhida) nas D6 — botão fica junto dos atributos
+  const pureRollHtml = canRollAttrs ? `
+          <div class="pure-roll-row">
+            ${d20On ? "" : `<div class="mode-select pure-modes" title="${escapeHtml(DICE_TABLES[diceUI.mode].intro)}">${Object.entries(DICE_TABLES).map(([k, t]) => `<button type="button" class="mode-btn ${k === diceUI.mode ? "active" : ""}" data-dice-mode="${k}">${t.label}</button>`).join("")}</div>`}
+            <button type="button" class="btn-mini pure-roll-btn" data-action="pure-roll">${icon("dice")} rolar ${d20On ? "d20 puro" : "d6"}</button>
+          </div>` : "";
   const menuAttr = (attrMenu && attrMenu.charId === character.id && canRollAttrs && d20On) ? attrMenu.attr : null;
   const menuInfo = menuAttr ? ATTRS.find((a) => a.key === menuAttr) : null;
   const limitsOn = d20On; // limite de carga só existe em campanhas D20
@@ -2639,7 +2591,16 @@ function renderCharacterCard(character){
               ? `<button type="button" class="attr-chip clickable${top} ${menuAttr === a.key ? "active" : ""}" data-action="attr-roll" data-attr="${a.key}" aria-label="${a.label} ${v}" title="${escapeHtml(a.desc)} — clique para rolar">${inner}<span class="attr-hint">rolar</span></button>`
               : `<span class="attr-chip${top}" aria-label="${a.label} ${v}" title="${escapeHtml(a.desc)}">${inner}</span>`;
           }).join("")}</div>
+          ${d20On ? pureRollHtml : ""}
           ${menuInfo ? `<div class="attr-roll-menu"><span>${icon("dice")} rolar <b>${menuInfo.label}</b> (+${insane ? 0 : attrValue(character, menuInfo.key)}${insane ? " · INSANO" : ""}):</span>${Object.entries(D20_TESTS).map(([k, t]) => `<button type="button" class="btn-mini" data-action="attr-test" data-test="${k}">${t.label} (${t.min}+)</button>`).join("")}<button type="button" class="btn-mini" data-action="attr-cancel">cancelar</button>${insane ? `<span class="attr-roll-warn">${icon("alert")} Insano: todos os bônus de atributo nos testes são <b>+0</b>.</span>` : ""}${disadv ? `<span class="attr-roll-warn">${icon("alert")} ${disadv}: este teste será rolado com <b>desvantagem</b> (2d20, vale o menor). Cure-se para voltar ao estado Normal.</span>` : ""}</div>` : ""}
+          <div class="attr-roll-result" data-char-id="${character.id}">${attrRollResults.get(character.id) || ""}</div>
+        </section>
+      ` : ""}
+
+      ${(!hasAttrs && canRollAttrs) ? `
+        <section class="sheet-section">
+          ${sectionTitle("dice", "dado")}
+          ${pureRollHtml}
           <div class="attr-roll-result" data-char-id="${character.id}">${attrRollResults.get(character.id) || ""}</div>
         </section>
       ` : ""}
@@ -3060,6 +3021,14 @@ function renderCharacterCard(character){
   card.querySelectorAll('[data-action="attr-test"]').forEach((btn) => {
     btn.addEventListener("click", () => rollAttributeFromSheet(character, menuAttr, btn.dataset.test, card));
   });
+  const pureBtn = card.querySelector('[data-action="pure-roll"]');
+  if (pureBtn) pureBtn.addEventListener("click", () => rollPureDie(character));
+  card.querySelectorAll("[data-dice-mode]").forEach((btn) => btn.addEventListener("click", () => {
+    diceUI.mode = btn.dataset.diceMode;
+    localStorage.setItem("rl_dice_mode", diceUI.mode);
+    attrRollResults.delete(character.id);
+    applyCharacterFilter();
+  }));
   const attrCancel = card.querySelector('[data-action="attr-cancel"]');
   if (attrCancel) attrCancel.addEventListener("click", () => { attrMenu = null; applyCharacterFilter(); });
 
@@ -3430,6 +3399,15 @@ function renderRulesPanel(campaign){
       ${row("herbs", herbsOn, "🌿 ervas", "Exige sanidade ou sangramento ativos. Itens prontos: 🌿 Verde restaura vida, mas não para o sangramento · 🌺 Vermelha para o sangramento · 🫐 Azul restaura 20% de sanidade · podem ser misturadas 2 ou 3 de cores diferentes (+25% de eficiência com 2, +35% com 3) — narrador ou dono da ficha.", (!(sanityOn || bleedOn) && !herbsOn) || hgRule)}
       ${row("hunger_games", hgRule, "🏹 sistema Jogos Vorazes", "Arena de tributos: <b>Distrito</b> (1–12, máx. 3 fichas cada) com passiva, <b>Cornucópia</b> com armas e suprimentos limitados, <b>presentes de patrocinadores</b> sorteados por local, <b>locais da arena</b> (norte, sul, leste, oeste), <b>eventos de arena</b> por região, <b>Ameaças</b> (NPCs e bestantes), infecção e <b>Erva Preta</b>. Exige D20. Liga também fome/sede, sanidade, sangramento e ervas, e <b>muda todas as fichas</b>. Substitui o Percy Jackson.", !d20)}
       ${row("percy", percyRule, "🏛️ sistema Percy Jackson", "Fichas de semideuses: parente divino (16 deuses), poderes, presente divino, soco, armas e armaduras, dracmas e ataques com alvo. Exige D20. <b>Muda todas as fichas da campanha</b> (ponto forte/fraco viram personalidade; alimento e bebida saem do inventário).", !d20)}
+      ${isNarrator ? `
+        <div class="rule-row">
+          <div class="rule-text"><span class="rule-label">💉 cura padrão dos itens de categoria "cura"</span><span class="rule-desc">Quanto de dano cada item de cura reduz ao ser usado (e consumido).</span></div>
+          <div class="rule-inline">
+            <input type="number" id="curePercentInput" class="damage-input" min="1" max="100" value="${campaign.curePercent ?? 30}">
+            <span class="ht-penalty-suffix">%</span>
+            <button class="btn-mini" id="curePercentSave">salvar</button>
+          </div>
+        </div>` : ""}
       <p class="rules-error" id="htError"></p>
     </div>`;
 
@@ -3508,6 +3486,22 @@ function renderRulesPanel(campaign){
     penaltySaveBtn.disabled = false;
   });
 
+  const cureSaveBtn = rulesPanelEl.querySelector("#curePercentSave");
+  if (cureSaveBtn) cureSaveBtn.addEventListener("click", async () => {
+    const val = parseInt(rulesPanelEl.querySelector("#curePercentInput").value, 10);
+    if (!Number.isFinite(val) || val < 1 || val > 100) { errEl.textContent = "informe uma porcentagem de cura entre 1 e 100."; return; }
+    errEl.textContent = "";
+    cureSaveBtn.disabled = true;
+    try {
+      await campaignsAPI.patchCampaign(campaign.id, { curePercent: val });
+      logEvent("💉", `<b>${escapeHtml(getCurrentHandle())}</b> definiu a cura padrão dos itens de cura em ${val}%.`);
+    } catch (err) {
+      console.error("Falha ao salvar cura padrão:", err);
+      errEl.textContent = describeError(err, "erro ao salvar a cura padrão.");
+    }
+    cureSaveBtn.disabled = false;
+  });
+
   const bulkHunger = rulesPanelEl.querySelector("#htBulkHungerMinus");
   if (bulkHunger) bulkHunger.addEventListener("click", () => bulkAdjustAll("hunger", -1, "fome", "🍗"));
   const bulkThirst = rulesPanelEl.querySelector("#htBulkThirstMinus");
@@ -3515,11 +3509,8 @@ function renderRulesPanel(campaign){
 }
 
 // ---------- rolagem de dados dentro da campanha ----------
-const diceUI = { mode: localStorage.getItem("rl_dice_mode") || DEFAULT_MODE, resultHtml: "", rolling: false, last: null };
+const diceUI = { mode: localStorage.getItem("rl_dice_mode") || DEFAULT_MODE, rolling: false };
 if (!DICE_TABLES[diceUI.mode]) diceUI.mode = DEFAULT_MODE;
-
-// dado 3D do painel
-let diceCtl = null;
 
 // resultado de atributo mostrado dentro de cada ficha + menu de teste aberto
 const attrRollResults = new Map();
@@ -3556,56 +3547,11 @@ function d6Tone(entry){
   return ({ "🔴": "nat1", "🟠": "fail", "⚔️": "fail", "🟣": "ok", "🏃": "ok" })[entry.emoji] || "";
 }
 
-function renderDicePanel(campaign){
-  const d20 = campaign.diceSystem === "d20";
-  const sides = d20 ? 20 : 6;
-  if (diceCtl) { diceCtl.destroy(); diceCtl = null; }
-  diceHostEl.hidden = false;
-  const bar = (t) => `<div class="ht-panel-bar"><div class="terminal-dots"><span></span><span></span><span></span></div><span class="ht-panel-title">${t}</span></div>`;
-  const stage = `<div data-dice="stage" aria-hidden="true"></div>`;
-  const tail = `<button class="roll-btn dice-roll" data-dice="roll"><span class="roll-btn-text">ROLAR ${d20 ? "D20 (PURO)" : "D6"}</span></button>
-        <div class="dice-result hero" data-dice="result">${diceUI.resultHtml}</div>`;
-
-  if (d20) {
-    diceHostEl.innerHTML = `${bar("/dev/dados — d20")}
-      <div class="ht-panel-body">
-        <p class="mode-intro">Role um <b>d20 puro</b> aqui. Para rolar um <b>atributo</b>, clique nele na <b>sua ficha</b> e escolha o teste (Normal, Difícil ou Arriscado) — a rolagem acontece na hora, com o dado rolando na tela. O narrador pode rolar pelos atributos de qualquer ficha.</p>
-        ${stage}
-        ${tail}
-      </div>`;
-  } else {
-    diceHostEl.innerHTML = `${bar("/dev/dados — d6")}
-      <div class="ht-panel-body">
-        <div class="mode-select">${Object.entries(DICE_TABLES).map(([k, t]) => `<button class="mode-btn ${k === diceUI.mode ? "active" : ""}" data-dice-mode="${k}">${t.label}</button>`).join("")}</div>
-        <p class="mode-intro">${escapeHtml(DICE_TABLES[diceUI.mode].intro)}</p>
-        ${stage}
-        ${tail}
-      </div>`;
-    diceHostEl.querySelectorAll("[data-dice-mode]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        diceUI.mode = btn.dataset.diceMode;
-        localStorage.setItem("rl_dice_mode", diceUI.mode);
-        diceUI.resultHtml = "";
-        diceUI.last = null;
-        renderDicePanel(currentCampaign);
-      });
-    });
-  }
-
-  // dado 3D: começa parado mostrando a última rolagem (ou o valor máximo, se ainda não rolou nada)
-  try {
-    diceCtl = mountDice(diceHostEl.querySelector('[data-dice="stage"]'), { sides, count: 1 });
-    if (diceUI.last && diceUI.last.sides === sides) diceCtl.show(diceUI.last.values, { tone: diceUI.last.tone });
-    else diceCtl.show([sides], { idle: true });
-  } catch (err) {
-    console.warn("Dado 3D indisponível neste navegador:", err);
-    diceCtl = null;
-  }
-  diceHostEl.querySelector('[data-dice="roll"]').addEventListener("click", rollInCampaign);
-}
-
-async function rollInCampaign(){
-  if (diceUI.rolling || !currentCampaign) return;
+// d20 puro (ou d6, nas campanhas D6) rolado pelo botão da própria ficha — só o dono dela ou o narrador
+async function rollPureDie(character){
+  if (!currentCampaign || diceUI.rolling) return;
+  const narrator = isCurrentUserCampaignCreator(currentCampaign);
+  if (!(narrator || isMineForNotify(character))) return;
   const handle = await ensureHandle();
   if (!handle || !currentCampaign) return;
 
@@ -3614,37 +3560,25 @@ async function rollInCampaign(){
   const final = d20 ? rollD20(null, 0, null) : { value: 1 + Math.floor(Math.random() * 6), mode: diceUI.mode };
   const shown = d20 ? final.die : final.value;
   const table = d20 ? null : (DICE_TABLES[final.mode] || DICE_TABLES[DEFAULT_MODE]);
-  const tone = d20 ? d20Tone(final) : d6Tone(table.entries[final.value]);
+  const entry = d20 ? null : table.entries[final.value];
+  const tone = d20 ? d20Tone(final) : d6Tone(entry);
 
+  attrMenu = null;
   diceUI.rolling = true;
-  const rollBtn = diceHostEl.querySelector('[data-dice="roll"]');
-  if (rollBtn) rollBtn.disabled = true;
-  const resEl0 = diceHostEl.querySelector('[data-dice="result"]');
-  if (resEl0) resEl0.innerHTML = "";          // o card anterior sai enquanto o dado rola
   try {
-    if (diceCtl && diceCtl.sides === sides) await diceCtl.roll([shown], { tone });
-    else await new Promise((r) => setTimeout(r, 500));
+    await rollOverlay({ sides, values: [shown], tone, big: shown, caption: d20 ? "d20 puro" : `${entry.emoji} ${entry.title}` });
   } catch (err) {
     console.warn("Falha na animação do dado:", err);
   }
   diceUI.rolling = false;
 
-  diceUI.last = { sides, values: [shown], tone };
-  diceUI.resultHtml = d20 ? d20ResultHtml(final) : d6ResultHtml(final);
-  const el = diceHostEl.querySelector('[data-dice="result"]');
-  if (el) {
-    el.innerHTML = diceUI.resultHtml;
-    const card = el.querySelector(".dice-result-card");
-    if (card) card.classList.add("is-new");
-  }
-  const btn2 = diceHostEl.querySelector('[data-dice="roll"]');
-  if (btn2) btn2.disabled = false;
+  attrRollResults.set(character.id, d20 ? d20ResultHtml(final) : d6ResultHtml(final));
+  applyCharacterFilter();
 
-  const who = `<b>${escapeHtml(handle)}</b>`;
+  const who = `<b>${escapeHtml(handle)}</b> (<b>${escapeHtml(character.fullName)}</b>)`;
   if (d20) {
     logEvent("🎲", `${who} rolou ${escapeHtml(d20Message(final))}.`);
   } else {
-    const entry = table.entries[final.value];
     if (entry.emoji === "🔴") playDeathAlert();
     logEvent("🎲", `${who} rolou <b>${final.value}</b> (${escapeHtml(table.label)}) — ${entry.emoji} ${escapeHtml(entry.title)}.`);
   }
@@ -3693,12 +3627,7 @@ async function rollAttributeFromSheet(character, attrKey, testKey, cardEl){
 
   const html = d20ResultHtml(final);
   attrRollResults.set(character.id, html);
-  diceUI.resultHtml = html;
-  diceUI.last = { sides: 20, values: [final.die], tone };
   applyCharacterFilter();
-  const panelEl = diceHostEl.querySelector('[data-dice="result"]');
-  if (panelEl) panelEl.innerHTML = html;
-  if (diceCtl && diceCtl.sides === 20 && !diceCtl.rolling) diceCtl.show([final.die], { tone });
   logEvent("🎲", `<b>${escapeHtml(handle)}</b> (<b>${escapeHtml(fresh.fullName)}</b>) rolou ${escapeHtml(d20Message(final))}${frustrationLoss || final.success === false && isHunger(currentCampaign) ? ` — falha: +${frustrationLoss}% de sanidade pela frustração` : ""}.`);
   if (becameInsane) logEvent("🌀", `<b>${escapeHtml(fresh.fullName)}</b> perdeu o juízo e ficou <b>INSANO</b>.`);
 }

@@ -181,6 +181,11 @@ Nenhuma regra nova do Firestore é necessária: tudo reaproveita os documentos d
 
 **Sobre as imagens:** o Firebase Storage passou a exigir o plano pago (Blaze) para novos projetos, então este site **não usa Storage**. As imagens de campanha e de personagem são redimensionadas no navegador (até 640px ou 480px de lado, JPEG comprimido) e guardadas como texto base64 direto dentro do próprio documento no Firestore — que continua 100% no plano gratuito (Spark). Isso mantém cada documento bem abaixo do limite de 1 MB do Firestore, então não há custo extra além do que você já paga (nada, no plano gratuito) pelas rolagens e contas.
 
+### Dado puro na ficha e cura padrão nas regras
+
+- O painel de dados do topo da campanha foi removido. Em cada ficha há agora um botão **🎲 rolar d20 puro** (junto dos atributos, nas campanhas D20) ou **🎲 rolar d6** (nas campanhas D6, com a escolha das 3 variações ao lado). Só o dono da ficha ou o narrador rola; o dado aparece no meio da tela e o resultado fica dentro da ficha e no histórico (com o nome do personagem).
+- A **cura padrão dos itens de categoria "cura"** saiu da área solta e virou uma linha da lista de regras (`/etc/regras.cfg`), visível ao narrador.
+
 ### Lista de campanhas, edição e exclusão
 
 - **Cartões:** imagem em destaque, selo do sistema (**D6**, **D20**, **Percy** ou **Jogos Vorazes**), quantidade de jogadores e de fichas, "última atividade há X min" e um **ponto verde** quando há alguém na campanha agora (o texto "N online" mostra quantos; passe o mouse no cartão para ver os nomes).
