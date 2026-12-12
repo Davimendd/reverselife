@@ -101,7 +101,7 @@
   <div class="modal-card">
     <div class="terminal-bar">
       <div class="terminal-dots"><span></span><span></span><span></span></div>
-      <span class="terminal-title">/bin/nova_campanha</span>
+      <span class="terminal-title" id="campaignModalTitle">/bin/nova_campanha</span>
       <button class="modal-close" id="campaignModalClose" aria-label="Fechar">✕</button>
     </div>
     <div class="modal-body">
@@ -117,12 +117,34 @@
       <label class="modal-label" for="campaignImage">imagem da campanha</label>
       <input type="file" id="campaignImage" class="modal-file" accept="image/*">
       <div class="image-preview" id="campaignImagePreview" hidden><img alt="Pré-visualização"></div>
+      <label class="modal-check" id="campaignImageRemoveRow" hidden>
+        <input type="checkbox" id="campaignImageRemove"> remover a imagem atual
+      </label>
 
       <p class="modal-error" id="campaignError"></p>
 
       <button class="roll-btn" id="campaignSubmit">
-        <span class="roll-btn-text">CRIAR CAMPANHA</span>
+        <span class="roll-btn-text" id="campaignSubmitText">CRIAR CAMPANHA</span>
       </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== modal: confirmação (exclusões) ===================== -->
+<div class="modal-overlay hidden" id="confirmModal">
+  <div class="modal-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="terminal-bar">
+      <div class="terminal-dots"><span></span><span></span><span></span></div>
+      <span class="terminal-title" id="confirmTitle">/bin/confirmar</span>
+    </div>
+    <div class="modal-body">
+      <p class="confirm-warn" id="confirmMessage"></p>
+      <p class="confirm-sub" id="confirmDetail"></p>
+      <p class="modal-error" id="confirmError"></p>
+      <div class="confirm-actions">
+        <button class="btn-ghost" id="confirmCancel" type="button">cancelar</button>
+        <button class="btn-danger" id="confirmOk" type="button">excluir</button>
+      </div>
     </div>
   </div>
 </div>

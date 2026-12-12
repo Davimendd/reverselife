@@ -4491,3 +4491,109 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
   .hg-clock.soon .hg-clock-cd, .hg-clock.due .hg-clock-cd{ animation:none; }
   .hg-clock-ring .bar{ transition:none; }
 }
+
+/* ============================================================
+   Lista de campanhas: selo do sistema, ponto online, estatísticas
+   ============================================================ */
+
+.campaign-card-media{ position:relative; }
+.campaign-card-media .campaign-card-img{ display:block; }
+.campaign-card-noimg{
+  display:flex; align-items:center; justify-content:center;
+  font-size:32px;
+}
+
+/* selo do sistema (D6 / D20 / Percy / Jogos Vorazes) */
+.sys-badge{
+  position:absolute; top:8px; left:8px;
+  padding:3px 8px;
+  font-family:var(--disp);
+  font-size:11px; font-weight:600;
+  letter-spacing:0.12em; text-transform:uppercase;
+  background:rgba(6,6,6,0.82);
+  border:1px solid var(--mute); color:var(--off);
+  backdrop-filter:blur(2px);
+}
+.sys-badge.sys-d6{ border-color:var(--mute); color:var(--off); }
+.sys-badge.sys-d20{ border-color:var(--red); color:var(--red-bright); }
+.sys-badge.sys-percy{ border-color:var(--gold); color:var(--gold-soft); }
+.sys-badge.sys-hunger{ border-color:var(--orange); color:var(--orange); }
+
+/* ponto de presença: verde = tem gente na campanha agora */
+.live-dot{
+  position:absolute; top:11px; right:11px;
+  width:11px; height:11px; border-radius:50%;
+  background:#3a3a3a;
+  border:2px solid rgba(6,6,6,0.82);
+  box-shadow:0 0 0 1px var(--line);
+}
+.live-dot.on{
+  background:var(--ok);
+  box-shadow:0 0 0 1px rgba(79,214,122,0.55), 0 0 10px rgba(79,214,122,0.8);
+  animation:liveDotPulse 2s ease-in-out infinite;
+}
+@keyframes liveDotPulse{
+  0%,100%{ box-shadow:0 0 0 1px rgba(79,214,122,0.55), 0 0 6px rgba(79,214,122,0.6); }
+  50%{ box-shadow:0 0 0 1px rgba(79,214,122,0.55), 0 0 14px rgba(79,214,122,0.95); }
+}
+@media (prefers-reduced-motion:reduce){ .live-dot.on{ animation:none; } }
+
+.campaign-card-stats{
+  display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px;
+  font-size:12px; color:var(--mute);
+}
+.campaign-card-stats b{ color:var(--off); font-weight:600; }
+.live-online{ margin-left:auto; font-size:11.5px; color:var(--mute); }
+.live-online.on{ color:var(--ok); font-weight:600; }
+.campaign-card-activity{ font-size:11.5px; color:var(--mute); }
+
+/* ============================================================
+   Editar / excluir: ações do cabeçalho, botão perigoso, confirmação
+   ============================================================ */
+
+.campaign-header-actions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+
+.btn-mini-danger{ border-color:var(--red-deep); color:var(--blood); }
+.btn-mini-danger:hover{ background:var(--red); border-color:var(--red); color:var(--black); }
+
+.modal-check{
+  display:flex; align-items:center; gap:8px;
+  margin-top:10px;
+  font-size:12.5px; color:var(--off); cursor:pointer;
+}
+.modal-check input{ accent-color:var(--red); }
+
+.confirm-card{ max-width:420px; }
+.confirm-warn{ margin:0 0 10px; font-size:15px; line-height:1.5; color:var(--off); }
+.confirm-sub{ margin:0 0 6px; font-size:12.5px; line-height:1.6; color:var(--mute); }
+.confirm-sub b{ color:var(--off); }
+.confirm-actions{ display:flex; justify-content:flex-end; gap:10px; margin-top:16px; }
+.btn-ghost, .btn-danger{
+  font-family:var(--mono); font-size:12.5px; letter-spacing:0.04em;
+  padding:9px 16px; cursor:pointer;
+  border:1px solid var(--line); background:var(--panel); color:var(--off);
+  transition:border-color .15s, background .15s, color .15s;
+}
+.btn-ghost:hover{ border-color:var(--mute); }
+.btn-danger{ border-color:var(--red); background:var(--red-deep); color:var(--off); font-weight:600; }
+.btn-danger:hover{ background:var(--red); color:var(--black); }
+.btn-ghost:disabled, .btn-danger:disabled{ opacity:0.45; cursor:not-allowed; }
+#confirmModal{ z-index:140; }
+
+/* aviso rápido (ex.: "campanha excluída") */
+.rl-notice{
+  position:fixed; left:50%; bottom:28px; z-index:160;
+  transform:translate(-50%, 16px);
+  max-width:min(92vw, 420px);
+  padding:11px 16px;
+  background:var(--black-2); border:1px solid var(--red-deep);
+  color:var(--off); font-size:13px; line-height:1.5; text-align:center;
+  box-shadow:0 0 30px rgba(216,30,30,0.18);
+  opacity:0; transition:opacity .3s, transform .3s;
+}
+.rl-notice.show{ opacity:1; transform:translate(-50%, 0); }
+
+@media (max-width:640px){
+  .confirm-actions{ flex-direction:column-reverse; }
+  .confirm-actions button{ width:100%; padding:12px 16px; }
+}

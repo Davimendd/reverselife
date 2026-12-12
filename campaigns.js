@@ -194,7 +194,15 @@ const campaignsAPI = {
   claimTick: null,
   claimAutoDrop: null,
   bulkPatchCharacters: null,
-  applyBleeding: null
+  applyBleeding: null,
+  // lista viva (cartões): presença online + contagem de fichas/jogadores
+  listenLive: null,
+  heartbeat: null,
+  syncStats: null,
+  // editar / excluir
+  updateCampaignInfo: null,
+  deleteCampaign: null,
+  deleteCharacter: null
 };
 
 // ------------------------------------------------------------
@@ -232,7 +240,7 @@ function computeTransfer(fromItems, toItems, itemId, quantity, toCapacity = null
 
 async function initFirebaseBackend(){
   const db = await getDb();
-  const { collection, addDoc, doc, setDoc, updateDoc, runTransaction, writeBatch, query, orderBy, limit, where, deleteDoc, onSnapshot, serverTimestamp, Timestamp } = await getFirestoreFns();
+  const { collection, addDoc, doc, setDoc, updateDoc, runTransaction, writeBatch, query, orderBy, limit, where, deleteDoc, onSnapshot, serverTimestamp, Timestamp, getDocs: getDocsOf } = await getFirestoreFns();
 
   campaignsAPI.create = async ({ name, description, imageFile }) => {
     const creator = getCurrentHandle();
@@ -493,6 +501,81 @@ async function initFirebaseBackend(){
       tx.update(srcRef, srcPatch);
       return true;
     });
+  };
+
+  // ---- lista viva dos cartões: presença (quem está online) + contagem de fichas/jogadores ----
+  // presence/{uid}: um documento por usuário, só ele escreve. campaignStats/{campaignId}: contagem mantida por quem abre a campanha.
+  campaignsAPI.listenLive = (callback) => {
+    let presence = [];
+    let stats = {};
+    const emit = () => callback({ presence, stats });
+    const offP = onSnapshot(collection(db, "presence"), (snap) => {
+      presence = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+      emit();
+    }, (err) => console.warn("Presença indisponível (publique as regras novas do README):", err && err.code));
+    const offS = onSnapshot(collection(db, "campaignStats"), (snap) => {
+      stats = {};
+      snap.docs.forEach((d) => { stats[d.id] = d.data(); });
+      emit();
+    }, (err) => console.warn("Estatísticas indisponíveis (publique as regras novas do README):", err && err.code));
+    return () => { offP(); offS(); };
+  };
+
+  // campaignId = campanha aberta agora (ou null ao voltar pra lista / sair da aba)
+  let lastPresenceCampaign = null;
+  campaignsAPI.heartbeat = async (campaignId) => {
+    const uid = getCurrentUid();
+    if (!uid) return;
+    const now = Date.now();
+    const data = { uid, handle: getCurrentHandle() || "", campaignId: campaignId || null, lastSeen: now };
+    if (campaignId) { data.lastCampaignId = campaignId; data.lastCampaignAt = now; }
+    else if (lastPresenceCampaign) { data.lastCampaignId = lastPresenceCampaign; data.lastCampaignAt = now; }
+    lastPresenceCampaign = campaignId || lastPresenceCampaign;
+    await setDoc(doc(db, "presence", uid), data, { merge: true });
+  };
+
+  // mantém campaignStats em dia a partir da lista de fichas (idempotente: se nada mudou, não escreve)
+  const lastStatsSig = new Map();
+  campaignsAPI.syncStats = async (campaignId, list) => {
+    if (!getCurrentUid()) return;
+    const players = {};
+    list.forEach((c) => { const k = c.creatorUid || `h:${(c.creator || "?").toLowerCase()}`; players[k] = (players[k] || 0) + 1; });
+    const sig = JSON.stringify([list.length, Object.keys(players).sort().map((k) => [k, players[k]])]);
+    if (lastStatsSig.get(campaignId) === sig) return;
+    lastStatsSig.set(campaignId, sig);
+    try {
+      await setDoc(doc(db, "campaignStats", campaignId), { chars: list.length, players, updatedAt: Date.now() });
+    } catch (err) { lastStatsSig.delete(campaignId); console.warn("Não foi possível atualizar as estatísticas:", err && err.code); }
+  };
+
+  campaignsAPI.updateCampaignInfo = async (campaignId, { name, description, imageFile, removeImage }) => {
+    const patch = { name, description };
+    if (imageFile) {
+      const { dataUrl } = await compressImage(imageFile, 640, 0.72);
+      patch.imageUrl = dataUrl;
+    } else if (removeImage) {
+      patch.imageUrl = "";
+    }
+    await updateDoc(doc(db, "campaigns", campaignId), patch);
+  };
+
+  campaignsAPI.deleteCharacter = async (campaignId, characterId) => {
+    await deleteDoc(doc(db, "campaigns", campaignId, "characters", characterId));
+  };
+
+  // O Firestore não apaga subcoleções sozinho: apaga tudo em lotes e, por último, o documento da campanha
+  // (as regras de apagar as subcoleções dependem de a campanha ainda existir).
+  campaignsAPI.deleteCampaign = async (campaignId) => {
+    for (const sub of ["characters", "events", "monsters", "hits", "arena", "drops"]) {
+      const snap = await getDocsOf(collection(db, "campaigns", campaignId, sub));
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const batch = writeBatch(db);
+        snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+    }
+    try { await deleteDoc(doc(db, "campaignStats", campaignId)); } catch (e) { /* estatística órfã não atrapalha */ }
+    await deleteDoc(doc(db, "campaigns", campaignId));
   };
 
   campaignsModeEl.textContent = "modo: online (Firebase)";
@@ -844,6 +927,75 @@ function initLocalBackend(){
     return true;
   };
 
+  // ---- lista viva (local): presença por localStorage, contagem calculada direto das fichas ----
+  const PRESENCE_KEY = "rl_local_presence";
+  const readPresence = () => { try { return JSON.parse(localStorage.getItem(PRESENCE_KEY) || "{}"); } catch { return {}; } };
+  let liveListeners = [];
+  function emitLive(){
+    const pres = Object.values(readPresence());
+    const stats = {};
+    readCampaigns().forEach((c) => {
+      const chars = readCharacters(c.id);
+      const players = {};
+      chars.forEach((ch) => { const k = ch.creatorUid || `h:${(ch.creator || "?").toLowerCase()}`; players[k] = (players[k] || 0) + 1; });
+      stats[c.id] = { chars: chars.length, players };
+    });
+    liveListeners.forEach((cb) => cb({ presence: pres, stats }));
+  }
+  campaignsAPI.listenLive = (callback) => {
+    liveListeners.push(callback);
+    emitLive();
+    const onStorage = (ev) => { if (!ev.key || ev.key === PRESENCE_KEY || ev.key.startsWith("rl_local_characters_") || ev.key === CAMPAIGNS_KEY) emitLive(); };
+    window.addEventListener("storage", onStorage);
+    return () => { liveListeners = liveListeners.filter((cb) => cb !== callback); window.removeEventListener("storage", onStorage); };
+  };
+  let lastLocalPresenceCampaign = null;
+  campaignsAPI.heartbeat = async (campaignId) => {
+    const uid = getCurrentUid() || getCurrentHandle() || "local";
+    const now = Date.now();
+    const all = readPresence();
+    const cur = { uid, handle: getCurrentHandle() || "", campaignId: campaignId || null, lastSeen: now, ...(all[uid] ? { lastCampaignId: all[uid].lastCampaignId, lastCampaignAt: all[uid].lastCampaignAt } : {}) };
+    if (campaignId) { cur.lastCampaignId = campaignId; cur.lastCampaignAt = now; }
+    else if (lastLocalPresenceCampaign) { cur.lastCampaignId = lastLocalPresenceCampaign; cur.lastCampaignAt = now; }
+    lastLocalPresenceCampaign = campaignId || lastLocalPresenceCampaign;
+    all[uid] = cur;
+    localStorage.setItem(PRESENCE_KEY, JSON.stringify(all));
+    emitLive();
+  };
+  campaignsAPI.syncStats = async () => {};
+
+  campaignsAPI.updateCampaignInfo = async (campaignId, { name, description, imageFile, removeImage }) => {
+    const patch = { name, description };
+    if (imageFile) {
+      const { dataUrl } = await compressImage(imageFile, 640, 0.72);
+      patch.imageUrl = dataUrl;
+    } else if (removeImage) {
+      patch.imageUrl = "";
+    }
+    const list = readCampaigns();
+    const idx = list.findIndex((c) => c.id === campaignId);
+    if (idx === -1) return;
+    list[idx] = { ...list[idx], ...patch };
+    writeCampaigns(list);
+    notifyCampaigns();
+    if (channel) channel.postMessage({ type: "campaign" });
+  };
+
+  campaignsAPI.deleteCharacter = async (campaignId, characterId) => {
+    writeCharacters(campaignId, readCharacters(campaignId).filter((c) => c.id !== characterId));
+    notifyCharacters(campaignId);
+    if (channel) channel.postMessage({ type: "character", campaignId });
+    emitLive();
+  };
+
+  campaignsAPI.deleteCampaign = async (campaignId) => {
+    Object.keys(localStorage).filter((k) => k.startsWith("rl_local_") && k.endsWith(`_${campaignId}`)).forEach((k) => localStorage.removeItem(k));
+    writeCampaigns(readCampaigns().filter((c) => c.id !== campaignId));
+    notifyCampaigns();
+    if (channel) channel.postMessage({ type: "campaign" });
+    emitLive();
+  };
+
   campaignsModeEl.textContent = "modo: local (sem Firebase configurado — só entre abas deste navegador)";
 }
 
@@ -1122,21 +1274,184 @@ function visibleMonsters(){
 }
 let unsubscribeEvents = null;
 
+// ------------------------------------------------------------
+// diálogo de confirmação (exclusões) e aviso rápido
+// ------------------------------------------------------------
+const confirmModal = document.getElementById("confirmModal");
+const confirmTitleEl = document.getElementById("confirmTitle");
+const confirmMessageEl = document.getElementById("confirmMessage");
+const confirmDetailEl = document.getElementById("confirmDetail");
+const confirmErrorEl = document.getElementById("confirmError");
+const confirmOkBtn = document.getElementById("confirmOk");
+const confirmCancelBtn = document.getElementById("confirmCancel");
+
+// Mostra um aviso e só executa `run` se a pessoa confirmar. Se `run` falhar, o aviso continua aberto com o erro.
+// Resolve true quando a ação foi concluída, false se cancelou.
+function confirmDialog({ title = "/bin/confirmar", message, detail = "", okText = "excluir", run }){
+  return new Promise((resolve) => {
+    confirmTitleEl.textContent = title;
+    confirmMessageEl.innerHTML = message;
+    confirmDetailEl.innerHTML = detail;
+    confirmErrorEl.textContent = "";
+    confirmOkBtn.textContent = okText;
+    confirmOkBtn.disabled = false;
+    confirmCancelBtn.disabled = false;
+    confirmModal.classList.remove("hidden");
+    setTimeout(() => confirmCancelBtn.focus(), 50);   // foco no "cancelar": Enter acidental não apaga nada
+
+    let busy = false;
+    const close = (result) => {
+      if (busy) return;
+      confirmModal.classList.add("hidden");
+      confirmOkBtn.removeEventListener("click", onOk);
+      confirmCancelBtn.removeEventListener("click", onCancel);
+      confirmModal.removeEventListener("click", onOverlay);
+      document.removeEventListener("keydown", onKey);
+      resolve(result);
+    };
+    const onCancel = () => close(false);
+    const onOverlay = (ev) => { if (ev.target === confirmModal) close(false); };
+    const onKey = (ev) => { if (ev.key === "Escape") close(false); };
+    const onOk = async () => {
+      if (busy) return;
+      busy = true;
+      confirmOkBtn.disabled = true;
+      confirmCancelBtn.disabled = true;
+      confirmErrorEl.textContent = "excluindo...";
+      try {
+        await run();
+        busy = false;
+        close(true);
+      } catch (err) {
+        console.error("Falha na exclusão:", err);
+        busy = false;
+        confirmOkBtn.disabled = false;
+        confirmCancelBtn.disabled = false;
+        confirmErrorEl.textContent = describeError(err, "não foi possível excluir.");
+      }
+    };
+    confirmOkBtn.addEventListener("click", onOk);
+    confirmCancelBtn.addEventListener("click", onCancel);
+    confirmModal.addEventListener("click", onOverlay);
+    document.addEventListener("keydown", onKey);
+  });
+}
+
+function showNotice(text){
+  const el = document.createElement("div");
+  el.className = "rl-notice";
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.classList.add("show"), 20);
+  setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 400); }, 4800);
+}
+
+// ------------------------------------------------------------
+// cartões da lista: sistema, jogadores/fichas, atividade e quem está online
+// ------------------------------------------------------------
+const ONLINE_WINDOW_MS = 100000;        // heartbeat a cada 45 s → "online" por até ~100 s sem sinal
+const HEARTBEAT_MS = 45000;
+let liveData = { presence: [], stats: {} };
+let lastCampaignList = [];
+const cardRefs = new Map();             // campaignId -> elemento do cartão
+
+function systemOf(campaign){
+  if (isHunger(campaign)) return { key: "hunger", label: "Jogos Vorazes" };
+  if (isPercy(campaign)) return { key: "percy", label: "Percy" };
+  if (campaign.diceSystem === "d20") return { key: "d20", label: "D20" };
+  return { key: "d6", label: "D6" };
+}
+
+function campaignCreatedMs(campaign){
+  const c = campaign.createdAt;
+  if (!c) return 0;
+  if (typeof c.toMillis === "function") return c.toMillis();
+  return Number(c) || 0;
+}
+
+function relTime(ms){
+  const diff = Math.max(0, Date.now() - ms);
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return "menos de 1 min";
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} h`;
+  const d = Math.floor(h / 24);
+  return `${d} ${d === 1 ? "dia" : "dias"}`;
+}
+
+// presença + estatísticas de uma campanha, já calculadas pro cartão
+function liveInfo(campaign){
+  const now = Date.now();
+  const online = liveData.presence.filter((p) => p.campaignId === campaign.id && p.lastSeen && now - p.lastSeen < ONLINE_WINDOW_MS);
+  let lastMs = 0;
+  liveData.presence.forEach((p) => {
+    if (p.campaignId === campaign.id && p.lastSeen) lastMs = Math.max(lastMs, p.lastSeen);
+    else if (p.lastCampaignId === campaign.id && p.lastCampaignAt) lastMs = Math.max(lastMs, p.lastCampaignAt);
+  });
+  const st = liveData.stats[campaign.id];
+  return {
+    online,
+    lastMs,
+    chars: st ? st.chars : null,
+    players: st && st.players ? Object.keys(st.players).length : null
+  };
+}
+
+function updateCardLive(card, campaign){
+  const info = liveInfo(campaign);
+  const dot = card.querySelector(".live-dot");
+  const onlineEl = card.querySelector("[data-live-online]");
+  const actEl = card.querySelector("[data-live-activity]");
+  const nPlayers = card.querySelector("[data-live-players]");
+  const nChars = card.querySelector("[data-live-chars]");
+
+  const isOn = info.online.length > 0;
+  dot.classList.toggle("on", isOn);
+  onlineEl.textContent = isOn ? `${info.online.length} online` : "ninguém online";
+  onlineEl.classList.toggle("on", isOn);
+  card.title = isOn ? `online agora: ${info.online.map((p) => p.handle || "?").join(", ")}` : "";
+
+  if (isOn) actEl.textContent = "ativa agora";
+  else if (info.lastMs) actEl.textContent = `última atividade há ${relTime(info.lastMs)}`;
+  else if (campaignCreatedMs(campaign)) actEl.textContent = `criada há ${relTime(campaignCreatedMs(campaign))}`;
+  else actEl.textContent = "sem atividade registrada";
+
+  nPlayers.textContent = info.players === null ? "–" : info.players;
+  nChars.textContent = info.chars === null ? "–" : info.chars;
+}
+
+function refreshAllCardsLive(){
+  lastCampaignList.forEach((c) => { const card = cardRefs.get(c.id); if (card) updateCardLive(card, c); });
+}
+
 function renderCampaignCard(campaign){
+  const sys = systemOf(campaign);
   const card = document.createElement("div");
   card.className = "campaign-card";
   card.innerHTML = `
-    ${campaign.imageUrl
-      ? `<img class="campaign-card-img" src="${campaign.imageUrl}" alt="${escapeHtml(campaign.name)}">`
-      : `<div class="campaign-card-img" style="display:flex;align-items:center;justify-content:center;font-size:32px;">📖</div>`
-    }
+    <div class="campaign-card-media">
+      ${campaign.imageUrl
+        ? `<img class="campaign-card-img" src="${campaign.imageUrl}" alt="${escapeHtml(campaign.name)}">`
+        : `<div class="campaign-card-img campaign-card-noimg">📖</div>`
+      }
+      <span class="sys-badge sys-${sys.key}">${sys.label}</span>
+      <span class="live-dot" aria-hidden="true"></span>
+    </div>
     <div class="campaign-card-body">
       <span class="campaign-card-name">${escapeHtml(campaign.name)}</span>
       <p class="campaign-card-desc">${escapeHtml(campaign.description)}</p>
+      <div class="campaign-card-stats">
+        <span><b data-live-players>–</b> jogadores</span>
+        <span><b data-live-chars>–</b> fichas</span>
+        <span class="live-online" data-live-online>ninguém online</span>
+      </div>
+      <span class="campaign-card-activity" data-live-activity></span>
       <span class="campaign-card-meta">narrador: ${escapeHtml(campaign.creator)}</span>
     </div>
   `;
   card.addEventListener("click", () => openCampaign(campaign));
+  updateCardLive(card, campaign);
   return card;
 }
 
@@ -1144,15 +1459,28 @@ function renderCampaignCard(campaign){
   const tryListen = () => {
     if (!campaignsAPI.listen) { setTimeout(tryListen, 100); return; }
     campaignsAPI.listen((list) => {
+      lastCampaignList = list;
       campaignGrid.innerHTML = "";
+      cardRefs.clear();
       campaignEmpty.hidden = list.length > 0;
-      list.forEach((campaign) => campaignGrid.appendChild(renderCampaignCard(campaign)));
+      list.forEach((campaign) => {
+        const card = renderCampaignCard(campaign);
+        cardRefs.set(campaign.id, card);
+        campaignGrid.appendChild(card);
+      });
 
       // se a campanha aberta foi atualizada (ex: imagem terminou de subir, ou
       // o sistema de fome/sede foi ligado/desligado), atualiza cabeçalho e fichas
       if (currentCampaign) {
         const updated = list.find((c) => c.id === currentCampaign.id);
-        if (updated) {
+        if (!updated) {
+          // a campanha sumiu da lista: o narrador a excluiu
+          const gone = currentCampaign;
+          if (selfDeletedId !== gone.id) {
+            leaveCampaignView();
+            showNotice(`a campanha “${gone.name}” foi excluída pelo narrador.`);
+          }
+        } else {
           currentCampaign = updated;
           setPassivesActive(HE.isHungerCampaign(updated));
           renderCampaignHeader(updated);
@@ -1173,7 +1501,39 @@ function renderCampaignCard(campaign){
   tryListen();
 })();
 
+// presença/estatísticas em tempo real + relógio que atualiza "há X min"
+(function watchLive(){
+  const tryListen = () => {
+    if (!campaignsAPI.listenLive) { setTimeout(tryListen, 100); return; }
+    campaignsAPI.listenLive((data) => { liveData = data; refreshAllCardsLive(); });
+    setInterval(() => { if (!campaignListView.hidden) refreshAllCardsLive(); }, 30000);
+  };
+  tryListen();
+})();
+
+// "estou nesta campanha": avisa o servidor a cada 45 s enquanto a aba está visível
+let presenceTimer = null;
+function beatPresence(){
+  if (!campaignsAPI.heartbeat) return;
+  const away = document.visibilityState === "hidden";
+  const target = (!away && currentCampaign) ? currentCampaign.id : null;
+  campaignsAPI.heartbeat(target).catch(() => {});
+}
+function startPresence(){
+  stopPresence(false);
+  beatPresence();
+  presenceTimer = setInterval(() => { if (document.visibilityState !== "hidden") beatPresence(); }, HEARTBEAT_MS);
+}
+function stopPresence(sendOffline = true){
+  if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
+  if (sendOffline && campaignsAPI.heartbeat) campaignsAPI.heartbeat(null).catch(() => {});
+}
+document.addEventListener("visibilitychange", () => { if (currentCampaign) beatPresence(); });
+window.addEventListener("pagehide", () => { if (currentCampaign) stopPresence(true); });
+
 function renderCampaignHeader(campaign){
+  const canEdit = isCurrentUserCampaignCreator(campaign);
+  const canDelete = isCampaignOwner(campaign);
   campaignHeaderEl.innerHTML = `
     ${campaign.imageUrl
       ? `<img class="campaign-header-img" src="${campaign.imageUrl}" alt="${escapeHtml(campaign.name)}">`
@@ -1183,8 +1543,37 @@ function renderCampaignHeader(campaign){
       <h3 class="campaign-header-name">${escapeHtml(campaign.name)}</h3>
       <p class="campaign-header-desc">${escapeHtml(campaign.description)}</p>
       <span class="campaign-header-creator">narrador: ${escapeHtml(campaign.creator)}</span>
+      ${canEdit ? `
+        <div class="campaign-header-actions">
+          <button class="btn-mini" data-action="edit-campaign">✎ editar campanha</button>
+          ${canDelete ? `<button class="btn-mini btn-mini-danger" data-action="delete-campaign">🗑 excluir campanha</button>` : ""}
+        </div>` : ""}
     </div>
   `;
+  const editBtn = campaignHeaderEl.querySelector('[data-action="edit-campaign"]');
+  if (editBtn) editBtn.addEventListener("click", () => openCampaignModal(campaign));
+  const delBtn = campaignHeaderEl.querySelector('[data-action="delete-campaign"]');
+  if (delBtn) delBtn.addEventListener("click", () => deleteCampaignFlow(campaign));
+}
+
+let selfDeletedId = null;   // evita o aviso "foi excluída" para quem acabou de excluir
+function deleteCampaignFlow(campaign){
+  const info = liveInfo(campaign);
+  const nChars = lastCharacterList.length || info.chars || 0;
+  const nPlayers = info.players || 0;
+  return confirmDialog({
+    title: "/bin/excluir_campanha",
+    message: `Excluir a campanha <b>“${escapeHtml(campaign.name)}”</b>?`,
+    detail: `⚠ Isso apaga <b>para todos</b>: ${nChars} ficha${nChars === 1 ? "" : "s"}${nPlayers ? ` (de ${nPlayers} jogador${nPlayers === 1 ? "" : "es"})` : ""}, o histórico, o bestiário/ameaças, a arena e os presentes. <b>Não é possível desfazer.</b>`,
+    okText: "excluir campanha",
+    run: async () => {
+      selfDeletedId = campaign.id;
+      try { await campaignsAPI.deleteCampaign(campaign.id); }
+      catch (err) { selfDeletedId = null; throw err; }
+      if (currentCampaign && currentCampaign.id === campaign.id) leaveCampaignView();
+      showNotice(`campanha “${campaign.name}” excluída.`);
+    }
+  });
 }
 
 // ------------------------------------------------------------
@@ -1432,6 +1821,7 @@ function openCampaign(campaign){
   refreshSanityTestBtn(campaign);
   renderDicePanel(campaign);
   startBleedTimer();
+  startPresence();
   campaignListView.hidden = true;
   campaignDetailView.hidden = false;
 
@@ -1450,6 +1840,7 @@ function openCampaign(campaign){
   const tryListen = () => {
     if (!campaignsAPI.listenCharacters) { setTimeout(tryListen, 100); return; }
     unsubscribeCharacters = campaignsAPI.listenCharacters(campaign.id, (list) => {
+      if (campaignsAPI.syncStats && selfDeletedId !== campaign.id) campaignsAPI.syncStats(campaign.id, list);
       checkForNotifications(list);
       // Jogos Vorazes: quem perdeu (ou ganhou) vida desde o último retrato treme e mostra o número
       const hadList = lastCharacterList.length > 0;
@@ -1520,7 +1911,8 @@ function openCampaign(campaign){
   tryListenEvents();
 }
 
-backToCampaignsBtn.addEventListener("click", () => {
+function leaveCampaignView(){
+  stopPresence(true);
   if (unsubscribeCharacters) { unsubscribeCharacters(); unsubscribeCharacters = null; }
   if (unsubscribeEvents) { unsubscribeEvents(); unsubscribeEvents = null; }
   if (unsubscribeHits) { unsubscribeHits(); unsubscribeHits = null; }
@@ -1548,23 +1940,49 @@ backToCampaignsBtn.addEventListener("click", () => {
   stopBleedTimer();
   campaignDetailView.hidden = true;
   campaignListView.hidden = false;
-});
+  refreshAllCardsLive();
+}
+backToCampaignsBtn.addEventListener("click", leaveCampaignView);
 
 // ------------------------------------------------------------
 // modal: criar campanha
 // ------------------------------------------------------------
-function openCampaignModal(){
-  campaignName.value = "";
-  campaignDesc.value = "";
+const campaignModalTitle = document.getElementById("campaignModalTitle");
+const campaignSubmitText = document.getElementById("campaignSubmitText");
+const campaignImageRemoveRow = document.getElementById("campaignImageRemoveRow");
+const campaignImageRemove = document.getElementById("campaignImageRemove");
+let editingCampaign = null;   // null = criando · objeto = editando a campanha aberta
+
+function openCampaignModal(campaign = null){
+  editingCampaign = campaign;
+  campaignName.value = campaign ? campaign.name : "";
+  campaignDesc.value = campaign ? (campaign.description || "") : "";
   campaignImage.value = "";
-  campaignImagePreview.hidden = true;
+  campaignImageRemove.checked = false;
+  if (campaign && campaign.imageUrl) {
+    campaignImagePreview.querySelector("img").src = campaign.imageUrl;
+    campaignImagePreview.hidden = false;
+    campaignImageRemoveRow.hidden = false;
+  } else {
+    campaignImagePreview.hidden = true;
+    campaignImageRemoveRow.hidden = true;
+  }
+  campaignModalTitle.textContent = campaign ? "/bin/editar_campanha" : "/bin/nova_campanha";
+  campaignSubmitText.textContent = campaign ? "SALVAR ALTERAÇÕES" : "CRIAR CAMPANHA";
   campaignError.textContent = "";
   campaignModal.classList.remove("hidden");
   setTimeout(() => campaignName.focus(), 50);
 }
 function closeCampaignModal(){
   campaignModal.classList.add("hidden");
+  editingCampaign = null;
 }
+// escolher uma imagem nova desmarca "remover imagem"
+campaignImage.addEventListener("change", () => { if (campaignImage.files && campaignImage.files[0]) campaignImageRemove.checked = false; });
+campaignImageRemove.addEventListener("change", () => {
+  if (campaignImageRemove.checked) { campaignImage.value = ""; campaignImagePreview.hidden = true; }
+  else if (editingCampaign && editingCampaign.imageUrl) { campaignImagePreview.querySelector("img").src = editingCampaign.imageUrl; campaignImagePreview.hidden = false; }
+});
 
 createCampaignBtn.addEventListener("click", async () => {
   const handle = await ensureHandle();
@@ -1577,27 +1995,37 @@ campaignSubmit.addEventListener("click", async () => {
   const name = campaignName.value.trim();
   const description = campaignDesc.value.trim();
   const imageFile = campaignImage.files && campaignImage.files[0];
+  const editing = editingCampaign;
 
   if (name.length < 2) {
     campaignError.textContent = "dê um nome para a campanha.";
     return;
   }
-  if (!campaignsAPI.create) {
+  if (!(editing ? campaignsAPI.updateCampaignInfo : campaignsAPI.create)) {
     campaignError.textContent = "backend ainda não carregou, tente novamente em instantes.";
     return;
   }
 
   campaignSubmit.disabled = true;
-  campaignError.textContent = "criando campanha...";
+  campaignError.textContent = editing ? "salvando..." : "criando campanha...";
 
   try {
-    await campaignsAPI.create({ name, description, imageFile });
+    if (editing) {
+      await campaignsAPI.updateCampaignInfo(editing.id, { name, description, imageFile, removeImage: campaignImageRemove.checked && !imageFile });
+      const changes = [];
+      if (name !== editing.name) changes.push(`o nome (de “${escapeHtml(editing.name)}” para “${escapeHtml(name)}”)`);
+      if (description !== (editing.description || "")) changes.push("a descrição");
+      if (imageFile) changes.push("a imagem"); else if (campaignImageRemove.checked && editing.imageUrl) changes.push("a imagem (removida)");
+      if (changes.length) logEvent("✏️", `<b>${escapeHtml(getCurrentHandle())}</b> editou ${changes.join(", ")} da campanha.`);
+    } else {
+      await campaignsAPI.create({ name, description, imageFile });
+    }
     campaignSubmit.disabled = false;
     closeCampaignModal();
   } catch (err) {
-    console.error("Falha ao criar campanha:", err);
+    console.error(editing ? "Falha ao editar campanha:" : "Falha ao criar campanha:", err);
     campaignSubmit.disabled = false;
-    campaignError.textContent = describeError(err, "erro ao criar campanha.");
+    campaignError.textContent = describeError(err, editing ? "erro ao salvar a campanha." : "erro ao criar campanha.");
   }
 });
 
@@ -2148,6 +2576,7 @@ function renderCharacterCard(character){
         <div class="character-name-row">
           <span class="character-name">${escapeHtml(character.fullName)}${nameSuffix}</span>
           ${isCharCreator ? `<button class="btn-mini" data-action="edit-char">✎</button>` : ""}
+          ${(isCampaignCreator || isCharCreator) ? `<button class="btn-mini btn-mini-danger" data-action="delete-char" title="Excluir ficha" aria-label="Excluir ficha">🗑</button>` : ""}
         </div>
         <div class="character-head-meta">
           <span class="damage-status-pill ${status.cls}">${status.label} · ${damage}%${maxDmg !== 100 ? ` / ${maxDmg}%` : ""}</span>
@@ -2399,7 +2828,7 @@ function renderCharacterCard(character){
   const headEl = card.querySelector(".character-card-head");
   headEl.addEventListener("click", (ev) => {
     // o botão "✎ editar" também fica dentro do cabeçalho clicável — não deixa o clique nele expandir/recolher
-    if (ev.target.closest('[data-action="edit-char"]')) return;
+    if (ev.target.closest('[data-action="edit-char"], [data-action="delete-char"]')) return;
     const details = card.querySelector(".character-card-details");
     const toggleBtn = card.querySelector(".expand-toggle");
     const nowOpen = details.hidden;
@@ -2435,6 +2864,27 @@ function renderCharacterCard(character){
     if (editBtn) {
       editBtn.addEventListener("click", () => openCharacterModal(character));
     }
+  }
+
+  // excluir a ficha: o dono dela ou o narrador (de qualquer ficha da campanha)
+  const delCharBtn = card.querySelector('[data-action="delete-char"]');
+  if (delCharBtn) {
+    delCharBtn.addEventListener("click", () => {
+      const campaignId = currentCampaign.id;
+      const others = !isCharCreator;
+      confirmDialog({
+        title: "/bin/excluir_ficha",
+        message: `Excluir a ficha de <b>${escapeHtml(character.fullName)}</b>?`,
+        detail: `⚠ O personagem${others ? ` de <b>${escapeHtml(character.creator || "outro jogador")}</b>` : ""}, o inventário e tudo o que estiver nele serão apagados <b>para todos</b>. <b>Não é possível desfazer.</b>`,
+        okText: "excluir ficha",
+        run: async () => {
+          await campaignsAPI.deleteCharacter(campaignId, character.id);
+          expandedCharacterIds.delete(character.id);
+          expandedControlIds.delete(character.id);
+          logEvent("🗑️", `<b>${escapeHtml(getCurrentHandle())}</b> excluiu a ficha de <b>${escapeHtml(character.fullName)}</b>${others ? ` (criada por <b>${escapeHtml(character.creator || "?")}</b>)` : ""}.`);
+        }
+      });
+    });
   }
 
   if (canEditDamage) {

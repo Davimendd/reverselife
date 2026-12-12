@@ -181,6 +181,16 @@ Nenhuma regra nova do Firestore é necessária: tudo reaproveita os documentos d
 
 **Sobre as imagens:** o Firebase Storage passou a exigir o plano pago (Blaze) para novos projetos, então este site **não usa Storage**. As imagens de campanha e de personagem são redimensionadas no navegador (até 640px ou 480px de lado, JPEG comprimido) e guardadas como texto base64 direto dentro do próprio documento no Firestore — que continua 100% no plano gratuito (Spark). Isso mantém cada documento bem abaixo do limite de 1 MB do Firestore, então não há custo extra além do que você já paga (nada, no plano gratuito) pelas rolagens e contas.
 
+### Lista de campanhas, edição e exclusão
+
+- **Cartões:** imagem em destaque, selo do sistema (**D6**, **D20**, **Percy** ou **Jogos Vorazes**), quantidade de jogadores e de fichas, "última atividade há X min" e um **ponto verde** quando há alguém na campanha agora (o texto "N online" mostra quantos; passe o mouse no cartão para ver os nomes).
+- **Como o "online" funciona:** quem está dentro de uma campanha grava, a cada 45 s e só com a aba visível, um documento em `/presence/{uid}`. Passou de ~100 s sem sinal (ou a aba foi pro segundo plano, ou a pessoa voltou à lista) e o ponto apaga. A "última atividade" é o último momento em que alguém esteve na campanha; campanhas antigas mostram "criada há X" até alguém entrar nelas de novo.
+- **Contagem de fichas/jogadores:** guardada em `/campaignStats/{campaignId}`. Ela é atualizada sozinha sempre que alguém abre a campanha ou cria/exclui uma ficha — então campanhas que ninguém abriu desde esta atualização aparecem com "–" até a primeira abertura.
+- **Editar campanha** (botão ✎ no cabeçalho): nome, descrição e imagem (dá para trocar ou remover). Disponível ao dono **e aos co-narradores**; cada edição entra no histórico.
+- **Excluir campanha** (botão 🗑 no cabeçalho): só o **dono**. Aparece um aviso com a quantidade de fichas/jogadores que serão apagados; confirmando, o site apaga fichas, histórico, bestiário, arena e presentes e por último a campanha. Quem estava com ela aberta volta pra lista com um aviso.
+- **Excluir ficha** (botão 🗑 ao lado do ✎ na ficha): o **dono da ficha** exclui a própria, e o **narrador** (dono ou co-narrador) exclui qualquer ficha da campanha, inclusive de outros usuários. Também pede confirmação e registra no histórico.
+- **Publique as regras novas abaixo** (apagar campanha/ficha, `/presence` e `/campaignStats`). Sem elas o site continua funcionando, mas excluir dá "acesso negado" e os cartões mostram "–" e ninguém aparece online.
+
 ### Regras do Firestore (adicionar às já existentes)
 
 ```
@@ -259,7 +269,8 @@ service cloud.firestore {
         // relógios automáticos da arena: qualquer jogador adianta o nextAt
         onlyTick(campaignId, 'hgNeeds') || onlyTick(campaignId, 'hgAuto')
       );
-      allow delete: if false;
+      // excluir campanha: só o dono (quem a criou). O site apaga as subcoleções primeiro e o documento da campanha por último.
+      allow delete: if request.auth != null && request.auth.uid == resource.data.get('creatorUid', '');
 
       match /characters/{characterId} {
         allow read: if true;
@@ -272,13 +283,18 @@ service cloud.firestore {
           // Jogos Vorazes: ataques e efeitos aplicados na hora, sem confirmação do alvo
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst'])
         );
-        allow delete: if false;
+        // excluir ficha: o dono da ficha ou qualquer narrador da campanha (inclusive fichas de outros jogadores)
+        allow delete: if request.auth != null && (
+          isNarrator(campaignId) ||
+          request.auth.uid == resource.data.get('creatorUid', '')
+        );
       }
 
       match /events/{eventId} {
         allow read: if true;
         allow create: if request.auth != null;
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if request.auth != null && isNarrator(campaignId);   // só ao excluir a campanha
       }
 
       // bestiário: monstros do narrador (só o narrador cria, edita e exclui)
@@ -325,8 +341,23 @@ service cloud.firestore {
           isNarrator(campaignId) ||
           request.auth.uid == get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(resource.data.targetId)).data.creatorUid
         ) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['applied', 'appliedBy', 'appliedAt']);
-        allow delete: if false;
+        allow delete: if request.auth != null && isNarrator(campaignId);   // só ao excluir a campanha
       }
+    }
+
+    // lista de campanhas: quem está online (cada pessoa escreve só o próprio documento)
+    match /presence/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow delete: if false;
+    }
+
+    // lista de campanhas: contagem de fichas/jogadores (atualizada por quem abre a campanha)
+    match /campaignStats/{campaignId} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['chars', 'players', 'updatedAt']);
+      allow delete: if request.auth != null && isNarrator(campaignId);
     }
   }
 }
