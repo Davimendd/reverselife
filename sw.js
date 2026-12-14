@@ -7,11 +7,11 @@
 // rolagens em tempo real ou dados das campanhas.
 //
 // Ao publicar uma nova versão do site, aumente o número em
-// CACHE_NAME (ex: "reverse-life-v41") pra forçar os navegadores
+// CACHE_NAME (ex: "reverse-life-v42") pra forçar os navegadores
 // a buscarem os arquivos atualizados em vez de usar o cache antigo.
 // ============================================================
 
-const CACHE_NAME = "reverse-life-v41";
+const CACHE_NAME = "reverse-life-v42";
 const FONT_CACHE = "reverse-life-fonts";      // fontes do Google: ficam guardadas para o app abrir bonito offline
 
 const APP_SHELL = [
@@ -19,6 +19,8 @@ const APP_SHELL = [
   "./index.html",
   "./style.css",
   "./design-system.css",
+  "./intro.css",
+  "./intro.js",
   "./emoji-icons.js",
   "./icon-set.js",
   "./app.js",

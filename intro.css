@@ -1,0 +1,164 @@
+/* ============================================================
+   REVERSE LIFE — abertura (antes do login)
+   Performance: só anima transform e opacity (compositor/GPU),
+   sem filter/blur/box-shadow animados, sem canvas, sem imagens.
+   O elemento inteiro é removido do DOM quando termina.
+   Para mudar a duração: INTRO_MS em intro.js (e os atrasos abaixo).
+   ============================================================ */
+
+/* já viu nesta sessão (marcado por um script minúsculo no <head>) → nem aparece */
+.rl-no-intro .rl-intro{ display:none; }
+
+/* enquanto a abertura roda: sem rolagem e o formulário fica escondido por baixo */
+html.rl-intro-on, html.rl-intro-on body{ overflow:hidden; }
+html.rl-intro-on #usernameOverlay{ visibility:hidden; transition:none; }
+
+.rl-intro{
+  position:fixed; inset:0; z-index:10050;
+  display:flex; align-items:center; justify-content:center;
+  padding:max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  background:#030202;
+  color:var(--off, #e9e4de);
+  cursor:pointer;
+  opacity:1;
+  transition:opacity .5s ease;
+  -webkit-tap-highlight-color:transparent;
+  user-select:none; -webkit-user-select:none;
+}
+.rl-intro.out{ opacity:0; pointer-events:none; }
+/* rede de segurança: se o JS não carregar, a abertura se retira sozinha em 6 s */
+.rl-intro{ animation:rlFailsafe 0s linear 6s forwards; }
+@keyframes rlFailsafe{ to{ opacity:0; visibility:hidden; pointer-events:none; } }
+.rl-intro.out.fast{ transition-duration:.2s; }
+
+/* escuridão nas bordas + brilho vermelho baixo (estático, uma camada só) */
+.rl-intro::before{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:
+    radial-gradient(ellipse at 50% 55%, rgba(216,30,30,.16), transparent 55%),
+    radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(0,0,0,.85) 100%);
+  opacity:0; animation:rlIn 1.2s ease .2s forwards;
+}
+/* linhas de varredura leves, fixas */
+.rl-intro::after{
+  content:""; position:absolute; inset:0; pointer-events:none; opacity:.5;
+  background:repeating-linear-gradient(to bottom, rgba(255,255,255,.025) 0 1px, transparent 1px 3px);
+}
+
+.rl-intro-stage{
+  position:relative; z-index:1; width:min(720px, 100%);
+  display:flex; flex-direction:column; align-items:center; text-align:center;
+}
+
+/* fio vermelho que se abre no centro */
+.rl-intro-line{
+  width:100%; max-width:420px; height:1px; margin-bottom:22px;
+  background:linear-gradient(90deg, transparent, var(--red-bright, #ff2e2e), transparent);
+  transform:scaleX(0); transform-origin:center;
+  animation:rlLine .7s cubic-bezier(.2,.8,.2,1) .15s forwards;
+}
+
+/* título: nasce espelhado ("reverse") e vira do lado certo com um tremor de glitch */
+.rl-intro-title{
+  position:relative; margin:0;
+  font-family:var(--font-title, 'Oswald', 'Arial Narrow', sans-serif);
+  font-weight:700; line-height:1; text-transform:uppercase;
+  font-size:clamp(40px, 12.5vw, 104px);
+  letter-spacing:.04em;
+  color:var(--off, #e9e4de);
+  text-shadow:0 0 22px rgba(216,30,30,.45);
+  opacity:0; transform:scaleX(-1);
+  animation:rlFlip .95s cubic-bezier(.2,.9,.2,1) .5s forwards;
+  will-change:transform, opacity;
+}
+.rl-intro-title::before, .rl-intro-title::after{
+  content:attr(data-text); position:absolute; left:0; top:0; width:100%;
+  opacity:0; pointer-events:none;
+}
+.rl-intro-title::before{ color:var(--red-bright, #ff2e2e); clip-path:inset(0 0 58% 0); animation:rlGlitchA .9s steps(1) 1.15s 1 both; }
+.rl-intro-title::after{ color:#2fd3ff; mix-blend-mode:screen; clip-path:inset(56% 0 0 0); animation:rlGlitchB .9s steps(1) 1.2s 1 both; }
+
+.rl-intro-sub{
+  margin:14px 0 0;
+  font-family:var(--font-read, 'IBM Plex Sans', system-ui, sans-serif);
+  font-size:clamp(11px, 2.9vw, 14px); letter-spacing:.32em; text-transform:uppercase;
+  color:var(--mute, #8a7f7f);
+  opacity:0; transform:translateY(6px);
+  animation:rlUp .6s ease 1.25s forwards;
+}
+
+/* linhas de terminal, uma por vez */
+.rl-intro-term{
+  margin:34px 0 0; width:min(340px, 100%); text-align:left;
+  font-family:ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size:clamp(12px, 3.2vw, 13px); line-height:1.9; letter-spacing:.04em;
+  color:var(--mute, #8a7f7f);
+}
+.rl-intro-term p{ margin:0; opacity:0; transform:translateX(-6px); animation:rlLineIn .35s ease forwards; }
+.rl-intro-term p:nth-child(1){ animation-delay:1.45s; }
+.rl-intro-term p:nth-child(2){ animation-delay:1.8s; }
+.rl-intro-term p:nth-child(3){ animation-delay:2.15s; color:var(--off, #e9e4de); }
+.rl-intro-term b{ color:var(--red-bright, #ff2e2e); font-weight:600; }
+.rl-cur{
+  display:inline-block; width:.55em; height:1em; margin-left:3px; vertical-align:-.12em;
+  background:var(--red-bright, #ff2e2e);
+  animation:rlBlink .9s steps(1) infinite;
+}
+
+.rl-intro-skip{
+  position:absolute; z-index:2; right:max(16px, env(safe-area-inset-right)); bottom:max(16px, env(safe-area-inset-bottom));
+  background:none; border:1px solid rgba(138,127,127,.35); color:var(--mute, #8a7f7f);
+  font:inherit; font-size:11px; letter-spacing:.2em; text-transform:uppercase;
+  padding:8px 12px; cursor:pointer;
+  opacity:0; animation:rlUp .5s ease .9s forwards;
+}
+.rl-intro-skip:hover, .rl-intro-skip:focus-visible{ color:var(--off, #e9e4de); border-color:var(--red, #d81e1e); }
+
+/* depois da abertura: o cartão de login "chega" em vez de só aparecer */
+body.intro-done #usernameOverlay:not(.hidden) .modal-card{ animation:rlCardIn .6s cubic-bezier(.2,.8,.2,1) both; }
+body.intro-done #usernameOverlay:not(.hidden) .terminal-bar{ animation:rlBar .5s steps(2) .1s both; }
+
+@keyframes rlIn{ to{ opacity:1; } }
+@keyframes rlLine{ to{ transform:scaleX(1); } }
+@keyframes rlUp{ to{ opacity:1; transform:none; } }
+@keyframes rlLineIn{ to{ opacity:1; transform:none; } }
+@keyframes rlBlink{ 50%{ opacity:0; } }
+@keyframes rlFlip{
+  0%  { opacity:0; transform:scaleX(-1) translateX(0); }
+  25% { opacity:1; transform:scaleX(-1); }
+  55% { opacity:1; transform:scaleX(-1); }
+  62% { opacity:1; transform:scaleX(.2) skewX(-8deg); }
+  72% { opacity:1; transform:scaleX(1.05) translateX(-4px); }
+  80% { transform:scaleX(1) translateX(3px); }
+  100%{ opacity:1; transform:none; }
+}
+@keyframes rlGlitchA{
+  0%,100%{ opacity:0; transform:none; }
+  15%{ opacity:.8; transform:translate(-5px,-1px); }
+  30%{ opacity:0; }
+  55%{ opacity:.7; transform:translate(4px,1px); }
+  70%{ opacity:0; }
+}
+@keyframes rlGlitchB{
+  0%,100%{ opacity:0; transform:none; }
+  20%{ opacity:.6; transform:translate(5px,1px); }
+  40%{ opacity:0; }
+  65%{ opacity:.55; transform:translate(-3px,0); }
+  80%{ opacity:0; }
+}
+@keyframes rlCardIn{
+  0%{ opacity:0; transform:translateY(18px) scale(.985); }
+  100%{ opacity:1; transform:none; }
+}
+@keyframes rlBar{ 0%{ opacity:0; } 50%{ opacity:.4; } 100%{ opacity:1; } }
+
+/* quem pediu menos movimento: tudo aparece parado e some rápido */
+@media (prefers-reduced-motion: reduce){
+  .rl-intro-line{ animation:none; transform:none; }
+  .rl-intro-title{ animation:rlIn .4s ease .1s forwards; transform:none; }
+  .rl-intro-title::before, .rl-intro-title::after{ display:none; }
+  .rl-intro-sub, .rl-intro-term p, .rl-intro-skip{ animation:rlUp .4s ease .2s forwards; transform:none; }
+  .rl-cur{ animation:none; }
+  body.intro-done #usernameOverlay:not(.hidden) .modal-card,
+  body.intro-done #usernameOverlay:not(.hidden) .terminal-bar{ animation:none; }
+}

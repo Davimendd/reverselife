@@ -9,6 +9,7 @@ Site de apoio a mesas de RPG de terror: campanhas com fichas de personagem, inve
 - `firebase-config.js` — onde você cola as credenciais do seu Firebase
 - `firebase-core.js` — inicialização compartilhada do Firebase (Firestore + Storage)
 - `identity.js` — login, criar conta e sessão (Firebase Authentication)
+- `intro.css`, `intro.js` — abertura curta com a identidade do Reverse Life, antes do formulário de login
 - `rules.js` — regras puras do jogo: atributos, estados do corpo, sangramento, testes de D20 e ervas
 - `dice-data.js` — tabelas do D6, compartilhadas entre o dado global e o das campanhas
 - `sound.js` — efeitos sonoros sintetizados (sem arquivos de áudio)
@@ -98,6 +99,16 @@ Passo a passo:
 7. Hospede os arquivos em qualquer lugar que sirva HTML estático (Firebase Hosting, Vercel, Netlify, GitHub Pages etc.) ou rode localmente com um servidor.
 
 Assim que as credenciais forem preenchidas, o site detecta automaticamente e passa a usar o Firestore — o rodapé do site mostra "modo: online (Firebase)" quando isso acontece.
+
+## Abertura (antes do login)
+
+Ao abrir o site sem estar logado, aparece uma abertura de ~3 segundos: um fio vermelho se abre, o nome **REVERSE LIFE** nasce espelhado e "vira" do lado certo com um glitch, e três linhas de terminal ("sorte: invertida"…) aparecem antes do cartão de login chegar.
+
+- **Pular:** clique/toque em qualquer lugar, ou Enter / Espaço / Esc.
+- **Uma vez por sessão:** depois de vista, não aparece de novo até fechar o navegador/app (dá pra mudar em `intro.js`).
+- **Quem já está logado** não perde tempo: se a sessão é restaurada durante a abertura, ela some em ~0,2 s.
+- **Leve:** só CSS com `transform`/`opacity`, sem imagens, canvas ou som; o elemento é removido do DOM ao terminar. Respeita "reduzir movimento" do sistema (vira um fade rápido).
+- **Ajustes:** duração em `INTRO_MS` (`intro.js`); atrasos e cores em `intro.css`.
 
 ## Login e contas
 

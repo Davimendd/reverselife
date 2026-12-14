@@ -22,8 +22,27 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="design-system.css">
+<link rel="stylesheet" href="intro.css">
+<!-- abertura: já viu nesta sessão? então nem desenha (evita piscar) -->
+<script>try{var d=document.documentElement;if(sessionStorage.getItem("rl_intro_seen")==="1")d.classList.add("rl-no-intro");else d.classList.add("rl-intro-on");}catch(e){document.documentElement.classList.add("rl-intro-on");}setTimeout(function(){document.documentElement.classList.remove("rl-intro-on");},6000);</script>
+<noscript><style>.rl-intro{display:none}html.rl-intro-on #usernameOverlay{visibility:visible}</style></noscript>
 </head>
 <body>
+
+<!-- ===================== abertura (antes do login) ===================== -->
+<div class="rl-intro" id="rlIntro" role="presentation">
+  <div class="rl-intro-stage">
+    <div class="rl-intro-line"></div>
+    <h1 class="rl-intro-title" data-text="REVERSE LIFE">REVERSE LIFE</h1>
+    <p class="rl-intro-sub">protocolo de sorte invertida</p>
+    <div class="rl-intro-term">
+      <p>&gt; conectando ao terminal…</p>
+      <p>&gt; sorte: <b>invertida</b></p>
+      <p>&gt; bem-vindo, sobrevivente<i class="rl-cur"></i></p>
+    </div>
+  </div>
+  <button class="rl-intro-skip" type="button" id="rlIntroSkip">pular ▸</button>
+</div>
 
 
 <div class="scanlines" aria-hidden="true"></div>
@@ -436,6 +455,7 @@
 
 </div>
 
+<script src="intro.js" defer></script>
 <script type="module" src="app.js"></script>
 <script type="module" src="campaigns.js"></script>
 <script src="pwa.js"></script>
