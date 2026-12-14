@@ -62,8 +62,6 @@ function showModal(tab = "login"){
 
 function hideModal(){
   overlay.classList.add("hidden");
-  window.__rlAuthOk = true;                                  // a abertura (intro.js) usa isso pra sair da frente
-  window.dispatchEvent(new CustomEvent("rl:auth-ok"));
 }
 
 authTabs.addEventListener("click", (ev) => {
@@ -366,7 +364,6 @@ logoutBtn.addEventListener("click", async () => {
     console.error("Falha ao sair:", err);
   }
   currentUser = null;
-  window.__rlAuthOk = false;
   refreshHeader();
 });
 

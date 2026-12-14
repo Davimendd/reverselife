@@ -102,17 +102,16 @@ Assim que as credenciais forem preenchidas, o site detecta automaticamente e pas
 
 ## Abertura (antes do login)
 
-Ao abrir o site sem estar logado, aparece uma abertura de ~4–5 segundos com som:
+Toda vez que o site é aberto — **inclusive para quem já está logado** — aparece uma abertura de ~4–5 segundos com som (o login/sessão carrega por baixo enquanto ela toca):
 
 1. **Toque para entrar** — o navegador só libera áudio depois de um toque, então a abertura começa numa tela escura com "toque para entrar" (ou "entrar sem som").
 2. Um zumbido grave cresce e o **D20 3D** (o mesmo dado das campanhas) rola e **cai no 1**, o pior resultado, com o alarme de terminal (o mesmo da Morte Instantânea) e um batimento cardíaco.
 3. O dado sobe e some; o nome **REVERSE LIFE** nasce espelhado e "vira" do lado certo com glitch e estática sonora.
 4. Aparecem "protocolo de sorte invertida" e três linhas de terminal ("sorte: invertida"…), e o cartão de login chega.
 
-- **Pular:** clique/toque em qualquer lugar, ou Enter / Espaço / Esc (na tela de "toque para entrar", Enter/Espaço entram com som e Esc entra sem som).
+- **Pular:** (só quando a pessoa quiser) clique/toque em qualquer lugar, ou Enter / Espaço / Esc (na tela de "toque para entrar", Enter/Espaço entram com som e Esc entra sem som).
 - **"Entrar sem som"** silencia só a abertura; não muda o botão 🔊 do topo. Se o som já está desligado no site, a tela de "toque para entrar" nem aparece.
-- **Uma vez por sessão:** depois de vista, não aparece de novo até fechar o navegador/app.
-- **Quem já está logado** não perde tempo: se a sessão é restaurada durante a abertura, ela some em ~0,2 s (a tela de "toque" só aparece depois de ~0,45 s, então nem chega a ser vista).
+- **Quem já está logado** também vê a abertura; ao terminar, cai direto no site (sem formulário).
 - **Leve:** animações só de `transform`/`opacity`, sem imagens nem arquivos de áudio (os sons são sintetizados no `sound.js`); `sound.js` e `dice3d.js` carregam em segundo plano enquanto a pessoa lê a tela inicial. Se algum falhar, a abertura segue sem ele. O elemento é removido do DOM ao terminar.
 - **Reduzir movimento** (configuração do sistema): sem tela de toque, sem dado e sem som, só um fade rápido (~1,5 s).
 - **Ajustes:** o roteiro e os tempos ficam em `intro.js` (funções `goTitle`, `onLand`, `playDie`; duração do dado em `duration: 1400`); visual em `intro.css`; os sons novos (`playIntroDrone`, `playHeartbeat`, `playIntroGlitch`) ficam no fim do `sound.js`. Para trocar a rolagem para outro número, mude `ctl.roll([1], ...)` e o texto "1 — o pior resultado" no `index.html`.

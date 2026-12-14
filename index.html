@@ -23,8 +23,8 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="design-system.css">
 <link rel="stylesheet" href="intro.css">
-<!-- abertura: já viu nesta sessão? então nem desenha (evita piscar) -->
-<script>try{var d=document.documentElement;if(sessionStorage.getItem("rl_intro_seen")==="1")d.classList.add("rl-no-intro");else d.classList.add("rl-intro-on");}catch(e){document.documentElement.classList.add("rl-intro-on");}window.__rlIntroTimer=setTimeout(function(){document.documentElement.classList.remove("rl-intro-on");},6000);</script>
+<!-- abertura: esconde o formulário por baixo desde o primeiro frame (evita piscar) -->
+<script>document.documentElement.classList.add("rl-intro-on");window.__rlIntroTimer=setTimeout(function(){document.documentElement.classList.remove("rl-intro-on");},6000);</script>
 <noscript><style>.rl-intro{display:none}html.rl-intro-on #usernameOverlay{visibility:visible}</style></noscript>
 </head>
 <body>

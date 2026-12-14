@@ -6,14 +6,13 @@
 //   → alarme + batimento → o título vira do lado certo (glitch)
 //   → "sorte: invertida" → login
 //
-// - roda uma vez por sessão do navegador (sessionStorage)
+// - roda SEMPRE que o site é aberto, inclusive para quem já está logado
+//   (o login/sessão carrega por baixo enquanto ela toca)
 // - pode ser pulada: clique/toque, Enter, Espaço ou Esc
 // - a tela "toque para entrar" existe porque o navegador só libera
 //   áudio depois de um toque; "entrar sem som" silencia só a abertura
 //   (não mexe no botão 🔊 do site). Se o som já está desligado no
 //   site, ou o sistema pede menos movimento, ela nem aparece
-// - se a sessão do usuário for restaurada enquanto roda (ele já
-//   estava logado), some rápido, sem atrapalhar
 // - ao terminar, remove o elemento do DOM (zero custo depois)
 // ============================================================
 (function(){
@@ -22,12 +21,6 @@
   const root = document.documentElement;
   const el = document.getElementById("rlIntro");
   if (!el) return;
-
-  const seen = () => { try { return sessionStorage.getItem("rl_intro_seen") === "1"; } catch { return false; } };
-  const markSeen = () => { try { sessionStorage.setItem("rl_intro_seen", "1"); } catch {} };
-
-  // já viu nesta sessão ou a conta já foi restaurada antes de este script rodar
-  if (seen() || window.__rlAuthOk) { clearTimeout(window.__rlIntroTimer); el.remove(); root.classList.remove("rl-intro-on"); return; }
 
   // o JS carregou: desliga as redes de segurança de CSS/HTML (quem manda agora é este script)
   clearTimeout(window.__rlIntroTimer);
@@ -65,7 +58,6 @@
     done = true;
     state = "done";
     timers.forEach(clearTimeout);
-    markSeen();
     document.removeEventListener("keydown", onKey, true);
     if (stopDrone) { try { stopDrone(); } catch {} }
     el.classList.add("out");
@@ -157,9 +149,6 @@
     }
   }
   document.addEventListener("keydown", onKey, true);
-
-  // a conta já estava logada: sai da frente depressa
-  window.addEventListener("rl:auth-ok", () => finish(true), { once: true });
 
   // ---------- começo ----------
   if (siteMuted || reduced) {

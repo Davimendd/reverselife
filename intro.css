@@ -11,9 +11,6 @@
    (dice3d.js); tudo é removido do DOM quando termina.
    ============================================================ */
 
-/* já viu nesta sessão (marcado por um script minúsculo no <head>) → nem aparece */
-.rl-no-intro .rl-intro{ display:none; }
-
 /* enquanto a abertura roda: sem rolagem e o formulário fica escondido por baixo */
 html.rl-intro-on, html.rl-intro-on body{ overflow:hidden; }
 html.rl-intro-on #usernameOverlay{ visibility:hidden; transition:none; }
@@ -58,7 +55,7 @@ html.rl-intro-on #usernameOverlay{ visibility:hidden; transition:none; }
   position:absolute; inset:0; z-index:3;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;
   text-align:center; padding:20px;
-  opacity:0; animation:rlIn .6s ease .45s forwards;   /* atraso: quem já está logado nunca chega a vê-la */
+  opacity:0; animation:rlIn .6s ease .45s forwards;   /* atraso: a tela fica um instante só preta */
 }
 .rl-intro:not(.is-gate) .rl-intro-gate{ display:none; }
 .rl-gate-brand{
