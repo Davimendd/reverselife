@@ -9,7 +9,7 @@ Site de apoio a mesas de RPG de terror: campanhas com fichas de personagem, inve
 - `firebase-config.js` — onde você cola as credenciais do seu Firebase
 - `firebase-core.js` — inicialização compartilhada do Firebase (Firestore + Storage)
 - `identity.js` — login, criar conta e sessão (Firebase Authentication)
-- `intro.css`, `intro.js` — abertura curta com a identidade do Reverse Life, antes do formulário de login
+- `intro.css`, `intro.js` — abertura com som e D20 antes do formulário de login (usa `sound.js` e `dice3d.js`)
 - `rules.js` — regras puras do jogo: atributos, estados do corpo, sangramento, testes de D20 e ervas
 - `dice-data.js` — tabelas do D6, compartilhadas entre o dado global e o das campanhas
 - `sound.js` — efeitos sonoros sintetizados (sem arquivos de áudio)
@@ -102,13 +102,20 @@ Assim que as credenciais forem preenchidas, o site detecta automaticamente e pas
 
 ## Abertura (antes do login)
 
-Ao abrir o site sem estar logado, aparece uma abertura de ~3 segundos: um fio vermelho se abre, o nome **REVERSE LIFE** nasce espelhado e "vira" do lado certo com um glitch, e três linhas de terminal ("sorte: invertida"…) aparecem antes do cartão de login chegar.
+Ao abrir o site sem estar logado, aparece uma abertura de ~4–5 segundos com som:
 
-- **Pular:** clique/toque em qualquer lugar, ou Enter / Espaço / Esc.
-- **Uma vez por sessão:** depois de vista, não aparece de novo até fechar o navegador/app (dá pra mudar em `intro.js`).
-- **Quem já está logado** não perde tempo: se a sessão é restaurada durante a abertura, ela some em ~0,2 s.
-- **Leve:** só CSS com `transform`/`opacity`, sem imagens, canvas ou som; o elemento é removido do DOM ao terminar. Respeita "reduzir movimento" do sistema (vira um fade rápido).
-- **Ajustes:** duração em `INTRO_MS` (`intro.js`); atrasos e cores em `intro.css`.
+1. **Toque para entrar** — o navegador só libera áudio depois de um toque, então a abertura começa numa tela escura com "toque para entrar" (ou "entrar sem som").
+2. Um zumbido grave cresce e o **D20 3D** (o mesmo dado das campanhas) rola e **cai no 1**, o pior resultado, com o alarme de terminal (o mesmo da Morte Instantânea) e um batimento cardíaco.
+3. O dado sobe e some; o nome **REVERSE LIFE** nasce espelhado e "vira" do lado certo com glitch e estática sonora.
+4. Aparecem "protocolo de sorte invertida" e três linhas de terminal ("sorte: invertida"…), e o cartão de login chega.
+
+- **Pular:** clique/toque em qualquer lugar, ou Enter / Espaço / Esc (na tela de "toque para entrar", Enter/Espaço entram com som e Esc entra sem som).
+- **"Entrar sem som"** silencia só a abertura; não muda o botão 🔊 do topo. Se o som já está desligado no site, a tela de "toque para entrar" nem aparece.
+- **Uma vez por sessão:** depois de vista, não aparece de novo até fechar o navegador/app.
+- **Quem já está logado** não perde tempo: se a sessão é restaurada durante a abertura, ela some em ~0,2 s (a tela de "toque" só aparece depois de ~0,45 s, então nem chega a ser vista).
+- **Leve:** animações só de `transform`/`opacity`, sem imagens nem arquivos de áudio (os sons são sintetizados no `sound.js`); `sound.js` e `dice3d.js` carregam em segundo plano enquanto a pessoa lê a tela inicial. Se algum falhar, a abertura segue sem ele. O elemento é removido do DOM ao terminar.
+- **Reduzir movimento** (configuração do sistema): sem tela de toque, sem dado e sem som, só um fade rápido (~1,5 s).
+- **Ajustes:** o roteiro e os tempos ficam em `intro.js` (funções `goTitle`, `onLand`, `playDie`; duração do dado em `duration: 1400`); visual em `intro.css`; os sons novos (`playIntroDrone`, `playHeartbeat`, `playIntroGlitch`) ficam no fim do `sound.js`. Para trocar a rolagem para outro número, mude `ctl.roll([1], ...)` e o texto "1 — o pior resultado" no `index.html`.
 
 ## Login e contas
 

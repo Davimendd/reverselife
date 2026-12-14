@@ -24,13 +24,26 @@
 <link rel="stylesheet" href="design-system.css">
 <link rel="stylesheet" href="intro.css">
 <!-- abertura: já viu nesta sessão? então nem desenha (evita piscar) -->
-<script>try{var d=document.documentElement;if(sessionStorage.getItem("rl_intro_seen")==="1")d.classList.add("rl-no-intro");else d.classList.add("rl-intro-on");}catch(e){document.documentElement.classList.add("rl-intro-on");}setTimeout(function(){document.documentElement.classList.remove("rl-intro-on");},6000);</script>
+<script>try{var d=document.documentElement;if(sessionStorage.getItem("rl_intro_seen")==="1")d.classList.add("rl-no-intro");else d.classList.add("rl-intro-on");}catch(e){document.documentElement.classList.add("rl-intro-on");}window.__rlIntroTimer=setTimeout(function(){document.documentElement.classList.remove("rl-intro-on");},6000);</script>
 <noscript><style>.rl-intro{display:none}html.rl-intro-on #usernameOverlay{visibility:visible}</style></noscript>
 </head>
 <body>
 
 <!-- ===================== abertura (antes do login) ===================== -->
-<div class="rl-intro" id="rlIntro" role="presentation">
+<div class="rl-intro is-gate" id="rlIntro" role="presentation">
+  <!-- 1) toque para entrar (libera o áudio do navegador) -->
+  <div class="rl-intro-gate">
+    <span class="rl-gate-brand">Reverse Life</span>
+    <button class="rl-gate-enter" type="button" id="rlGateEnter">toque para entrar</button>
+    <p class="rl-gate-hint">esta abertura tem som</p>
+    <button class="rl-gate-mute" type="button" id="rlGateMute">entrar sem som</button>
+  </div>
+
+  <!-- 2) o D20 que cai no 1 -->
+  <div class="rl-intro-die" aria-hidden="true"></div>
+  <p class="rl-intro-res" aria-hidden="true">1 &mdash; o pior resultado</p>
+
+  <!-- 3) título e terminal -->
   <div class="rl-intro-stage">
     <div class="rl-intro-line"></div>
     <h1 class="rl-intro-title" data-text="REVERSE LIFE">REVERSE LIFE</h1>
@@ -43,7 +56,6 @@
   </div>
   <button class="rl-intro-skip" type="button" id="rlIntroSkip">pular ▸</button>
 </div>
-
 
 <div class="scanlines" aria-hidden="true"></div>
 <div class="noise" aria-hidden="true"></div>

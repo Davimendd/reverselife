@@ -1,9 +1,14 @@
 /* ============================================================
    REVERSE LIFE — abertura (antes do login)
-   Performance: só anima transform e opacity (compositor/GPU),
-   sem filter/blur/box-shadow animados, sem canvas, sem imagens.
-   O elemento inteiro é removido do DOM quando termina.
-   Para mudar a duração: INTRO_MS em intro.js (e os atrasos abaixo).
+   Fases (classes no #rlIntro, ligadas por intro.js):
+     is-gate    → "toque para entrar" (libera o áudio do navegador)
+     is-playing → começou (fio vermelho + vinheta)
+     p-die      → o D20 aparece e rola
+     p-land     → caiu no 1 (alarme + batimento)
+     p-title    → título vira do lado certo (glitch)
+     p-sub / p-term → subtítulo e linhas de terminal
+   Performance: só anima transform e opacity; o dado é CSS 3D puro
+   (dice3d.js); tudo é removido do DOM quando termina.
    ============================================================ */
 
 /* já viu nesta sessão (marcado por um script minúsculo no <head>) → nem aparece */
@@ -26,10 +31,12 @@ html.rl-intro-on #usernameOverlay{ visibility:hidden; transition:none; }
   user-select:none; -webkit-user-select:none;
 }
 .rl-intro.out{ opacity:0; pointer-events:none; }
+.rl-intro.out.fast{ transition-duration:.2s; }
+
 /* rede de segurança: se o JS não carregar, a abertura se retira sozinha em 6 s */
 .rl-intro{ animation:rlFailsafe 0s linear 6s forwards; }
+.rl-intro.js-ready{ animation:none; }
 @keyframes rlFailsafe{ to{ opacity:0; visibility:hidden; pointer-events:none; } }
-.rl-intro.out.fast{ transition-duration:.2s; }
 
 /* escuridão nas bordas + brilho vermelho baixo (estático, uma camada só) */
 .rl-intro::before{
@@ -37,14 +44,76 @@ html.rl-intro-on #usernameOverlay{ visibility:hidden; transition:none; }
   background:
     radial-gradient(ellipse at 50% 55%, rgba(216,30,30,.16), transparent 55%),
     radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(0,0,0,.85) 100%);
-  opacity:0; animation:rlIn 1.2s ease .2s forwards;
+  opacity:0;
 }
+.rl-intro.is-playing::before{ animation:rlIn 1.2s ease forwards; }
 /* linhas de varredura leves, fixas */
 .rl-intro::after{
   content:""; position:absolute; inset:0; pointer-events:none; opacity:.5;
   background:repeating-linear-gradient(to bottom, rgba(255,255,255,.025) 0 1px, transparent 1px 3px);
 }
 
+/* ---------------- tela "toque para entrar" ---------------- */
+.rl-intro-gate{
+  position:absolute; inset:0; z-index:3;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;
+  text-align:center; padding:20px;
+  opacity:0; animation:rlIn .6s ease .45s forwards;   /* atraso: quem já está logado nunca chega a vê-la */
+}
+.rl-intro:not(.is-gate) .rl-intro-gate{ display:none; }
+.rl-gate-brand{
+  font-family:var(--font-title, 'Oswald', 'Arial Narrow', sans-serif);
+  font-weight:600; font-size:clamp(14px, 4vw, 18px); letter-spacing:.5em; text-indent:.5em; text-transform:uppercase;
+  color:var(--mute, #8a7f7f);
+}
+.rl-gate-enter{
+  position:relative; background:none; border:0; cursor:pointer; color:var(--off, #e9e4de);
+  font-family:var(--font-title, 'Oswald', 'Arial Narrow', sans-serif);
+  font-weight:600; font-size:clamp(18px, 5.2vw, 26px); letter-spacing:.32em; text-indent:.32em; text-transform:uppercase;
+  padding:18px 26px;
+  animation:rlPulse 2.2s ease-in-out infinite;
+}
+.rl-gate-enter::before, .rl-gate-enter::after{      /* colchetes vermelhos */
+  content:""; position:absolute; top:0; bottom:0; width:12px; border:1px solid var(--red, #d81e1e);
+}
+.rl-gate-enter::before{ left:0; border-right:0; }
+.rl-gate-enter::after{ right:0; border-left:0; }
+.rl-gate-hint{
+  margin:0; font-family:var(--font-read, 'IBM Plex Sans', system-ui, sans-serif);
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--mute, #8a7f7f);
+}
+.rl-gate-mute{
+  background:none; border:0; cursor:pointer; padding:8px 10px;
+  font:inherit; font-family:var(--font-read, 'IBM Plex Sans', system-ui, sans-serif);
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--mute, #8a7f7f); text-decoration:underline; text-underline-offset:4px;
+}
+.rl-gate-mute:hover, .rl-gate-mute:focus-visible{ color:var(--off, #e9e4de); }
+@keyframes rlPulse{ 0%,100%{ opacity:.55; } 50%{ opacity:1; } }
+
+/* ---------------- dado D20 (dice3d.js) ---------------- */
+.rl-intro-die{
+  position:absolute; inset:0; z-index:1;
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; pointer-events:none;
+  transition:opacity .35s ease, transform .7s cubic-bezier(.4,0,.2,1);
+}
+.rl-intro.p-die .rl-intro-die{ opacity:1; }
+.rl-intro.p-title .rl-intro-die{ opacity:0; transform:translateY(-44px) scale(.72); }
+.rl-intro-die .d3-stage{ margin:0; }
+.rl-intro .d3-die{ scale:1.3; }
+.rl-intro-res{
+  position:absolute; left:0; right:0; top:calc(50% + 126px);
+  text-align:center; z-index:2; pointer-events:none;
+  font-family:var(--font-title, 'Oswald', 'Arial Narrow', sans-serif);
+  font-weight:600; font-size:clamp(13px, 3.6vw, 16px); letter-spacing:.3em; text-indent:.3em; text-transform:uppercase;
+  color:var(--red-bright, #ff2e2e); text-shadow:0 0 14px rgba(255,46,46,.55);
+  opacity:0; transition:opacity .25s ease;
+}
+.rl-intro.p-land .rl-intro-res{ opacity:1; }
+.rl-intro.p-title .rl-intro-res{ opacity:0; }
+
+/* ---------------- título e terminal ---------------- */
 .rl-intro-stage{
   position:relative; z-index:1; width:min(720px, 100%);
   display:flex; flex-direction:column; align-items:center; text-align:center;
@@ -54,9 +123,9 @@ html.rl-intro-on #usernameOverlay{ visibility:hidden; transition:none; }
 .rl-intro-line{
   width:100%; max-width:420px; height:1px; margin-bottom:22px;
   background:linear-gradient(90deg, transparent, var(--red-bright, #ff2e2e), transparent);
-  transform:scaleX(0); transform-origin:center;
-  animation:rlLine .7s cubic-bezier(.2,.8,.2,1) .15s forwards;
+  transform:scaleX(0); transform-origin:center; opacity:0;
 }
+.rl-intro.p-title .rl-intro-line{ animation:rlLine .7s cubic-bezier(.2,.8,.2,1) forwards; }
 
 /* título: nasce espelhado ("reverse") e vira do lado certo com um tremor de glitch */
 .rl-intro-title{
@@ -68,15 +137,16 @@ html.rl-intro-on #usernameOverlay{ visibility:hidden; transition:none; }
   color:var(--off, #e9e4de);
   text-shadow:0 0 22px rgba(216,30,30,.45);
   opacity:0; transform:scaleX(-1);
-  animation:rlFlip .95s cubic-bezier(.2,.9,.2,1) .5s forwards;
-  will-change:transform, opacity;
 }
+.rl-intro.p-title .rl-intro-title{ animation:rlFlip .95s cubic-bezier(.2,.9,.2,1) forwards; will-change:transform, opacity; }
 .rl-intro-title::before, .rl-intro-title::after{
   content:attr(data-text); position:absolute; left:0; top:0; width:100%;
   opacity:0; pointer-events:none;
 }
-.rl-intro-title::before{ color:var(--red-bright, #ff2e2e); clip-path:inset(0 0 58% 0); animation:rlGlitchA .9s steps(1) 1.15s 1 both; }
-.rl-intro-title::after{ color:#2fd3ff; mix-blend-mode:screen; clip-path:inset(56% 0 0 0); animation:rlGlitchB .9s steps(1) 1.2s 1 both; }
+.rl-intro-title::before{ color:var(--red-bright, #ff2e2e); clip-path:inset(0 0 58% 0); }
+.rl-intro-title::after{ color:#2fd3ff; mix-blend-mode:screen; clip-path:inset(56% 0 0 0); }
+.rl-intro.p-title .rl-intro-title::before{ animation:rlGlitchA .9s steps(1) .55s 1 both; }
+.rl-intro.p-title .rl-intro-title::after{ animation:rlGlitchB .9s steps(1) .6s 1 both; }
 
 .rl-intro-sub{
   margin:14px 0 0;
@@ -84,8 +154,8 @@ html.rl-intro-on #usernameOverlay{ visibility:hidden; transition:none; }
   font-size:clamp(11px, 2.9vw, 14px); letter-spacing:.32em; text-transform:uppercase;
   color:var(--mute, #8a7f7f);
   opacity:0; transform:translateY(6px);
-  animation:rlUp .6s ease 1.25s forwards;
 }
+.rl-intro.p-sub .rl-intro-sub{ animation:rlUp .6s ease forwards; }
 
 /* linhas de terminal, uma por vez */
 .rl-intro-term{
@@ -94,10 +164,10 @@ html.rl-intro-on #usernameOverlay{ visibility:hidden; transition:none; }
   font-size:clamp(12px, 3.2vw, 13px); line-height:1.9; letter-spacing:.04em;
   color:var(--mute, #8a7f7f);
 }
-.rl-intro-term p{ margin:0; opacity:0; transform:translateX(-6px); animation:rlLineIn .35s ease forwards; }
-.rl-intro-term p:nth-child(1){ animation-delay:1.45s; }
-.rl-intro-term p:nth-child(2){ animation-delay:1.8s; }
-.rl-intro-term p:nth-child(3){ animation-delay:2.15s; color:var(--off, #e9e4de); }
+.rl-intro-term p{ margin:0; opacity:0; transform:translateX(-6px); }
+.rl-intro.p-term .rl-intro-term p{ animation:rlLineIn .35s ease forwards; }
+.rl-intro.p-term .rl-intro-term p:nth-child(2){ animation-delay:.3s; }
+.rl-intro.p-term .rl-intro-term p:nth-child(3){ animation-delay:.6s; color:var(--off, #e9e4de); }
 .rl-intro-term b{ color:var(--red-bright, #ff2e2e); font-weight:600; }
 .rl-cur{
   display:inline-block; width:.55em; height:1em; margin-left:3px; vertical-align:-.12em;
@@ -106,12 +176,13 @@ html.rl-intro-on #usernameOverlay{ visibility:hidden; transition:none; }
 }
 
 .rl-intro-skip{
-  position:absolute; z-index:2; right:max(16px, env(safe-area-inset-right)); bottom:max(16px, env(safe-area-inset-bottom));
+  position:absolute; z-index:4; right:max(16px, env(safe-area-inset-right)); bottom:max(16px, env(safe-area-inset-bottom));
   background:none; border:1px solid rgba(138,127,127,.35); color:var(--mute, #8a7f7f);
   font:inherit; font-size:11px; letter-spacing:.2em; text-transform:uppercase;
   padding:8px 12px; cursor:pointer;
-  opacity:0; animation:rlUp .5s ease .9s forwards;
+  opacity:0;
 }
+.rl-intro.is-playing .rl-intro-skip{ animation:rlIn .5s ease .6s forwards; }
 .rl-intro-skip:hover, .rl-intro-skip:focus-visible{ color:var(--off, #e9e4de); border-color:var(--red, #d81e1e); }
 
 /* depois da abertura: o cartão de login "chega" em vez de só aparecer */
@@ -119,7 +190,7 @@ body.intro-done #usernameOverlay:not(.hidden) .modal-card{ animation:rlCardIn .6
 body.intro-done #usernameOverlay:not(.hidden) .terminal-bar{ animation:rlBar .5s steps(2) .1s both; }
 
 @keyframes rlIn{ to{ opacity:1; } }
-@keyframes rlLine{ to{ transform:scaleX(1); } }
+@keyframes rlLine{ to{ transform:scaleX(1); opacity:1; } }
 @keyframes rlUp{ to{ opacity:1; transform:none; } }
 @keyframes rlLineIn{ to{ opacity:1; transform:none; } }
 @keyframes rlBlink{ 50%{ opacity:0; } }
@@ -152,12 +223,22 @@ body.intro-done #usernameOverlay:not(.hidden) .terminal-bar{ animation:rlBar .5s
 }
 @keyframes rlBar{ 0%{ opacity:0; } 50%{ opacity:.4; } 100%{ opacity:1; } }
 
-/* quem pediu menos movimento: tudo aparece parado e some rápido */
+@media (max-width:640px){
+  .rl-intro .d3-die{ scale:1.05; }
+  .rl-intro-res{ top:calc(50% + 104px); }
+}
+@media (max-height:520px){
+  .rl-intro .d3-die{ scale:.9; }
+  .rl-intro-res{ top:calc(50% + 86px); }
+}
+
+/* quem pediu menos movimento: sem dado, tudo aparece parado e some rápido */
 @media (prefers-reduced-motion: reduce){
-  .rl-intro-line{ animation:none; transform:none; }
-  .rl-intro-title{ animation:rlIn .4s ease .1s forwards; transform:none; }
+  .rl-intro-die, .rl-intro-res, .rl-intro-gate{ display:none; }
+  .rl-intro-line{ animation:none !important; transform:none; opacity:1; }
+  .rl-intro.p-title .rl-intro-title{ animation:rlIn .4s ease forwards; transform:none; }
   .rl-intro-title::before, .rl-intro-title::after{ display:none; }
-  .rl-intro-sub, .rl-intro-term p, .rl-intro-skip{ animation:rlUp .4s ease .2s forwards; transform:none; }
+  .rl-intro.p-sub .rl-intro-sub, .rl-intro.p-term .rl-intro-term p{ animation:rlUp .4s ease forwards; }
   .rl-cur{ animation:none; }
   body.intro-done #usernameOverlay:not(.hidden) .modal-card,
   body.intro-done #usernameOverlay:not(.hidden) .terminal-bar{ animation:none; }

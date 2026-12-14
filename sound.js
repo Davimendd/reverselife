@@ -6,6 +6,7 @@
 
 let audioCtx = null;
 let muted = localStorage.getItem("rl_muted") === "1";
+let hush = false;   // silêncio temporário (ex.: "entrar sem som" na abertura) — não mexe na preferência salva
 
 function ctx(){
   if (!audioCtx) {
@@ -16,6 +17,16 @@ function ctx(){
     audioCtx.resume();
   }
   return audioCtx;
+}
+
+export function hushAudio(value){
+  hush = !!value;
+}
+
+// cria/retoma o contexto de áudio — precisa ser chamado dentro de um toque/clique do usuário
+export function unlockAudio(){
+  if (muted || hush) return false;
+  try { ctx(); return true; } catch { return false; }
 }
 
 export function isMuted(){
@@ -30,7 +41,7 @@ export function setMuted(value){
 // pequeno "clique" seco, tipo dado batendo na mesa — chamado
 // repetidas vezes durante a animação de rolagem.
 export function playDiceTick(){
-  if (muted) return;
+  if (muted || hush) return;
   const c = ctx();
   const now = c.currentTime;
 
@@ -61,7 +72,7 @@ export function playDiceTick(){
 
 // dado assentando na mesa: batida seca e grave + um estalo curto
 export function playDiceLand(){
-  if (muted) return;
+  if (muted || hush) return;
   const c = ctx();
   const now = c.currentTime;
   tone(c, now, { f: 170, to: 55, dur: 0.16, g: 0.22 });
@@ -71,7 +82,7 @@ export function playDiceLand(){
 // alarme de terminal: dois bipes graves seguidos de um agudo curto,
 // disparado quando o resultado é o pior possível (🔴).
 export function playDeathAlert(){
-  if (muted) return;
+  if (muted || hush) return;
   const c = ctx();
   const now = c.currentTime;
 
@@ -211,7 +222,7 @@ const GOD_SFX = {
 
 // som do poder de um deus; big = ultimate (mais grave e longo, com um estrondo no fim)
 export function playGodSfx(godId, big = false){
-  if (muted) return;
+  if (muted || hush) return;
   const c = ctx();
   const now = c.currentTime;
   const [fam, pitch] = GOD_SFX[godId] || ["chime", 1];
@@ -224,7 +235,7 @@ export function playGodSfx(godId, big = false){
 
 // 20 natural: arpejo cintilante subindo + batida grave
 export function playCritSfx(){
-  if (muted) return;
+  if (muted || hush) return;
   const c = ctx();
   const now = c.currentTime;
   [660, 880, 1175, 1568, 2093].forEach((f, i) => tone(c, now, { f, dur: 0.35, g: 0.1, delay: i * 0.06 }));
@@ -238,7 +249,7 @@ export function playCritSfx(){
 
 // canhão que anuncia a morte de um tributo: estrondo grave, eco e um sino distante
 export function playCannon(){
-  if (muted) return;
+  if (muted || hush) return;
   const c = ctx();
   const now = c.currentTime;
   [0, 0.95].forEach((d, i) => {
@@ -252,7 +263,7 @@ export function playCannon(){
 
 // paraquedas de patrocinador: assobio suave descendo e dois sininhos prateados
 export function playParachute(){
-  if (muted) return;
+  if (muted || hush) return;
   const c = ctx();
   const now = c.currentTime;
   noise(c, now, 2.2, { type: "bandpass", f: 2600, to: 500, g: 0.06, shape: "swell", q: 0.8 });
@@ -261,7 +272,7 @@ export function playParachute(){
 
 // ambiente curto de cada evento da arena (3 a 4 s, bem baixinho)
 export function playEventAmbient(id){
-  if (muted) return;
+  if (muted || hush) return;
   const c = ctx();
   const now = c.currentTime;
   switch (id) {
@@ -296,7 +307,7 @@ export function playEventAmbient(id){
 
 // fanfarra curta de abertura da arena (metais sintetizados, bem suave)
 export function playFanfare(){
-  if (muted) return;
+  if (muted || hush) return;
   const c = ctx();
   const now = c.currentTime;
   [[392, 0, 0.35], [392, 0.4, 0.2], [523, 0.65, 0.35], [659, 1.05, 0.9], [784, 1.05, 0.9]].forEach(([f, d, dur]) => {
@@ -304,4 +315,74 @@ export function playFanfare(){
     tone(c, now, { type: "triangle", f: f / 2, dur, g: 0.05, delay: d });
   });
   noise(c, now, 0.5, { type: "lowpass", f: 400, to: 60, g: 0.12 });
+}
+
+
+// ============================================================
+// SONS DA ABERTURA (tela de entrada) — também sintetizados
+// ============================================================
+
+// zumbido grave que cresce devagar; devolve uma função stop() que o apaga com fade
+export function playIntroDrone(){
+  if (muted || hush) return () => {};
+  const c = ctx();
+  const now = c.currentTime;
+  const out = c.createGain();
+  out.gain.setValueAtTime(0.0001, now);
+  out.gain.exponentialRampToValueAtTime(0.15, now + 1.8);
+  out.connect(c.destination);
+
+  const lp = c.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.setValueAtTime(160, now);
+  lp.frequency.exponentialRampToValueAtTime(520, now + 4);
+  lp.connect(out);
+
+  const oscs = [["sawtooth", 55, 0.32], ["sawtooth", 55.8, 0.32], ["sine", 110, 0.45]].map(([type, f, level]) => {
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.value = f;
+    const g = c.createGain();
+    g.gain.value = level;
+    o.connect(g).connect(lp);
+    o.start(now);
+    o.stop(now + 9);       // rede de segurança
+    return o;
+  });
+
+  let stopped = false;
+  return function stop(){
+    if (stopped) return;
+    stopped = true;
+    const t = c.currentTime;
+    out.gain.cancelScheduledValues(t);
+    out.gain.setValueAtTime(Math.max(out.gain.value, 0.0001), t);
+    out.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    oscs.forEach((o) => { try { o.stop(t + 0.7); } catch {} });
+  };
+}
+
+// batimento cardíaco (tum-tum) repetido
+export function playHeartbeat(beats = 3){
+  if (muted || hush) return;
+  const c = ctx();
+  const now = c.currentTime;
+  for (let i = 0; i < beats; i++) {
+    const t = now + i * 0.85;
+    const fade = 1 - i * 0.18;
+    tone(c, t, { f: 64, to: 36, dur: 0.17, g: 0.42 * fade });
+    tone(c, t, { f: 58, to: 34, dur: 0.15, g: 0.3 * fade, delay: 0.19 });
+  }
+}
+
+// estática + varredura: o título "virando" do lado certo
+export function playIntroGlitch(){
+  if (muted || hush) return;
+  const c = ctx();
+  const now = c.currentTime;
+  noise(c, now, 0.55, { type: "highpass", f: 1800, to: 7000, g: 0.14, shape: "swell" });
+  noise(c, now + 0.5, 0.1, { type: "highpass", f: 3500, g: 0.35 });
+  noise(c, now + 0.62, 0.07, { type: "bandpass", f: 2200, q: 3, g: 0.3 });
+  tone(c, now + 0.5, { type: "square", f: 880, to: 110, dur: 0.28, g: 0.05 });
+  tone(c, now + 0.5, { f: 50, to: 30, dur: 0.6, g: 0.3 });
 }
