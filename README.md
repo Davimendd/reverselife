@@ -510,7 +510,7 @@ Seção própria no fim da página da campanha, só existe com o sistema Percy J
 
 ### Jogos Vorazes — tela de entrada
 
-Ao abrir uma campanha com o sistema ligado, aparece uma tela cheia antes das fichas: emblema, título "Jogos Vorazes", nome da campanha, o **distrito do jogador** (selo, nome da ficha, setor e passiva; vários tributos são listados), a frase "Que a sorte esteja sempre a seu favor." e o botão **ENTRAR NA ARENA** (também fecha com clique em qualquer lugar, Enter ou Esc). O narrador sem ficha vê "Narrador da arena" com a contagem de tributos vivos; quem não tem ficha vê um convite para criar a sua. A fanfarra é sintetizada e a tela respeita "movimento reduzido". Aparece toda vez que a campanha é aberta pela lista.
+_(A antiga tela cheia de entrada na arena — emblema, "Jogos Vorazes", distrito e fanfarra — foi removida: a campanha agora abre direto nas fichas.)_
 
 ### Jogos Vorazes — mapa da arena (versão interativa)
 

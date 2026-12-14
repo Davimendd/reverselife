@@ -14,7 +14,7 @@ import { setPassivesActive, maxExtra } from "./rules.js";
 import { initEmojiIcons, iconDataUri } from "./emoji-icons.js";
 import { hungerSeal, hungerBanner, hungerQuickRow, hungerStatusPanel, initHunger, hungerSections, hungerItemMeta, hungerItemActions, hungerControls, hungerCraftActions, bindHungerCard, mountDistrictBlock, districtHeaderHtml, attrPassiveBadge, catalogPresets } from "./hunger.js";
 import { initArena, setArenaData, resetArenaData, renderArena, refreshMap } from "./hunger-arena.js";
-import { renderCounter, fallenTributeFx, popDamages, showArenaIntro } from "./hunger-fx.js";
+import { renderCounter, fallenTributeFx, popDamages } from "./hunger-fx.js";
 import * as HE from "./hunger-engine.js";
 import { DISTRICT_BY_N } from "./hunger-data.js";
 import { initScene, renderScene } from "./scene.js";
@@ -1255,7 +1255,6 @@ let unsubscribeCharacters = null;
 let unsubscribeHits = null;
 let lastHits = [];
 let unsubscribeMonsters = null;
-let introPendingId = null;      // Jogos Vorazes: tela de entrada aparece no primeiro retrato das fichas
 let unsubscribeArena = null;
 let unsubscribeDrops = null;
 let lastMonsters = [];
@@ -1761,7 +1760,6 @@ function logDamageEvent(oldDamage, newDamage, fullName, max = 100){
 
 function openCampaign(campaign){
   currentCampaign = campaign;
-  introPendingId = campaign.id;
   setPassivesActive(HE.isHungerCampaign(campaign));
   resetArenaData();
   renderCampaignHeader(campaign);
@@ -1807,13 +1805,6 @@ function openCampaign(campaign){
       }
       renderCounter(list, isHunger(currentCampaign));
       refreshMap();
-      if (introPendingId && currentCampaign && introPendingId === currentCampaign.id) {
-        introPendingId = null;
-        if (isHunger(currentCampaign)) {
-          try { showArenaIntro({ campaign: currentCampaign, chars: list, mine: list.filter((c) => isMineForNotify(c)), isNarrator: isCurrentUserCampaignCreator(currentCampaign) }); }
-          catch (e) { console.warn("tela de entrada:", e); }
-        }
-      }
     });
   };
   tryListen();

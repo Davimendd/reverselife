@@ -252,7 +252,7 @@
    7) OUTROS PADRÕES
    =========================================================================== */
 /* círculos de identidade (retratos e selos de distrito) */
-.pc-av, .mp-av, .hg-dist-medal, .hg-banner-seal, .hgi-medal, .hg-seal{ border-radius:var(--r-round); }
+.pc-av, .mp-av, .hg-dist-medal, .hg-banner-seal, .hg-seal{ border-radius:var(--r-round); }
 /* etiquetas "pílula" de contagem/estado mantêm o formato arredondado */
 .hg-count-dots i, .hg-dots i{ border-radius:var(--r-round); }
 /* linhas separadoras tracejadas dos cartões usam a mesma cor da borda */
@@ -294,7 +294,7 @@ button, input, select, textarea{ font-family:inherit; }
 .ei-s{ overflow:visible; pointer-events:none; }
 .ei-s.ei-bad{ color:var(--c-bad); } .ei-s.ei-good{ color:var(--c-good); } .ei-s.ei-warn{ color:var(--c-warn); } .ei-s.ei-info{ color:var(--c-info); } .ei-s.ei-gold{ color:var(--c-highlight); } .ei-s.ei-magic{ color:var(--c-magic); }
 /* ícone sozinho dentro de botões/medalhas: centralizado */
-button > .ei:only-child, .hg-dist-medal > .ei, .hgi-medal > .ei, .hg-banner-seal > .ei, .pc-av > .ei, .mp-av > .ei{ margin:0; vertical-align:middle; }
+button > .ei:only-child, .hg-dist-medal > .ei > .ei, .hg-banner-seal > .ei, .pc-av > .ei, .mp-av > .ei{ margin:0; vertical-align:middle; }
 /* tamanhos grandes (herdam o font-size do contêiner) já saem proporcionais; traço um pouco mais firme */
 .bq-ico .ei > svg, .hg-corn-ico .ei > svg, .hgfx-evalert-card .ico .ei > svg, .hg-alert-ico .ei > svg{ stroke-width:1.6; }
 
