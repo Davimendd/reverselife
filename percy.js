@@ -107,7 +107,7 @@ export function percySections(character){
     return `<section class="sheet-section pz-section">
       ${sectionTitle("shield", "parente divino")}
       <p class="pz-empty">Esta ficha ainda não tem um parente divino.${ctx.isMine(character) ? " Clique em ✎ no topo da ficha para escolher o seu." : " O dono da ficha precisa escolher um."}</p>
-    </section>${drachmasHtml(character)}`;
+    </section>`;
   }
   const pre = (kind, entry) => entryCard(character, kind, entry, writable, now);
   const gift = god.gifts.find((g) => g.id === character.percy.gift);
@@ -118,7 +118,6 @@ export function percySections(character){
         <span class="pz-medal">${god.ico}</span>
         <div><b class="pz-god-name">${esc(god.n)}</b><small>${esc(god.tit)} · ${esc(god.dom)}</small></div>
       </div>
-      <div class="pz-personality"><span class="trait-chip-label">${icon("user")} personalidade</span><p>${esc(character.personality || "—")}</p></div>
     </section>
     <section class="sheet-section pz-section">
       ${sectionTitle("vigor", "poderes")}
@@ -133,9 +132,16 @@ export function percySections(character){
       <div class="pz-acts pz-punch"><div class="pz-act-row"><button class="pz-act" data-pact="punch|punch|punch" ${writable ? "" : "disabled"}>👊 Soco<small>1d4 + Força</small></button></div>
       <span class="pz-hint">armas, armaduras e objetos mágicos ficam no inventário.</span></div>
     </section>
-    ${fxChips(character, writable, now) ? `<section class="sheet-section pz-section">${sectionTitle("activity", "efeitos ativos")}${fxChips(character, writable, now)}</section>` : ""}
-    ${drachmasHtml(character)}`;
+    ${fxChips(character, writable, now) ? `<section class="sheet-section pz-section">${sectionTitle("activity", "efeitos ativos")}${fxChips(character, writable, now)}</section>` : ""}`;
 }
+
+// personalidade: vai na aba Perfil da ficha
+export function percyPersonality(character){
+  return `<div class="pz-personality"><span class="trait-chip-label">${icon("user")} personalidade</span><p>${esc(character.personality || "—")}</p></div>`;
+}
+
+// dracmas de ouro: vão na aba Resumo da ficha
+export function percyDrachmas(character){ return drachmasHtml(character); }
 
 function drachmasHtml(character){
   const n = character.drachmas || 0;

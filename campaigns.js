@@ -18,7 +18,7 @@ import { renderCounter, fallenTributeFx, popDamages } from "./hunger-fx.js";
 import * as HE from "./hunger-engine.js";
 import { DISTRICT_BY_N } from "./hunger-data.js";
 import { initScene, renderScene } from "./scene.js";
-import { initPercy, isPercy, isHunger, combatOn, percySections, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
+import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
 
 // ------------------------------------------------------------
 // categorias de item de inventário
@@ -2683,6 +2683,7 @@ function renderCharacterCard(character){
         </section>
       ` : ""}
 
+      ${percyOn ? percyDrachmas(character) : ""}
       </div>
 
       ${combatMode ? `<div class="sheet-pane" role="tabpanel" ${sheetPaneAttr("sistema")}>
@@ -2692,8 +2693,8 @@ function renderCharacterCard(character){
 
       <div class="sheet-pane" role="tabpanel" ${sheetPaneAttr("perfil")}>
       <section class="sheet-section">
-        ${sectionTitle("user", percyOn ? "ferimentos" : "perfil")}
-        ${percyOn ? "" : `<div class="character-traits">
+        ${sectionTitle("user", "perfil")}
+        ${percyOn ? percyPersonality(character) : `<div class="character-traits">
           <div class="trait-chip trait-strength">
             <span class="trait-chip-label">${icon("shield")} ${hgOn ? "talento na arena" : "ponto forte"}</span>
             <span class="trait-chip-value">${escapeHtml(character.strength || "—")}</span>
