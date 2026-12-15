@@ -6,6 +6,7 @@
 //
 // Ação (act):   l rótulo · t atributo do teste · dmg dados de dano · dt tipo do dano
 //   melee/ranged (arma) · attr atributo da arma · foe nº de alvos inimigos · ally nº de aliados
+//   def atributo usado na defesa automática contra este poder (padrão: rs.a ou Agilidade)
 //   self (o conjurador pode ser alvo da cura/efeito de aliado; conta no limite de 'ally') · heal dados de cura · healS cura própria
 //   stopBleed · rs {a: atributo de resistência, vs: "dc" (Normal 10+) | "c" (contra o teste do conjurador), ca}
 //   apAlways efeitos em todos os alvos inimigos, mesmo que resistam

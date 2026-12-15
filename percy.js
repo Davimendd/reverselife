@@ -365,9 +365,14 @@ export function openAction(character, kind, entryId, actId){
   const now = Date.now();
   const insane = !!ctx.campaign().sanityEnabled && isInsane(character);
   const bonus = act.t ? (insane ? 0 : EN.effAttr(character, act.t, now)) + (act.tb || 0) + (act.dmg || act.melee || act.ranged ? EN.fxMod(character, "ataque", now) : 0) : 0;
+  const autoDodge = isPercy(ctx.campaign()) && !!act.foe;
+  const attackAttr = (act.rs && act.rs.vs === "c" && act.rs.ca) || act.t || act.attr || (act.ranged ? "agilidade" : act.melee ? "forca" : "intelecto");
+  const attackBonus = (insane ? 0 : EN.effAttr(character, attackAttr, now)) + (act.tb || 0) + EN.fxMod(character, "ataque", now);
+  const defenseAttr = act.def || (act.rs && act.rs.a) || "agilidade";
   const disadv = character.isMonster ? false : ctx.disadv(character);
   const lines = [];
-  if (act.t) lines.push(`Teste: <b>${attrLabel(act.t)}</b> (${bonus >= 0 ? "+" : ""}${bonus})${disadv ? " — com desvantagem" : ""}`);
+  if (autoDodge) lines.push(`Ataque: <b>${attrLabel(attackAttr)}</b> (${attackBonus >= 0 ? "+" : ""}${attackBonus})${disadv ? " — com desvantagem" : ""}; cada alvo rola defesa automaticamente.`);
+  else if (act.t) lines.push(`Teste: <b>${attrLabel(act.t)}</b> (${bonus >= 0 ? "+" : ""}${bonus})${disadv ? " — com desvantagem" : ""}`);
   if (insane) lines.push("🌀 INSANO: todos os atributos valem +0 nos testes; ao atacar, 50% de chance de atingir a si mesmo; ao usar item, 50% de chance de perdê-lo.");
   if (act.dmg) lines.push(`Dano: <b>${esc(act.dmg)}</b>${act.melee ? ` + Força (${EN.effAttr(character, "forca", now)})` : ""}${act.dt ? ` ${esc(act.dt)}` : ""} · crítico (20 natural): dano ×${act.ranged ? 3 : 2}`);
   if (act.heal || act.healS) lines.push(`Cura: <b>${esc(act.healS && !act.heal ? act.healS : act.heal)}</b>`);
@@ -376,7 +381,8 @@ export function openAction(character, kind, entryId, actId){
   if (act.coated) lines.push("🖤 Arma envenenada com Erva Preta: +1 dado de dano neste ataque (efeito de uma vez só)");
   if (act.pierce) lines.push("🖤 Ignora armaduras e escudos");
   if (act.ammo) lines.push(`🏹 Gasta 1 munição (${r.item.atk.ammo}/${r.item.atk.ammoMax ?? r.item.atk.ammo})`);
-  if (act.rs) lines.push(`Resistência do alvo: ${attrLabel(act.rs.a)} ${act.rs.vs === "c" ? "contra o seu teste" : "(Normal 10+)"}`);
+  if (autoDodge) lines.push(`Defesa automática: <b>${attrLabel(defenseAttr)}</b>; empate favorece a esquiva. O padrão é Agilidade, salvo atributo definido pelo poder.`);
+  else if (act.rs) lines.push(`Resistência do alvo: ${attrLabel(act.rs.a)} ${act.rs.vs === "c" ? "contra o seu teste" : "(Normal 10+)"}`);
   if (act.cost) lines.push(`Custo: <b>${act.cost}%</b> de dano para você`);
   const cd = EN.cdLabel(act); if (cd) lines.push(`Recarga: ${cd}`);
 
@@ -389,7 +395,7 @@ export function openAction(character, kind, entryId, actId){
     }).join("");
     return `<div class="pz-picker"><span class="modal-label">${label} <small>(até ${max})</small></span><div class="pz-pick-list" data-max="${max}" data-name="${name}">${rows || `<em>ninguém disponível</em>`}</div></div>`;
   };
-  const showDc = !!act.t;
+  const showDc = !!act.t && !autoDodge;
   const html = `
     <div class="modal-card">
       <div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div>
@@ -397,7 +403,7 @@ export function openAction(character, kind, entryId, actId){
       <div class="modal-body">
         <h3 class="pz-modal-title">${esc(r.label)}</h3>
         <ul class="pz-summary">${lines.map((l) => `<li>${l}</li>`).join("")}</ul>
-        ${showDc ? `<label class="modal-label">dificuldade (defesa do alvo)</label><select class="modal-select" data-pz-dc>${Object.entries(D20_TESTS).map(([k, t]) => `<option value="${k}">${t.label} (${t.min}+)</option>`).join("")}</select>` : ""}
+        ${showDc ? `<label class="modal-label">dificuldade do teste</label><select class="modal-select" data-pz-dc>${Object.entries(D20_TESTS).map(([k, t]) => `<option value="${k}">${t.label} (${t.min}+)</option>`).join("")}</select>` : ""}
         ${actWarnings(act, ctx.campaign()).map((w) => `<p class="pz-warn">⚠ ${esc(w)}</p>`).join("")}
         ${(act.opt || []).map((o) => { const a = autoOpt(o, ctx.campaign()); return `<label class="pz-opt"><input type="checkbox" data-opt="${o.id}" ${a ? "checked" : ""}> ${esc(o.l)}${a !== null ? ` <em class="pz-auto" title="preenchido pelo cenário da cena">${a ? "cenário" : "cenário: não"}</em>` : ""}</label>`; }).join("")}
         ${act.foe ? pick("foe", "alvos (quem sofre)", act.foe, true, false) : ""}
@@ -431,6 +437,7 @@ export function openAction(character, kind, entryId, actId){
     const ids = (name) => [...m.querySelectorAll(`input[data-pick="${name}"]:checked`)].map((b) => b.value);
     const foes = ids("foe").map((id) => all.find((c) => c.id === id)).filter(Boolean);
     const allies = ids("ally").map((id) => chars.find((c) => c.id === id)).filter(Boolean);
+    if (autoDodge && !foes.length) { errEl.textContent = "escolha pelo menos um alvo para resolver a defesa automática."; return; }
     if (act.dmg && !foes.length) { errEl.textContent = "escolha pelo menos um alvo para o ataque."; return; }
     if ((act.heal || act.healS) && !allies.length) { errEl.textContent = "escolha quem vai receber a cura."; return; }
     const opts = {}; m.querySelectorAll("[data-opt]").forEach((b) => { opts[b.dataset.opt] = b.checked; });
@@ -468,7 +475,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   }
   const selfAttack = insane && act.dmg && foes.some((f) => f.id !== character.id) && Math.random() < 0.5;
   const actualFoes = selfAttack ? [character] : foes;
-  const plan = EN.planAction({ caster: character, foes: actualFoes, allies, entry, act, dcKey, opts, disadv: character.isMonster ? false : ctx.disadv(character), now, sanityOn: !!campaign.sanityEnabled });
+  const plan = EN.planAction({ caster: character, foes: actualFoes, allies, entry, act, dcKey, opts, disadv: character.isMonster ? false : ctx.disadv(character), now, sanityOn: !!campaign.sanityEnabled, autoDefense: isPercy(campaign) });
   const who = `<b>${esc(character.fullName)}</b>`;
 
   // dado 3D do teste do conjurador (ataque ou poder): rola e fecha antes dos efeitos de tela
@@ -522,19 +529,23 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
     const packet = { dmg: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, stopBleed: !!t.stopBleed, fx: t.fx, src: plan.src, bleed: t.bleed || 0, pierce: !!t.pierce };
     const hasEffect = packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length;
     const bits = [];
-    if (t.resist) bits.push(`resistência ${attrLabel(t.resist.attr)}: ${t.resist.total}${t.resist.contest ? ` contra ${t.resist.need - 1}` : ` (precisa ${t.resist.need}+)`} → <b>${t.resisted ? "resistiu" : "falhou"}</b>`);
+    if (t.resist && t.resist.opposed) bits.push(`defesa ${attrLabel(t.resist.attr)}: 1d20 (${t.resist.die}) + ${t.resist.bonus} = ${t.resist.total} vs ataque ${t.resist.need} → <b>${t.hit ? "atingido" : "esquivou"}</b>`);
+    else if (t.resist) bits.push(`resistência ${attrLabel(t.resist.attr)}: ${t.resist.total}${t.resist.contest ? ` contra ${t.resist.need - 1}` : ` (precisa ${t.resist.need}+)`} → <b>${t.resisted ? "resistiu" : "falhou"}</b>`);
     if (t.dmg) bits.push(`dano <b>${t.dmg.total}</b> (${esc(t.dmg.text)}${t.dmg.mult > 1 ? ` ×${t.dmg.mult}` : ""})`);
     if (t.heal) bits.push(`cura <b>${t.heal}</b>`);
     if (t.fx.length) bits.push(t.fx.map((f) => esc(f.l)).join("; "));
     const header = `<b>${target.isMonster ? `${esc(target.ico || "👹")} ` : ""}${esc(target.fullName)}</b>`;
     let status = "";
     let delivered_ = null;
+    const defenseLog = t.resist && t.resist.opposed
+      ? `🛡️ ${header} rolou 1d20 (${t.resist.die}) + ${attrLabel(t.resist.attr)} (${t.resist.bonus}) = ${t.resist.total} contra ataque ${t.resist.need}: <b>${t.hit ? "atingido" : "esquivou"}</b>.`
+      : "";
     if (hasEffect) {
       const delivered = await deliver(target, packet, character, entry, act);
       status = delivered.queued ? ` <em class="pz-queued">⏳ aguardando ${ctx.isNarrator() ? "o dono da ficha" : "o narrador ou o dono da ficha"} aplicar</em>` : (delivered.steps && delivered.steps.length ? ` <em>(${delivered.steps.map(esc).join("; ")})</em>` : "");
-      logs.push(delivered.log);
+      logs.push(defenseLog ? `${defenseLog}<br>${delivered.log}` : delivered.log);
       delivered_ = delivered;
-    }
+    } else if (defenseLog) logs.push(defenseLog);
     rows.push(`<div class="pz-line">${header}: ${bits.join(" · ") || "sem efeito"}${status}</div>`);
     heroT.push({ name: target.fullName, mon: !!target.isMonster, rolled: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, resisted: !!t.resisted, hasDmg: !!t.dmg, fx: t.fx.map((f) => f.l), pierce: !!t.pierce,
       applied: delivered_ ? delivered_.applied : 0, absorbed: delivered_ ? delivered_.absorbed : 0, bled: delivered_ ? delivered_.bled : false, queued: delivered_ ? !!delivered_.queued : false });

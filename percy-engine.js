@@ -258,7 +258,7 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
 // ---------- planejamento de uma ação (poder, presente, soco, arma, objeto mágico) ----------
 const DC_DEFAULT = "normal";
 
-export function planAction({ caster, foes = [], allies = [], entry, act, dcKey = DC_DEFAULT, opts = {}, disadv = false, now = Date.now(), rng = Math.random, sanityOn = false }){
+export function planAction({ caster, foes = [], allies = [], entry, act, dcKey = DC_DEFAULT, opts = {}, disadv = false, now = Date.now(), rng = Math.random, sanityOn = false, autoDefense = false }){
   const testAttr = (ch, key) => sanityOn && !ch.isMonster && Math.round(ch.sanity || 0) >= 100 ? 0 : effAttr(ch, key, now);
   const src = entry.n || entry.name || act.l;
   const out = { src, act, test: null, failed: false, crit: false, mult: 1, targets: [], selfFx: [], selfPacket: null, lines: [] };
@@ -270,12 +270,18 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
   const healAdd = chosen.map((o) => o.healAdd).filter(Boolean);
   const rsPen = chosen.reduce((s, o) => s + (o.rsPen || 0), 0);
 
-  // teste do conjurador
-  if (act.t) {
-    const atkBonus = act.dmg || act.melee || act.ranged ? fxMod(caster, "ataque", now) : 0;
-    const r = rollD20(act.t, testAttr(caster, act.t) + (act.tb || 0) + atkBonus, dcKey, rng, disadv);
+  // Em Percy Jackson, um alvo hostil troca a dificuldade escolhida por uma disputa automática.
+  // Poderes sem atributo explícito usam Intelecto; armas usam o atributo definido pela arma.
+  const opposed = autoDefense && foes.length > 0;
+  const attackAttr = (act.rs && act.rs.vs === "c" && act.rs.ca) || act.t || act.attr || (act.ranged ? "agilidade" : act.melee ? "forca" : "intelecto");
+
+  // teste do conjurador: contra dificuldade em ações sem alvo; ataque em ações hostis
+  if (act.t || opposed) {
+    const atkBonus = (act.dmg || act.melee || act.ranged || opposed) ? fxMod(caster, "ataque", now) : 0;
+    const r = rollD20(opposed ? attackAttr : act.t, testAttr(caster, opposed ? attackAttr : act.t) + (act.tb || 0) + atkBonus, opposed ? null : dcKey, rng, disadv);
     out.test = r;
-    out.failed = r.success === false;
+    out.attackAttr = opposed ? attackAttr : null;
+    out.failed = !opposed && r.success === false;
     out.crit = r.die === 20;
     out.mult = out.crit ? (act.ranged ? 3 : 2) : 1;
   }
@@ -292,7 +298,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
 
   // contestação (rs.vs === "c"): total do conjurador
   let casterContest = null;
-  if (act.rs && act.rs.vs === "c") {
+  if (!opposed && act.rs && act.rs.vs === "c") {
     const ca = act.rs.ca || act.t;
     casterContest = (out.test && ca === act.t) ? out.test.total : rollD20(ca, testAttr(caster, ca), null, rng, disadv).total;
     out.contest = casterContest;
@@ -301,13 +307,20 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
 
   foes.forEach((foe) => {
     const t = { target: foe, kind: "foe", dmg: null, heal: 0, fx: [], resist: null, resisted: false, lines: [] };
-    if (act.rs) {
+    if (opposed) {
+      const defenseAttr = act.def || (act.rs && act.rs.a) || "agilidade";
+      const defenseBonus = testAttr(foe, defenseAttr) + rsPen;
+      const r = rollD20(defenseAttr, defenseBonus, null, rng, false);
+      t.hit = out.crit || r.total < out.test.total;
+      t.resisted = !t.hit;
+      t.resist = { total: r.total, die: r.die, bonus: r.bonus, need: out.test.total, attr: defenseAttr, contest: true, opposed: true };
+    } else if (act.rs) {
       const r = rollD20(act.rs.a, testAttr(foe, act.rs.a) + rsPen, null, rng, false);
       const need = act.rs.vs === "c" ? casterContest + 1 : dcMin;
       t.resisted = r.total >= need;
       t.resist = { total: r.total, die: r.die, need, attr: act.rs.a, contest: act.rs.vs === "c" };
     }
-    const dealDmg = dmgDice && (!act.dmgFail || !t.resisted);
+    const dealDmg = (!opposed || t.hit) && dmgDice && (!act.dmgFail || !t.resisted);
     if (dealDmg) {
       const base = rollDice([dmgDice, ...extra].join("+") + (forcaBonus ? `+${forcaBonus}` : "") + (passiveFlat ? `+${passiveFlat}` : ""), rng);
       const total = Math.max(0, Math.round(base.total * mult * out.mult));
@@ -315,9 +328,9 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
       if (bleedChance) t.bleed = bleedChance;
       if (act.pierce) t.pierce = true;
     }
-    if (!act.rs || !t.resisted) (act.ap || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
-    else (act.apOk || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
-    (act.apAlways || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
+    if ((!opposed || t.hit) && (!act.rs || !t.resisted)) (act.ap || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
+    else if ((opposed && t.resisted || !opposed && act.rs && t.resisted)) (act.apOk || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
+    if (!opposed || t.hit) (act.apAlways || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
     out.targets.push(t);
   });
 
