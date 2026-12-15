@@ -2433,7 +2433,6 @@ function damageTicks(extra){
 }
 
 // ids de personagens com os controles do narrador abertos — persiste entre re-renders
-const expandedControlIds = new Set();
 const ctrlTabs = new Map();          // aba aberta nos controles do narrador de cada ficha
 
 // ids de personagens com a ficha expandida — persiste entre re-renders
@@ -2493,7 +2492,16 @@ function renderCharacterCard(character){
   const hunger = character.hunger ?? 3;
   const thirst = character.thirst ?? 3;
   const isExpanded = expandedCharacterIds.has(character.id);
-  const sheetTab = sheetTabs.get(character.id) || "resumo";
+  // abas da ficha: Resumo · (Poderes | Arena) · Inventário · Perfil · (Narrador)
+  const sheetTabList = [["resumo", "Resumo"]];
+  if (percyOn) sheetTabList.push(["sistema", "Poderes"]);
+  else if (hgOn) sheetTabList.push(["sistema", "Arena"]);
+  sheetTabList.push(
+    ["inventario", `Inventário${(character.items || []).length ? ` <small class="sheet-tab-count">${(character.items || []).length}</small>` : ""}`],
+    ["perfil", "Perfil"]
+  );
+  if (canEditDamage) sheetTabList.push(["narrador", "Narrador"]);
+  const sheetTab = sheetTabList.some(([id]) => id === sheetTabs.get(character.id)) ? sheetTabs.get(character.id) : "resumo";
   const sheetPaneAttr = (id) => `data-sheet-pane="${id}" ${id === sheetTab ? "" : "hidden"}`;
 
   const card = document.createElement("div");
@@ -2512,7 +2520,6 @@ function renderCharacterCard(character){
   const attrVals = ATTRS.map((a) => attrValue(character, a.key));
   const attrTop = Math.max(...attrVals);
   const attrAllEqual = attrVals.every((v) => v === attrVals[0]);
-  const ctrlOpen = expandedControlIds.has(character.id);
   const hasPhoto = !!character.photoUrl;
   const nameSuffix = dead ? ` ${icon("skull")}` : (insane ? ` ${icon("spiral")}` : "");
   const mancP = Math.min(100, ((50 + 5 * vigor + hgEx) / maxDmg) * 100);
@@ -2557,7 +2564,7 @@ function renderCharacterCard(character){
 
     <div class="character-card-details" ${isExpanded ? "" : "hidden"}>
       <div class="ctl-tabs sheet-tabs" role="tablist" aria-label="Seções da ficha">
-        ${[["resumo", "Resumo"], ["inventario", `Inventário${(character.items || []).length ? ` <small class="sheet-tab-count">${(character.items || []).length}</small>` : ""}`], ["perfil", "Perfil"]].map(([id, label]) => `<button type="button" class="ctl-tab ${id === sheetTab ? "on" : ""}" role="tab" aria-selected="${id === sheetTab}" data-sheet-tab="${id}">${label}</button>`).join("")}
+        ${sheetTabList.map(([id, label]) => `<button type="button" class="ctl-tab ${id === sheetTab ? "on" : ""}" role="tab" aria-selected="${id === sheetTab}" data-sheet-tab="${id}">${label}</button>`).join("")}
       </div>
 
       <div class="sheet-pane" role="tabpanel" ${sheetPaneAttr("resumo")}>
@@ -2676,9 +2683,12 @@ function renderCharacterCard(character){
         </section>
       ` : ""}
 
+      </div>
+
+      ${combatMode ? `<div class="sheet-pane" role="tabpanel" ${sheetPaneAttr("sistema")}>
       ${percyOn ? percySections(character) : ""}
       ${hgOn ? hungerSections(character) : ""}
-      </div>
+      </div>` : ""}
 
       <div class="sheet-pane" role="tabpanel" ${sheetPaneAttr("perfil")}>
       <section class="sheet-section">
@@ -2752,12 +2762,15 @@ function renderCharacterCard(character){
       </div>
 
       ${canEditDamage ? `
-        <section class="sheet-section controls ${ctrlOpen ? "open" : ""}">
-          <button type="button" class="controls-bar" data-action="toggle-controls" aria-expanded="${ctrlOpen}">
-            ${sectionTitle("sliders", "controles do narrador")}
-            <span class="controls-chev">▾</span>
-          </button>
-          <div class="controls-body" ${ctrlOpen ? "" : "hidden"}>
+        <div class="sheet-pane" role="tabpanel" ${sheetPaneAttr("narrador")}>
+        <div class="narr-live" aria-label="estado atual da ficha">
+          <span class="damage-status-pill ${status.cls}">${status.label} · ${damage}%${maxDmg !== 100 ? ` / ${maxDmg}%` : ""}</span>
+          ${sanityOn ? `<span class="narr-live-san">${icon("spiral")} ${insane ? "insano" : `${sanity}%`}</span>` : ""}
+          ${bleedNow ? `<span class="narr-live-san">${icon("droplet")} sangrando</span>` : ""}
+          <div class="damage-bar mini"><div class="damage-bar-fill" style="width:${fillPct}%; background:${status.color};"></div></div>
+        </div>
+        <section class="sheet-section controls open">
+          <div class="controls-body">
             ${(() => {
               const panes = [];
               panes.push(["vida", "❤️ Vida", `
@@ -2788,6 +2801,7 @@ function renderCharacterCard(character){
             })()}
           </div>
         </section>
+        </div>
       ` : ""}
 
       <p class="card-error" data-card-error hidden></p>
@@ -2831,19 +2845,6 @@ function renderCharacterCard(character){
     card.querySelectorAll("[data-ctl-tab]").forEach((x) => x.classList.toggle("on", x === b));
     card.querySelectorAll("[data-ctl-pane]").forEach((p) => { p.hidden = p.dataset.ctlPane !== t; });
   }));
-  const ctrlToggle = card.querySelector('[data-action="toggle-controls"]');
-  if (ctrlToggle) {
-    ctrlToggle.addEventListener("click", () => {
-      const body = card.querySelector(".controls-body");
-      const nowOpen = body.hidden;
-      body.hidden = !nowOpen;
-      ctrlToggle.setAttribute("aria-expanded", String(nowOpen));
-      ctrlToggle.closest(".controls").classList.toggle("open", nowOpen);
-      if (nowOpen) expandedControlIds.add(character.id);
-      else expandedControlIds.delete(character.id);
-    });
-  }
-
   if (isCharCreator) {
     const editBtn = card.querySelector('[data-action="edit-char"]');
     if (editBtn) {
@@ -2865,7 +2866,6 @@ function renderCharacterCard(character){
         run: async () => {
           await campaignsAPI.deleteCharacter(campaignId, character.id);
           expandedCharacterIds.delete(character.id);
-          expandedControlIds.delete(character.id);
           sheetTabs.delete(character.id);
           logEvent("🗑️", `<b>${escapeHtml(getCurrentHandle())}</b> excluiu a ficha de <b>${escapeHtml(character.fullName)}</b>${others ? ` (criada por <b>${escapeHtml(character.creator || "?")}</b>)` : ""}.`);
         }

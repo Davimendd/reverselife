@@ -847,6 +847,7 @@ body{
   border-color:var(--red-deep);
   animation:deadPulse 2.4s ease-in-out infinite;
   overflow:hidden;
+  overflow:clip;
 }
 
 .character-card.is-dead::before{
@@ -3561,7 +3562,7 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
    JOGOS VORAZES — identidade do distrito na ficha, linha recolhida e painel de status
    ============================================================ */
 .character-card.hg{ border-left:4px solid var(--dist); }
-.character-card.hg .character-card-details{ position:relative; overflow:hidden; }
+.character-card.hg .character-card-details{ position:relative; overflow:hidden; overflow:clip; }
 /* selo do distrito ao fundo da ficha aberta */
 .character-card.hg.has-dist .character-card-details::after{
   content:""; position:absolute; right:-14px; bottom:-26px; width:170px; height:170px;
@@ -4622,7 +4623,12 @@ html[data-system] :is(
 /* ============================================================
    FICHA EM ABAS (Resumo · Inventário · Perfil)
    ============================================================ */
-.sheet-tabs{ margin:2px 0 12px; }
+.sheet-tabs{
+  margin:2px 0 12px; padding-top:4px;
+  position:sticky; top:env(safe-area-inset-top, 0px); z-index:6;
+  background:var(--panel);
+  box-shadow:0 8px 8px -8px rgba(0,0,0,.85);
+}
 .sheet-tabs .ctl-tab{ flex:1 1 0; text-align:center; font-size:.76rem; }
 .sheet-tab-count{
   display:inline-block; min-width:1.4em; margin-left:4px; padding:0 5px; border-radius:999px;
@@ -4633,3 +4639,9 @@ html[data-system] :is(
 @media (max-width:520px){
   .sheet-tabs .ctl-tab{ padding:9px 8px; }
 }
+
+/* aba Narrador: estado atual sempre à vista enquanto ajusta os controles */
+.narr-live{ display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin:0 0 12px; padding:8px 10px; background:var(--black-2); border:1px solid var(--line); }
+.narr-live .damage-bar{ flex:1 1 100%; }
+.narr-live-san{ display:inline-flex; align-items:center; gap:4px; font-family:var(--mono); font-size:.7rem; letter-spacing:.06em; color:var(--off); }
+.sheet-pane[data-sheet-pane="narrador"] .controls{ margin:0; padding:0; border:0; background:none; }
