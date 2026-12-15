@@ -4624,20 +4624,34 @@ html[data-system] :is(
    FICHA EM ABAS (Resumo · Inventário · Perfil)
    ============================================================ */
 .sheet-tabs{
-  margin:2px 0 12px; padding-top:4px;
+  margin:0; padding:4px 0 0; gap:4px;
   position:sticky; top:env(safe-area-inset-top, 0px); z-index:6;
   background:var(--panel);
-  box-shadow:0 8px 8px -8px rgba(0,0,0,.85);
+  min-width:0; max-width:100%;
+  overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch;
+  scroll-snap-type:x proximity;
+  /* barra de rolagem fininha e visível (no desktop não há como "arrastar" com o dedo) */
+  scrollbar-width:thin; scrollbar-color:var(--line) transparent;
 }
-.sheet-tabs .ctl-tab{ flex:1 1 0; text-align:center; font-size:.76rem; }
+.sheet-tabs::-webkit-scrollbar{ display:block; height:4px; }
+.sheet-tabs::-webkit-scrollbar-track{ background:transparent; }
+.sheet-tabs::-webkit-scrollbar-thumb{ background:var(--line); border-radius:4px; }
+/* esmaecer a borda quando há mais abas escondidas daquele lado */
+.sheet-tabs.can-right{ -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 30px), transparent); mask-image:linear-gradient(to right, #000 calc(100% - 30px), transparent); }
+.sheet-tabs.can-left{ -webkit-mask-image:linear-gradient(to left, #000 calc(100% - 30px), transparent); mask-image:linear-gradient(to left, #000 calc(100% - 30px), transparent); }
+.sheet-tabs.can-left.can-right{ -webkit-mask-image:linear-gradient(to right, transparent, #000 30px, #000 calc(100% - 30px), transparent); mask-image:linear-gradient(to right, transparent, #000 30px, #000 calc(100% - 30px), transparent); }
+/* nunca encolher a aba: se não couber, a barra rola */
+.sheet-tabs .ctl-tab{ flex:1 0 auto; min-width:max-content; text-align:center; font-size:.76rem; padding:0 14px; scroll-snap-align:center; }
 .sheet-tab-count{
   display:inline-block; min-width:1.4em; margin-left:4px; padding:0 5px; border-radius:999px;
   font-size:.66rem; line-height:1.5; color:var(--off); background:#1a1a1a; border:1px solid var(--line);
 }
 .sheet-tabs .ctl-tab.on .sheet-tab-count{ color:#fff1b0; border-color:var(--gold); }
+/* cada aba mantém o espaçamento entre seções que a ficha já tinha */
+.sheet-pane{ display:flex; flex-direction:column; gap:18px; min-width:0; }
 .sheet-pane[hidden]{ display:none; }
 @media (max-width:520px){
-  .sheet-tabs .ctl-tab{ padding:9px 8px; }
+  .sheet-tabs .ctl-tab{ padding:0 12px; }
 }
 
 /* aba Narrador: estado atual sempre à vista enquanto ajusta os controles */

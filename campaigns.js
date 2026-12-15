@@ -2833,11 +2833,38 @@ function renderCharacterCard(character){
   });
 
   card.querySelectorAll('[data-action="toggle-desc"]').forEach((d) => d.addEventListener("click", () => d.classList.toggle("open")));
+  // barra de abas: rola de lado quando não cabe, esmaece a borda com mais abas e centraliza a aba ativa
+  const sheetBar = card.querySelector(".sheet-tabs");
+  const updateSheetBar = () => {
+    if (!sheetBar) return;
+    const max = sheetBar.scrollWidth - sheetBar.clientWidth;
+    sheetBar.classList.toggle("can-left", max > 4 && sheetBar.scrollLeft > 4);
+    sheetBar.classList.toggle("can-right", max > 4 && sheetBar.scrollLeft < max - 4);
+  };
+  const centerSheetTab = (smooth) => {
+    const on = sheetBar && sheetBar.querySelector(".ctl-tab.on");
+    if (!on) return;
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    sheetBar.scrollTo({ left: on.offsetLeft - (sheetBar.clientWidth - on.offsetWidth) / 2, behavior: smooth && !reduce ? "smooth" : "auto" });
+  };
+  if (sheetBar) {
+    sheetBar.addEventListener("scroll", updateSheetBar, { passive: true });
+    // só mede quando a ficha está aberta e visível (antes disso as larguras são 0)
+    let firstFit = true;
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(() => {
+        if (!sheetBar.clientWidth) return;
+        if (firstFit) { firstFit = false; centerSheetTab(false); }
+        updateSheetBar();
+      }).observe(sheetBar);
+    }
+  }
   card.querySelectorAll("[data-sheet-tab]").forEach((b) => b.addEventListener("click", () => {
     const t = b.dataset.sheetTab;
     sheetTabs.set(character.id, t);
     card.querySelectorAll("[data-sheet-tab]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
     card.querySelectorAll("[data-sheet-pane]").forEach((p) => { p.hidden = p.dataset.sheetPane !== t; });
+    centerSheetTab(true);
   }));
   card.querySelectorAll("[data-ctl-tab]").forEach((b) => b.addEventListener("click", () => {
     const t = b.dataset.ctlTab;

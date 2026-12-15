@@ -176,7 +176,7 @@ Uma segunda aba, "📖 Campanhas", funciona como salas: qualquer pessoa pode cri
 - **Perfil** — traços e ferimentos.
 - **Narrador** — só aparece para o narrador: dano, sanidade, estado e poderes (as sub-abas de antes), com o dano atual sempre visível no topo.
 
-A barra de abas **fica presa no topo** ao rolar a ficha, e a aba aberta de cada ficha é lembrada enquanto a página estiver aberta, mesmo quando a lista se atualiza.
+A barra de abas **fica presa no topo** ao rolar a ficha e, quando as abas não cabem na largura (celulares), **rola para o lado** — a borda esmaece onde há mais abas, a aba ativa é centralizada e no desktop aparece uma barra de rolagem fininha, e a aba aberta de cada ficha é lembrada enquanto a página estiver aberta, mesmo quando a lista se atualiza.
 
 **Barra de dano (0–100%)**, com faixas de status:
 - 0–24%: estável
