@@ -482,7 +482,14 @@ Seção própria no fim da página da campanha, só existe com o sistema Percy J
 
 **Efeitos ativos, recargas e alvos**
 
-- Bônus, penalidades, barreiras e estados aparecem como **chips** na ficha, com tempo restante, número de ações ou de golpes. Modificadores de atributo entram nas rolagens e aparecem ao lado do atributo. O dono ou o narrador podem gastar uma ação (-1) ou remover um efeito.
+- Bônus, penalidades, barreiras e estados aparecem como **chips** na ficha, com tempo restante, número de ações ou de golpes. Modificadores de atributo entram nas rolagens e aparecem ao lado do atributo. O dono ou o narrador podem gastar uma ação (-1 ação) ou remover um efeito manualmente.
+- **As ações dos efeitos se gastam sozinhas** quando a própria ficha (personagem ou monstro) age, e só com a ação que o efeito realmente afeta:
+  - efeito que mexe no **ataque** (ex.: "-10 no próximo ataque") gasta em ações de ataque — soco, arma, poder com dano — e **não** em cura, item ou poder sem dano;
+  - efeito que mexe num **atributo** (ex.: "-3 Agilidade") gasta em ações que testam aquele atributo (inclusive o teste de atributo clicado na ficha);
+  - efeito **sem modificador** (Atordoado, Derrubado, Petrificado, Empurrado...) gasta em **qualquer ação** da ficha: usar poder, atacar, usar item (cura, erva, consumir) ou testar atributo;
+  - efeito que mexe só na **percepção** continua com gasto manual do narrador (não há teste de percepção no site);
+  - efeitos que a própria ação acabou de criar não são gastos por ela, e falhar no teste também gasta (a ação foi feita).
+  - cada card do painel de efeitos mostra, em letra pequena, com qual ação ele é gasto; o gasto aparece no resultado da ação e no histórico, e quando chega a zero o efeito some. Efeitos do Jogos Vorazes com regras próprias (os de Arena, com "tag") ficam de fora.
 - Efeitos com tempo somem sozinhos (inclusive o dano de "fim de efeito" da Carnificina de Ares).
 - Recargas em minutos têm contagem regressiva; "1x por combate" e "1x por dia" ficam marcados como usados até o dono ou o narrador clicar em ↺. O narrador tem "recarregar tudo" em *Controles do narrador*.
 - **Ataques entre fichas**: se você tem permissão na ficha-alvo (é o narrador ou o dono), o efeito é aplicado na hora. Se não, vai para a **fila de hits** (regra do Firestore acima) e é aplicado por quem tiver permissão assim que abrir a campanha.

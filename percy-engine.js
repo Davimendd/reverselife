@@ -63,6 +63,56 @@ export function fxDmgBonus(char, melee, now = Date.now()){
 // valor efetivo do atributo (base + bônus/penalidades de efeitos)
 export const effAttr = (char, key, now) => attrValue(char, key) + fxMod(char, key, now);
 
+// ---------- gasto automático de "ações" dos efeitos ----------
+// Regra: um efeito com contagem de ações gasta 1 quando a ação da própria ficha usa aquilo que ele modifica:
+//   • modifica "ataque"            → gasta em ações de ataque (teste com dano/corpo a corpo/à distância)
+//   • modifica um atributo         → gasta em ações que testam aquele atributo
+//   • não modifica nada (Atordoado, Derrubado...) → gasta em qualquer ação (poder, ataque, item, teste)
+//   • modifica só "percepção"      → não há teste de percepção no site: o narrador gasta (-1 ação)
+// Efeitos com "tag" (Jogos Vorazes) ou agenda têm regras próprias e ficam de fora.
+export function usageOf(act){
+  const attrs = [];
+  if (act && act.t) attrs.push(act.t);
+  if (act && act.rs && act.rs.vs === "c" && act.rs.ca && !attrs.includes(act.rs.ca)) attrs.push(act.rs.ca);
+  return { attrs, attack: !!(act && act.t && (act.dmg || act.melee || act.ranged)) };
+}
+
+const spendKeys = (f) => (f.m ? Object.keys(f.m).filter((k) => f.m[k]) : []);
+const autoSpendable = (f) => f.acts != null && !f.tag && !(f.sched && f.sched.length);
+
+// usage: { attrs: [atributos testados], attack: bool, skip: [ids de efeitos criados agora] }
+export function spendFx(char, usage = {}, now = Date.now()){
+  const attrs = usage.attrs || [];
+  const skip = new Set(usage.skip || []);
+  const spent = [];
+  const fx = liveFx(char, now).map((f) => {
+    if (!autoSpendable(f) || skip.has(f.id)) return f;
+    const keys = spendKeys(f);
+    let hit;
+    if (!keys.length) hit = true;
+    else {
+      const auto = keys.filter((k) => k !== "percepcao");
+      hit = auto.some((k) => (k === "ataque" ? !!usage.attack : attrs.includes(k)));
+    }
+    if (!hit) return f;
+    const left = Math.max(0, f.acts - 1);
+    spent.push({ id: f.id, l: f.l, left, bad: !!f.bad });
+    return { ...f, acts: left };
+  }).filter((f) => !(autoSpendable(f) && f.acts <= 0));
+  return { fx, spent };
+}
+
+// texto curto: com qual ação este efeito é gasto (mostrado no painel de efeitos)
+export function fxSpendHint(f){
+  if (f.acts == null || f.tag || (f.sched && f.sched.length)) return "";
+  const keys = spendKeys(f);
+  if (!keys.length) return "gasta 1 ação em qualquer ação da ficha";
+  const auto = keys.filter((k) => k !== "percepcao");
+  if (!auto.length) return "o narrador gasta (-1 ação) quando a percepção for usada";
+  const labels = [...new Set(auto.map((k) => (k === "ataque" ? "ataque" : `teste de ${attrLabel(k)}`)))];
+  return `gasta 1 ação em: ${labels.join(" ou ")}`;
+}
+
 export function makeFx(def, src, now = Date.now()){
   const f = { id: uid(), l: def.l, src: src || "" };
   if (def.m) f.m = { ...def.m };

@@ -134,6 +134,21 @@ export function percySections(character){
     </section>`;
 }
 
+const spentLabel = (s) => `<b>${esc(s.l)}</b> (${s.left > 0 ? `restam ${s.left}` : "acabou"})`;
+
+// ação feita fora do modal de poderes (usar item, testar atributo na ficha): gasta os efeitos que ela usa
+export async function spendActionFx(character, usage = {}){
+  try {
+    const camp = ctx && ctx.campaign();
+    if (!camp || !combatOn(camp) || !character) return;
+    const cur = fresh(character);
+    if (!EN.spendFx(cur, usage).spent.length) return;
+    let res = null;
+    await mutateT(cur, (data) => { res = EN.spendFx(data, usage, Date.now()); return res.spent.length ? { fx: res.fx } : null; });
+    if (res && res.spent.length) ctx.log("⏳", `<b>${esc(cur.fullName)}</b> gastou ação de: ${res.spent.map(spentLabel).join("; ")}.`);
+  } catch (e) { console.error("percy spendActionFx:", e); }
+}
+
 // ---------- efeitos ativos: painel em destaque no topo do Resumo ----------
 function liveEffects(character, now){
   return EN.liveFx(character, now).filter((f) => f.tag !== "hg_cooldown_fire" && f.tag !== "hg_cooldown_bowl");
@@ -164,6 +179,7 @@ export function percyEffects(character){
       <div class="fx-body">
         <b class="fx-name">${esc(f.l)}</b>
         ${f.src ? `<small class="fx-src">${esc(f.src)}</small>` : ""}
+        ${EN.fxSpendHint(f) ? `<small class="fx-hint">⏳ ${esc(EN.fxSpendHint(f))}</small>` : ""}
         ${pills.length ? `<div class="fx-pills">${pills.join("")}</div>` : ""}
       </div>
       ${writable ? `<div class="fx-actions">
@@ -529,6 +545,8 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   const cost = plan.failed ? 0 : plan.cost;
   let selfMsg = "";
   let frustration = null;
+  let spendRes = null;
+  const spendUsage = { ...EN.usageOf(act), skip: plan.targets.flatMap((t) => (t.fx || []).map((f) => f.id)) };
   await mutateT(character, (data) => {
     const t0 = Date.now();
     const patch = { cds: EN.startCd(data.cds, entry, act, t0) };
@@ -552,8 +570,10 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
         return [{ ...it, atk }];
       });
     }
-    const fx = EN.liveFx(data, t0).concat(plan.failed ? [] : selfFx);
-    if (selfFx.length && !plan.failed) patch.fx = fx;
+    // efeitos com "ações" que esta ação usa são gastos antes de entrarem os efeitos novos (os novos não são gastos na mesma ação)
+    spendRes = EN.spendFx(data, spendUsage, t0);
+    const fx = spendRes.fx.concat(plan.failed ? [] : selfFx);
+    if ((selfFx.length && !plan.failed) || spendRes.spent.length) patch.fx = fx;
     if (cost) {
       const max = maxDamageOf(data), nd = (data.damage || 0) + cost;
       if (nd >= max) { patch.damage = Math.max(0, max - 1); patch.fx = (patch.fx || fx).concat([EN.makeFx({ l: "Inconsciente (custo do poder)", bad: 1 }, entry.n, t0)]); selfMsg = ` — ficou <b>inconsciente</b> pelo custo`; }
@@ -565,6 +585,10 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
     rows.push(`<div class="pz-line">Frustração: +${frustration.amount}% de sanidade.</div>`);
     logs.push(`🌀 ${who} recebeu +${frustration.amount}% de sanidade pela frustração do ataque.`);
     if (frustration.insane) logs.push(`🌀 ${who} perdeu o juízo e ficou <b>INSANO</b>.`);
+  }
+  if (spendRes && spendRes.spent.length) {
+    spendRes.spent.forEach((s) => rows.push(`<div class="pz-line">⏳ ${esc(s.l)}: gastou 1 ação${s.left > 0 ? ` (restam ${s.left})` : " — <b>o efeito acabou</b>"}.</div>`));
+    logs.push(`⏳ ${who} gastou ação de: ${spendRes.spent.map(spentLabel).join("; ")}.`);
   }
   if (!plan.failed) {
     selfFx.forEach((f) => rows.push(`<div class="pz-line good">Você ganhou: ${esc(f.l)}</div>`));

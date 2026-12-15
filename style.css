@@ -4715,3 +4715,6 @@ html[data-system] :is(
 @media (prefers-reduced-motion: reduce){
   .fx-ico{ animation:none; }
 }
+
+.fx-hint{ font-size:.66rem; line-height:1.35; color:var(--gold-soft, #e8d48a); opacity:.9; overflow-wrap:anywhere; }
+.fx-card.bad .fx-hint{ color:#e9a3a3; }

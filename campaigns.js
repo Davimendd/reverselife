@@ -18,7 +18,7 @@ import { renderCounter, fallenTributeFx, popDamages } from "./hunger-fx.js";
 import * as HE from "./hunger-engine.js";
 import { DISTRICT_BY_N } from "./hunger-data.js";
 import { initScene, renderScene } from "./scene.js";
-import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
+import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
 
 // ------------------------------------------------------------
 // categorias de item de inventário
@@ -3018,7 +3018,7 @@ function renderCharacterCard(character){
           : items.map((it) => it.id === itemId ? { ...it, quantity: newQuantity } : it);
 
         campaignsAPI.patchCharacter(currentCampaign.id, character.id, bleedNow ? { items: newItems, damage: newDamage, bleeding: null } : { items: newItems, damage: newDamage })
-          .then(() => logEvent("💉", `<b>${escapeHtml(getCurrentHandle())}</b> usou <b>${escapeHtml(item.name)}</b> em <b>${escapeHtml(character.fullName)}</b>: dano de ${damage}% para ${newDamage}%.`))
+          .then(() => { logEvent("💉", `<b>${escapeHtml(getCurrentHandle())}</b> usou <b>${escapeHtml(item.name)}</b> em <b>${escapeHtml(character.fullName)}</b>: dano de ${damage}% para ${newDamage}%.`); spendActionFx(character, {}); })
           .catch((err) => { console.error("Falha ao usar item de cura:", err); showCardError(err, "erro ao usar item."); });
       });
     });
@@ -3055,7 +3055,7 @@ function renderCharacterCard(character){
           }
 
           campaignsAPI.patchCharacter(currentCampaign.id, character.id, patch)
-            .then(() => logEvent("🍽️", `<b>${escapeHtml(getCurrentHandle())}</b> consumiu <b>${escapeHtml(item.name)}</b> em <b>${escapeHtml(character.fullName)}</b> (${statText}).`))
+            .then(() => { logEvent("🍽️", `<b>${escapeHtml(getCurrentHandle())}</b> consumiu <b>${escapeHtml(item.name)}</b> em <b>${escapeHtml(character.fullName)}</b> (${statText}).`); spendActionFx(character, {}); })
             .catch((err) => { console.error("Falha ao consumir item:", err); showCardError(err, "erro ao consumir item."); });
         });
       });
@@ -3273,6 +3273,7 @@ function applyHerbUse(character, consumeIds, types, onError){
   return campaignsAPI.patchCharacter(currentCampaign.id, character.id, patch)
     .then(() => {
       logEvent(icon, `<b>${escapeHtml(getCurrentHandle())}</b> ${types.length > 1 ? "misturou e usou" : "usou"} ${names} em <b>${escapeHtml(character.fullName)}</b>${parts.length ? `: ${parts.join(", ")}` : ""}.`);
+      spendActionFx(character, {});
       return true;
     })
     .catch((err) => { console.error("Falha ao usar erva:", err); if (onError) onError(err); return false; });
@@ -3686,6 +3687,7 @@ async function rollAttributeFromSheet(character, attrKey, testKey, cardEl){
   attrRollResults.set(character.id, html);
   applyCharacterFilter();
   logEvent("🎲", `<b>${escapeHtml(handle)}</b> (<b>${escapeHtml(fresh.fullName)}</b>) rolou ${escapeHtml(d20Message(final))}${frustrationLoss || final.success === false && isHunger(currentCampaign) ? ` — falha: +${frustrationLoss}% de sanidade pela frustração` : ""}.`);
+  spendActionFx(fresh, { attrs: [attrKey] });   // o teste usou os efeitos que modificam esse atributo
   if (becameInsane) logEvent("🌀", `<b>${escapeHtml(fresh.fullName)}</b> perdeu o juízo e ficou <b>INSANO</b>.`);
 }
 

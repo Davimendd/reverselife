@@ -8,7 +8,7 @@
 import { ATTRS, attrValue, rollD20, d20Message, maxDamageOf, passiveAttrBonus, carryCapacity, itemsCarried } from "./rules.js";
 import { DISTRICTS, DISTRICT_BY_N, DISTRICT_MAX_TRIBUTES, REGIONS, CORNUCOPIA, regionLabel, EXTRA_BY_KEY, WEAPONS, SUPPLIES, INFECTION_TICK_DMG, BLACK_HERB_DMG, FIRE_MIN, CATALOG_BY_KEY } from "./hunger-data.js";
 import * as HE from "./hunger-engine.js";
-import { esc, fxChips, fmtMs } from "./percy.js";
+import { esc, fxChips, fmtMs, spendActionFx } from "./percy.js";
 import { icon } from "./icons.js";
 import { liveFx, makeFx, effAttr } from "./percy-engine.js";
 
@@ -525,6 +525,7 @@ async function useItem(character, itemId){
 
     await mutate(character, () => out);
     if (msg) { log_(logIcon, msg); toast(msg); }
+    spendActionFx(character, { attrs: (f.type === "fish" || (f.type === "fire" && f.test)) ? ["agilidade"] : [] });   // usar item é uma ação
     if (sanityInsane) ctx.log("🌀", `${who} perdeu o juízo e ficou <b>INSANO</b>.`);
   } catch (err) {
     console.error("hunger useItem:", err);
