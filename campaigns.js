@@ -1479,6 +1479,7 @@ function renderCampaignCard(campaign){
           }
         } else {
           currentCampaign = updated;
+          applySystemTheme(updated);
           setPassivesActive(HE.isHungerCampaign(updated));
           renderCampaignHeader(updated);
           renderNarratorsPanel(updated);
@@ -1758,8 +1759,20 @@ function logDamageEvent(oldDamage, newDamage, fullName, max = 100){
   }
 }
 
+// Tema por sistema de jogo: grava o sistema da campanha aberta em <html data-system="...">.
+// As paletas ficam no fim do style.css ("TEMA POR SISTEMA DE JOGO").
+//   Percy Jackson → "percy" (azul-mar + dourado grego) · Jogos Vorazes → "hunger" (dourado)
+//   D6 clássico e D20 comum → sem atributo (vermelho padrão)
+function applySystemTheme(campaign){
+  const sys = campaign ? (isPercy(campaign) ? "percy" : (isHunger(campaign) ? "hunger" : "")) : "";
+  const root = document.documentElement;
+  if (sys) root.dataset.system = sys;
+  else delete root.dataset.system;
+}
+
 function openCampaign(campaign){
   currentCampaign = campaign;
+  applySystemTheme(campaign);
   setPassivesActive(HE.isHungerCampaign(campaign));
   resetArenaData();
   renderCampaignHeader(campaign);
@@ -1863,6 +1876,7 @@ function leaveCampaignView(){
   if (unsubscribeDrops) { unsubscribeDrops(); unsubscribeDrops = null; }
   resetArenaData();
   setPassivesActive(false);
+  applySystemTheme(null);
   lastMonsters = [];
   if (bestiaryHost) { bestiaryHost.hidden = true; bestiaryHost.innerHTML = ""; }
   renderScene(sceneHost, null);

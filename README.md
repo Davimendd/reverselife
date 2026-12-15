@@ -100,6 +100,21 @@ Passo a passo:
 
 Assim que as credenciais forem preenchidas, o site detecta automaticamente e passa a usar o Firestore — o rodapé do site mostra "modo: online (Firebase)" quando isso acontece.
 
+## Tema por sistema de jogo
+
+A cor de destaque do site muda conforme a campanha aberta. O sistema é gravado em `<html data-system="...">` quando a campanha abre (e removido ao sair dela); as paletas ficam no fim do `style.css` (seção "TEMA POR SISTEMA DE JOGO").
+
+| Sistema | `data-system` | Destaque |
+|---|---|---|
+| D6 clássico (e D20 comum) | _(nenhum)_ | vermelho de sempre |
+| Percy Jackson | `percy` | azul-mar + dourado grego (títulos e aba ativa); as cores dos deuses nas fichas continuam |
+| Jogos Vorazes | `hunger` | dourado de Panem; as cores de distrito continuam |
+
+- O tema troca as variáveis `--red`, `--red-bright`, `--red-deep`, `--line` e os trios `--accent-rgb`, `--accent-bright-rgb`, `--accent-deep-rgb` (os nomes "red" são históricos: significam "cor de destaque"). O `--c-accent` do design system acompanha automaticamente.
+- **O vermelho de perigo não muda**: morte, dano, ferimentos, erros, falha/1 natural nos dados e botões de excluir continuam vermelhos em qualquer tema (variáveis `--danger*` e uma lista de seletores no fim da seção). Para um novo elemento de perigo, adicione o seletor a essa lista.
+- Para criar o tema de outro sistema: um bloco `html[data-system="novo"]{...}` no `style.css` e uma linha em `applySystemTheme` (`campaigns.js`).
+- A tela de login e a abertura (sem campanha aberta) ficam sempre no vermelho padrão.
+
 ## Abertura (antes do login)
 
 Toda vez que o site é aberto — **inclusive para quem já está logado** — aparece uma abertura de ~4–5 segundos com som (o login/sessão carrega por baixo enquanto ela toca):

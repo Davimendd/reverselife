@@ -6,6 +6,16 @@
   --red: #d81e1e;
   --red-deep: #7a0d0d;
   --red-bright: #ff2e2e;
+
+  /* cor de destaque do site (muda por sistema de jogo — veja "TEMA POR SISTEMA" no fim do arquivo).
+     --red/--red-bright/--red-deep e --accent-*-rgb seguem o tema da campanha aberta.
+     --danger* ficam SEMPRE vermelhos: morte, dano, falha crítica, erros. */
+  --accent-rgb: 216,30,30;
+  --accent-bright-rgb: 255,46,46;
+  --accent-deep-rgb: 122,13,13;
+  --danger: #d81e1e;
+  --danger-bright: #ff2e2e;
+  --danger-deep: #7a0d0d;
   --off: #e9e4de;
   --mute: #8a7f7f;
   --mono: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;   /* legado: veja --font-read em design-system.css */
@@ -74,8 +84,8 @@ body{
   z-index:49;
   opacity:0.28;
   background:
-    radial-gradient(ellipse at 20% 10%, rgba(216,30,30,0.09), transparent 45%),
-    radial-gradient(ellipse at 85% 90%, rgba(122,13,13,0.12), transparent 50%);
+    radial-gradient(ellipse at 20% 10%, rgba(var(--accent-rgb),0.09), transparent 45%),
+    radial-gradient(ellipse at 85% 90%, rgba(var(--accent-deep-rgb),0.12), transparent 50%);
 }
 
 /* ---------- mode bar ---------- */
@@ -558,7 +568,7 @@ body{
 }
 .ht-switch:hover{ border-color:var(--red-deep); }
 .ht-switch.on{
-  background:rgba(216,30,30,0.18);
+  background:rgba(var(--accent-rgb),0.18);
   border-color:var(--red);
 }
 .ht-switch-knob{
@@ -572,7 +582,7 @@ body{
 .ht-switch.on .ht-switch-knob{
   transform:translateX(19px);
   background:var(--red-bright);
-  box-shadow:0 0 8px rgba(255,46,46,0.65);
+  box-shadow:0 0 8px rgba(var(--accent-bright-rgb),0.65);
 }
 .ht-switch:disabled{ opacity:0.5; cursor:not-allowed; }
 
@@ -1334,7 +1344,7 @@ body{
   max-width:440px;
   background:var(--black-2);
   border:1px solid var(--red-deep);
-  box-shadow:0 0 40px rgba(216,30,30,0.18);
+  box-shadow:0 0 40px rgba(var(--accent-rgb),0.18);
   position:relative;
 }
 
@@ -1496,7 +1506,7 @@ body{
   color:var(--off);
   position:relative;
   text-shadow:
-    0 0 18px rgba(216,30,30,0.35);
+    0 0 18px rgba(var(--accent-rgb),0.35);
 }
 
 .brand-glitch::before,
@@ -1558,13 +1568,13 @@ body{
   height:8px;
   border-radius:50%;
   background:var(--red-deep);
-  box-shadow:0 0 0 rgba(216,30,30,0);
+  box-shadow:0 0 0 rgba(var(--accent-rgb),0);
   transition:background .3s, box-shadow .3s;
 }
 
 .status-dot.live{
   background:var(--red-bright);
-  box-shadow:0 0 10px var(--red-bright), 0 0 22px rgba(216,30,30,0.6);
+  box-shadow:0 0 10px var(--red-bright), 0 0 22px rgba(var(--accent-rgb),0.6);
   animation:pulseDot 1.6s ease-in-out infinite;
 }
 
@@ -1647,7 +1657,7 @@ body{
   width:190px;
   height:190px;
   border-radius:50%;
-  background:radial-gradient(circle, rgba(216,30,30,0.35), transparent 70%);
+  background:radial-gradient(circle, rgba(var(--accent-rgb),0.35), transparent 70%);
   filter:blur(6px);
   opacity:0.6;
   transition:opacity .2s;
@@ -1705,7 +1715,7 @@ body{
 
 .pip{
   fill:var(--red-bright);
-  filter:drop-shadow(0 0 5px rgba(255,46,46,0.85));
+  filter:drop-shadow(0 0 5px rgba(var(--accent-bright-rgb),0.85));
 }
 
 .result-line{
@@ -1729,7 +1739,7 @@ body{
   font-size:34px;
   font-weight:700;
   color:var(--red-bright);
-  text-shadow:0 0 14px rgba(255,46,46,0.5);
+  text-shadow:0 0 14px rgba(var(--accent-bright-rgb),0.5);
 }
 
 .roll-btn{
@@ -2133,7 +2143,7 @@ body{
 }
 .dice-result-card.ok{ border-left-color:var(--ok); }
 .dice-result-card.fail{ border-left-color:var(--red-bright); }
-.dice-big{ font-family:var(--disp); font-size:42px; font-weight:700; color:var(--red-bright); min-width:56px; text-align:center; text-shadow:0 0 14px rgba(255,46,46,0.4); }
+.dice-big{ font-family:var(--disp); font-size:42px; font-weight:700; color:var(--red-bright); min-width:56px; text-align:center; text-shadow:0 0 14px rgba(var(--accent-bright-rgb),0.4); }
 .dice-big.shuffle{ opacity:0.7; }
 .dice-result-card.ok .dice-big{ color:var(--ok); text-shadow:0 0 14px rgba(79,214,122,0.35); }
 .dice-outcome b{ font-size:13px; color:var(--off); letter-spacing:0.04em; }
@@ -2213,7 +2223,7 @@ body{
 
 button.attr-chip{ font-family:var(--mono); cursor:pointer; }
 .attr-chip.clickable{ border-color:var(--red-deep); color:var(--off); transition:background .15s, border-color .15s; }
-.attr-chip.clickable:hover, .attr-chip.clickable.active{ border-color:var(--red); background:rgba(216,30,30,0.14); }
+.attr-chip.clickable:hover, .attr-chip.clickable.active{ border-color:var(--red); background:rgba(var(--accent-rgb),0.14); }
 
 .attr-roll-menu{
   display:flex; align-items:center; gap:6px; flex-wrap:wrap;
@@ -2511,11 +2521,11 @@ body::after{
   background-image:
     linear-gradient(45deg, transparent calc(50% - 0.8px), var(--cut-line) calc(50% - 0.8px) calc(50% + 0.8px), transparent calc(50% + 0.8px)),
     linear-gradient(45deg, transparent calc(50% - 0.8px), var(--cut-line) calc(50% - 0.8px) calc(50% + 0.8px), transparent calc(50% + 0.8px)),
-    linear-gradient(180deg, rgba(216,30,30,0.16), transparent 75%);
+    linear-gradient(180deg, rgba(var(--accent-rgb),0.16), transparent 75%);
   background-size:var(--cut) var(--cut), var(--cut) var(--cut), 100% 100%;
   background-position:top right, bottom left, 0 0;
 }
-.attr-chip.peak .attr-num{ color:var(--red-bright); text-shadow:0 0 12px rgba(255,46,46,0.45); }
+.attr-chip.peak .attr-num{ color:var(--red-bright); text-shadow:0 0 12px rgba(var(--accent-bright-rgb),0.45); }
 .attr-chip.peak .attr-ico{ color:var(--red-bright); }
 
 /* clicável: ícone acende e aparece a faixa "rolar" */
@@ -4261,7 +4271,7 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
    DADO 3D (dice3d.js) — D20 icosaedro, D6 cubo, resultado em destaque e histórico
    ============================================================ */
 .d3-stage{
-  --tone:#f4e6d6; --glow:rgba(216,30,30,0.16);
+  --tone:#f4e6d6; --glow:rgba(var(--accent-rgb),0.16);
   position:relative; display:flex; justify-content:center; align-items:flex-end; gap:6px;
   min-height:196px; margin:2px 0 4px; user-select:none; -webkit-user-select:none;
 }
@@ -4363,7 +4373,7 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
 .d3-overlay.in .d3-overlay-card{ transform:none; opacity:1; }
 .d3-overlay-result{ display:flex; flex-direction:column; align-items:center; gap:6px; margin-top:2px; animation:d3Pop .5s cubic-bezier(.2,1.4,.4,1) both; }
 .d3-overlay-result[hidden]{ display:none; }
-.d3-overlay-big{ font-family:var(--disp); font-size:84px; line-height:1; color:var(--off); text-shadow:0 0 22px rgba(255,46,46,0.5); }
+.d3-overlay-big{ font-family:var(--disp); font-size:84px; line-height:1; color:var(--off); text-shadow:0 0 22px rgba(var(--accent-bright-rgb),0.5); }
 .d3-overlay-cap{ font-size:12.5px; letter-spacing:0.14em; text-transform:uppercase; color:var(--off); max-width:420px; line-height:1.5; }
 .d3-overlay-result.tone-ok .d3-overlay-big{ color:var(--ok); text-shadow:0 0 22px rgba(79,214,122,0.5); }
 .d3-overlay-result.tone-fail .d3-overlay-big, .d3-overlay-result.tone-nat1 .d3-overlay-big{ color:var(--red-bright); }
@@ -4386,7 +4396,7 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
    RELÓGIOS DA ARENA (Jogos Vorazes): próximo presente e próxima queda de fome/sede
    ============================================================ */
 .hg-clocks{ position:relative; overflow:hidden; background:linear-gradient(180deg, #0d0b06, #0a0a0a 60%); }
-.hg-clocks::before{ content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 15% 0%, rgba(212,175,55,0.08), transparent 55%), radial-gradient(ellipse at 90% 100%, rgba(255,46,46,0.06), transparent 55%); }
+.hg-clocks::before{ content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 15% 0%, rgba(212,175,55,0.08), transparent 55%), radial-gradient(ellipse at 90% 100%, rgba(var(--accent-bright-rgb),0.06), transparent 55%); }
 .hg-clock-grid{ position:relative; display:grid; grid-template-columns:repeat(auto-fit, minmax(270px, 1fr)); gap:12px; margin-top:12px; }
 
 .hg-clock{
@@ -4537,7 +4547,7 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
   padding:11px 16px;
   background:var(--black-2); border:1px solid var(--red-deep);
   color:var(--off); font-size:13px; line-height:1.5; text-align:center;
-  box-shadow:0 0 30px rgba(216,30,30,0.18);
+  box-shadow:0 0 30px rgba(var(--accent-rgb),0.18);
   opacity:0; transition:opacity .3s, transform .3s;
 }
 .rl-notice.show{ opacity:1; transform:translate(-50%, 0); }
@@ -4567,3 +4577,44 @@ body.hgfx-shake{ animation:hgQuake .22s linear 6; }
 /* campo + botão dentro de uma linha da lista de regras (ex.: cura padrão) */
 .rule-inline{ display:flex; align-items:center; gap:8px; flex:0 0 auto; }
 .rule-inline .damage-input{ width:64px; }
+
+
+/* ============================================================
+   TEMA POR SISTEMA DE JOGO
+   A cor de destaque muda conforme a campanha aberta. campaigns.js grava
+   o sistema em <html data-system="..."> (applySystemTheme):
+     (sem atributo)  D6 clássico / D20 comum → vermelho (padrão do site)
+     percy           Percy Jackson           → azul-mar + dourado grego
+                                               (as cores dos deuses nas fichas continuam)
+     hunger          Jogos Vorazes           → dourado de Panem
+                                               (as cores de distrito continuam)
+   Para ajustar uma paleta: mude só as 7 variáveis do sistema abaixo.
+   ============================================================ */
+html[data-system="percy"]{
+  --red:#2b93d6;  --red-bright:#5cc8ff;  --red-deep:#0f4c75;  --line:#12222e;
+  --accent-rgb:43,147,214;  --accent-bright-rgb:92,200,255;  --accent-deep-rgb:15,76,117;
+  --c-info:#5cc8ff;
+}
+html[data-system="hunger"]{
+  --red:#d4af37;  --red-bright:#f0cd5a;  --red-deep:#6e5712;  --line:#2a2412;
+  --accent-rgb:212,175,55;  --accent-bright-rgb:240,205,90;  --accent-deep-rgb:110,87,18;
+}
+
+/* dourado grego (Percy): títulos e abas ativas da campanha ganham o dourado por cima do azul-mar */
+html[data-system="percy"] .campaign-header-name,
+html[data-system="percy"] .section-title{ color:var(--gold-soft, #e8d48a); }
+html[data-system="percy"] .tab-btn.active{ color:var(--gold-soft, #e8d48a); border-bottom-color:var(--gold, #d4af37); }
+
+/* vermelho de PERIGO continua vermelho em qualquer tema: morte, dano, ferimentos, erros,
+   falha/1 natural nos dados, exclusão. Cada regra abaixo só devolve as cores originais ao elemento. */
+html[data-system] :is(
+  .cure-config-error, .ht-stat-row.critical .ht-stat-label,
+  .character-card.is-dead, .status-critico,
+  .damage-quick .btn-mini, .damage-input, .damage-apply-btn,
+  .injuries-textarea, .injuries-save, .card-error,
+  .item-actions .btn-mini[data-action="item-delete"], .modal-error,
+  .dice-result-card.nat1, .d3-stage.tone-fail, .d3-stage.tone-nat1,
+  .mon-hp-text b, .btn-danger, .sys-badge.sys-d20
+){
+  --red:var(--danger); --red-bright:var(--danger-bright); --red-deep:var(--danger-deep);
+}
