@@ -170,7 +170,7 @@ Uma segunda aba, "📖 Campanhas", funciona como salas: qualquer pessoa pode cri
 **Fichas compactas**: cada personagem aparece como uma linha compacta (miniatura, nome, gênero, barra de dano) — clique nela pra expandir e ver traços, ferramenta de dano, ferimentos e inventário. Isso evita ter que rolar a página inteira quando há várias fichas na campanha. Um campo de busca por nome, acima da lista, ajuda a achar uma ficha específica rapidamente.
 
 **Ficha em abas**: ao expandir uma ficha, o conteúdo fica dividido em abas em vez de uma rolagem longa:
-- **Resumo** — vida, atributos, dado puro, estados (sangramento, sanidade), fome/sede e, no Percy Jackson, os dracmas de ouro.
+- **Resumo** — vida, atributos, dado puro, estados (sangramento, sanidade), fome/sede e, no Percy Jackson, os **efeitos ativos** em destaque logo abaixo da vida (cards verdes para bônus e vermelhos para penalidades, com tempo restante, ações, golpes e barreira, além dos botões de gastar ação/remover) e os dracmas de ouro. Com a ficha recolhida, o cabeçalho mostra um aviso "N efeitos".
 - **Poderes** (Percy Jackson) ou **Arena** (Jogos Vorazes) — parente divino, poderes, presente, combate e efeitos ativos; no Jogos Vorazes, a posição na arena e a história do distrito.
 - **Inventário** — com a quantidade de itens no rótulo.
 - **Perfil** — traços (no Percy Jackson, a personalidade) e ferimentos.

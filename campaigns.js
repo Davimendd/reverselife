@@ -18,7 +18,7 @@ import { renderCounter, fallenTributeFx, popDamages } from "./hunger-fx.js";
 import * as HE from "./hunger-engine.js";
 import { DISTRICT_BY_N } from "./hunger-data.js";
 import { initScene, renderScene } from "./scene.js";
-import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
+import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
 
 // ------------------------------------------------------------
 // categorias de item de inventário
@@ -2501,6 +2501,7 @@ function renderCharacterCard(character){
     ["perfil", "Perfil"]
   );
   if (canEditDamage) sheetTabList.push(["narrador", "Narrador"]);
+  const fxSum = percyOn ? percyFxSummary(character) : { n: 0, bad: 0 };
   const sheetTab = sheetTabList.some(([id]) => id === sheetTabs.get(character.id)) ? sheetTabs.get(character.id) : "resumo";
   const sheetPaneAttr = (id) => `data-sheet-pane="${id}" ${id === sheetTab ? "" : "hidden"}`;
 
@@ -2550,6 +2551,7 @@ function renderCharacterCard(character){
           ${bleedNow ? `<span class="state-pill state-bleeding">${icon("droplet")} <span class="pill-text">sangrando</span></span>` : ""}
           ${insane && !dead ? `<span class="state-pill state-insane">${icon("spiral")} <span class="pill-text">insano</span></span>` : ""}
           ${bleedingOn && !dead ? `<span class="state-pill secondary state-${bodySt.key}" title="${bodySt.label}">${stateIcon(bodySt.key)} <span class="pill-text">${bodySt.label}</span></span>` : ""}
+          ${(percyOn && !dead && fxSum.n) ? `<span class="state-pill secondary state-fx ${fxSum.bad ? "bad" : ""}" title="efeitos ativos">${icon("activity")} <span class="pill-text">${fxSum.n} ${fxSum.n === 1 ? "efeito" : "efeitos"}</span></span>` : ""}
           ${disadv && !dead ? `<span class="state-pill secondary state-disadv" title="testes com desvantagem até se curar">${icon("alert")} <span class="pill-text">desvantagem</span></span>` : ""}
           <span class="character-gender">${escapeHtml(character.gender || "não informado")}</span>
         </div>
@@ -2599,6 +2601,8 @@ function renderCharacterCard(character){
         </div>
       </section>
       `}
+
+      ${percyOn ? percyEffects(character) : ""}
 
       ${hasAttrs ? `
         <section class="sheet-section">

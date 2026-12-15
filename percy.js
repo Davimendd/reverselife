@@ -131,8 +131,51 @@ export function percySections(character){
       ${sectionTitle("dice", "combate")}
       <div class="pz-acts pz-punch"><div class="pz-act-row"><button class="pz-act" data-pact="punch|punch|punch" ${writable ? "" : "disabled"}>👊 Soco<small>1d4 + Força</small></button></div>
       <span class="pz-hint">armas, armaduras e objetos mágicos ficam no inventário.</span></div>
-    </section>
-    ${fxChips(character, writable, now) ? `<section class="sheet-section pz-section">${sectionTitle("activity", "efeitos ativos")}${fxChips(character, writable, now)}</section>` : ""}`;
+    </section>`;
+}
+
+// ---------- efeitos ativos: painel em destaque no topo do Resumo ----------
+function liveEffects(character, now){
+  return EN.liveFx(character, now).filter((f) => f.tag !== "hg_cooldown_fire" && f.tag !== "hg_cooldown_bowl");
+}
+
+// resumo curto para o cabeçalho da ficha (visível mesmo com a ficha recolhida)
+export function percyFxSummary(character){
+  const list = liveEffects(character, Date.now());
+  return { n: list.length, bad: list.filter((f) => f.bad).length };
+}
+
+export function percyEffects(character){
+  const now = Date.now();
+  const list = liveEffects(character, now);
+  if (!list.length) return "";
+  const writable = canWrite(character);
+  const bad = list.filter((f) => f.bad).length;
+  const card = (f) => {
+    const pills = [];
+    if (f.until) pills.push(`<span class="fx-pill fx-time" title="tempo restante">⏱ <b class="pz-timer" data-until="${f.until}">${fmtMs(f.until - now)}</b></span>`);
+    if (f.sched && f.sched.length) { const nx = Math.min(...f.sched.map((e) => e.at)); pills.push(`<span class="fx-pill fx-time" title="próxima etapa">⏱ próx. etapa <b class="pz-timer" data-until="${nx}">${fmtMs(nx - now)}</b></span>`); }
+    if (f.acts != null) pills.push(`<span class="fx-pill">${f.acts} ${f.acts === 1 ? "ação" : "ações"}</span>`);
+    if (f.hits != null) pills.push(`<span class="fx-pill">${f.hits} golpe${f.hits === 1 ? "" : "s"}</span>`);
+    if (f.absorb != null) pills.push(`<span class="fx-pill">🛡 barreira ${f.absorb}</span>`);
+    if (f.dr != null) pills.push(`<span class="fx-pill">−${f.dr} por golpe</span>`);
+    return `<article class="fx-card ${f.bad ? "bad" : "good"}">
+      <span class="fx-ico" aria-hidden="true">${f.bad ? "☠" : "✦"}</span>
+      <div class="fx-body">
+        <b class="fx-name">${esc(f.l)}</b>
+        ${f.src ? `<small class="fx-src">${esc(f.src)}</small>` : ""}
+        ${pills.length ? `<div class="fx-pills">${pills.join("")}</div>` : ""}
+      </div>
+      ${writable ? `<div class="fx-actions">
+        ${f.acts != null ? `<button class="btn-mini" data-fx-act="${f.id}" title="gastar 1 ação">-1 ação</button>` : ""}
+        <button class="btn-mini" data-fx-del="${f.id}" title="remover o efeito" aria-label="remover ${esc(f.l)}">✕</button>
+      </div>` : ""}
+    </article>`;
+  };
+  return `<section class="sheet-section fx-panel ${bad ? "has-bad" : ""}" aria-label="efeitos ativos">
+    <div class="section-title">${icon("activity")}<span>efeitos ativos</span><em class="fx-count">${list.length}</em></div>
+    <div class="fx-grid">${list.map(card).join("")}</div>
+  </section>`;
 }
 
 // personalidade: vai na aba Perfil da ficha
