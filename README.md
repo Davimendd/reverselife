@@ -169,6 +169,8 @@ Uma segunda aba, "📖 Campanhas", funciona como salas: qualquer pessoa pode cri
 
 **Fichas compactas**: cada personagem aparece como uma linha compacta (miniatura, nome, gênero, barra de dano) — clique nela pra expandir e ver traços, ferramenta de dano, ferimentos e inventário. Isso evita ter que rolar a página inteira quando há várias fichas na campanha. Um campo de busca por nome, acima da lista, ajuda a achar uma ficha específica rapidamente.
 
+**Ficha em abas**: ao expandir uma ficha, o conteúdo fica dividido em três abas em vez de uma rolagem longa — **Resumo** (vida, atributos, dado, estados, fome/sede e as seções do sistema de jogo), **Inventário** (com a quantidade de itens no rótulo) e **Perfil** (traços e ferimentos). A aba aberta de cada ficha é lembrada enquanto a página estiver aberta, mesmo quando a lista se atualiza. Os controles do narrador continuam abaixo das abas, sempre acessíveis.
+
 **Barra de dano (0–100%)**, com faixas de status:
 - 0–24%: estável
 - 25–49%: ferido

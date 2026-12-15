@@ -4618,3 +4618,18 @@ html[data-system] :is(
 ){
   --red:var(--danger); --red-bright:var(--danger-bright); --red-deep:var(--danger-deep);
 }
+
+/* ============================================================
+   FICHA EM ABAS (Resumo · Inventário · Perfil)
+   ============================================================ */
+.sheet-tabs{ margin:2px 0 12px; }
+.sheet-tabs .ctl-tab{ flex:1 1 0; text-align:center; font-size:.76rem; }
+.sheet-tab-count{
+  display:inline-block; min-width:1.4em; margin-left:4px; padding:0 5px; border-radius:999px;
+  font-size:.66rem; line-height:1.5; color:var(--off); background:#1a1a1a; border:1px solid var(--line);
+}
+.sheet-tabs .ctl-tab.on .sheet-tab-count{ color:#fff1b0; border-color:var(--gold); }
+.sheet-pane[hidden]{ display:none; }
+@media (max-width:520px){
+  .sheet-tabs .ctl-tab{ padding:9px 8px; }
+}

@@ -2439,6 +2439,7 @@ const ctrlTabs = new Map();          // aba aberta nos controles do narrador de 
 // ids de personagens com a ficha expandida — persiste entre re-renders
 // (toda mudança de dado/kit/ferimento re-renderiza a lista inteira)
 const expandedCharacterIds = new Set();
+const sheetTabs = new Map();            // aba aberta na ficha de cada personagem (resumo | inventario | perfil)
 
 function renderCharacterCard(character){
   const handle = getCurrentHandle();
@@ -2492,6 +2493,8 @@ function renderCharacterCard(character){
   const hunger = character.hunger ?? 3;
   const thirst = character.thirst ?? 3;
   const isExpanded = expandedCharacterIds.has(character.id);
+  const sheetTab = sheetTabs.get(character.id) || "resumo";
+  const sheetPaneAttr = (id) => `data-sheet-pane="${id}" ${id === sheetTab ? "" : "hidden"}`;
 
   const card = document.createElement("div");
   card.className = "character-card" + (dead ? " is-dead" : "") + (insane && !dead ? " is-insane" : "") + (percyOn ? " percy" : "") + (hgOn ? " hg" : "");
@@ -2553,6 +2556,11 @@ function renderCharacterCard(character){
     </div>
 
     <div class="character-card-details" ${isExpanded ? "" : "hidden"}>
+      <div class="ctl-tabs sheet-tabs" role="tablist" aria-label="Seções da ficha">
+        ${[["resumo", "Resumo"], ["inventario", `Inventário${(character.items || []).length ? ` <small class="sheet-tab-count">${(character.items || []).length}</small>` : ""}`], ["perfil", "Perfil"]].map(([id, label]) => `<button type="button" class="ctl-tab ${id === sheetTab ? "on" : ""}" role="tab" aria-selected="${id === sheetTab}" data-sheet-tab="${id}">${label}</button>`).join("")}
+      </div>
+
+      <div class="sheet-pane" role="tabpanel" ${sheetPaneAttr("resumo")}>
       ${hasPhoto ? `
         <div class="character-portrait">
           <img src="${character.photoUrl}" alt="${escapeHtml(character.fullName)}">
@@ -2670,7 +2678,9 @@ function renderCharacterCard(character){
 
       ${percyOn ? percySections(character) : ""}
       ${hgOn ? hungerSections(character) : ""}
+      </div>
 
+      <div class="sheet-pane" role="tabpanel" ${sheetPaneAttr("perfil")}>
       <section class="sheet-section">
         ${sectionTitle("user", percyOn ? "ferimentos" : "perfil")}
         ${percyOn ? "" : `<div class="character-traits">
@@ -2689,7 +2699,9 @@ function renderCharacterCard(character){
           ${canEditInjuries ? `<button class="btn-mini injuries-save" data-action="save-injuries">salvar ferimentos</button>` : ""}
         </div>
       </section>
+      </div>
 
+      <div class="sheet-pane" role="tabpanel" ${sheetPaneAttr("inventario")}>
       <section class="sheet-section inventory-box">
         <div class="inventory-head">
           <span class="section-title">${icon("backpack")}<span>inventário</span>${limitsOn ? ` <span class="cap-count ${carried >= cap ? "full" : ""}" title="limite: 5 itens + 2 por ponto de Força">${carried}/${cap}</span>` : ""}</span>
@@ -2737,6 +2749,7 @@ function renderCharacterCard(character){
         ${(character.items || []).length === 0 ? `<p class="inventory-empty"><span>🎒</span>mochila vazia${canManageItems ? " — use <b>+ item</b> para equipar este personagem." : "."}</p>` : ""}
         ${hgOn && canTransferItems ? hungerCraftActions(character) : ""}
       </section>
+      </div>
 
       ${canEditDamage ? `
         <section class="sheet-section controls ${ctrlOpen ? "open" : ""}">
@@ -2806,6 +2819,12 @@ function renderCharacterCard(character){
   });
 
   card.querySelectorAll('[data-action="toggle-desc"]').forEach((d) => d.addEventListener("click", () => d.classList.toggle("open")));
+  card.querySelectorAll("[data-sheet-tab]").forEach((b) => b.addEventListener("click", () => {
+    const t = b.dataset.sheetTab;
+    sheetTabs.set(character.id, t);
+    card.querySelectorAll("[data-sheet-tab]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
+    card.querySelectorAll("[data-sheet-pane]").forEach((p) => { p.hidden = p.dataset.sheetPane !== t; });
+  }));
   card.querySelectorAll("[data-ctl-tab]").forEach((b) => b.addEventListener("click", () => {
     const t = b.dataset.ctlTab;
     ctrlTabs.set(character.id, t);
@@ -2847,6 +2866,7 @@ function renderCharacterCard(character){
           await campaignsAPI.deleteCharacter(campaignId, character.id);
           expandedCharacterIds.delete(character.id);
           expandedControlIds.delete(character.id);
+          sheetTabs.delete(character.id);
           logEvent("🗑️", `<b>${escapeHtml(getCurrentHandle())}</b> excluiu a ficha de <b>${escapeHtml(character.fullName)}</b>${others ? ` (criada por <b>${escapeHtml(character.creator || "?")}</b>)` : ""}.`);
         }
       });
