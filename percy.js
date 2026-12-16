@@ -319,7 +319,7 @@ export function bindCard(card, character){
     const items = d.items || [];
     const item = items.find((i) => i.id === b.dataset.pitemEquip);
     return { items: EN.setDefenseEquipped(items, b.dataset.pitemEquip, !EN.isDefenseEquipped(item, items)) };
-  }))));
+  })));
   card.querySelectorAll("[data-pitem-repair]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
     items: (d.items || []).map((i) => i.id === b.dataset.pitemRepair ? { ...i, def: { ...i.def, hp: i.def.hpMax, broken: false } } : i)
   }))));
