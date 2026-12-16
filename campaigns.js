@@ -18,6 +18,8 @@ import { renderCounter, fallenTributeFx, popDamages } from "./hunger-fx.js";
 import * as HE from "./hunger-engine.js";
 import { DISTRICT_BY_N } from "./hunger-data.js";
 import { percyPresetOptions, percyItemInfo, buildPercyItem, addPercyItem, PERCY_BY_KEY, PERCY_CATALOG, TIER_LABEL } from "./percy-items.js";
+import { DIVINE_MISSIONS, MISSION_TIERS } from "./divine-missions.js";
+import { GODS } from "./olympus-data.js";
 import { initScene, renderScene, sceneVisual, sceneFilterMatches, sceneBadge, openSceneMenu } from "./scene.js";
 import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, checkActionAllowed, EN, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
 
@@ -203,7 +205,9 @@ const campaignsAPI = {
   deleteCampaign: null,
   deleteCharacter: null,
   ensureHermesStock: null,
-  buyHermesItem: null
+  buyHermesItem: null,
+  ensureDivineMission: null,
+  claimDivineMission: null
 };
 
 // ------------------------------------------------------------
@@ -378,6 +382,30 @@ async function initFirebaseBackend(){
       return { prevNextAt: cfg.nextAt, every, cfg };
     });
   };
+  campaignsAPI.ensureDivineMission = async (campaignId, now, candidate) => runTransaction(db, async (tx) => {
+    const ref=doc(db,"campaigns",campaignId), snap=await tx.get(ref); if(!snap.exists()) return null;
+    const old=snap.data().divineMission; if(old?.mission && old.nextAt>now) return old;
+    const intervalHours=Math.max(1,Number(old?.intervalHours||candidate.intervalHours||6));
+    const next={mission:candidate.mission,intervalHours,postedAt:now,nextAt:now+intervalHours*3600000,completed:false};
+    tx.update(ref,{divineMission:next}); return next;
+  });
+  campaignsAPI.claimDivineMission = async (campaignId, characterId, missionId, actionText) => runTransaction(db, async (tx) => {
+    const cr=doc(db,"campaigns",campaignId), hr=doc(db,"campaigns",campaignId,"characters",characterId), cs=await tx.get(cr), hs=await tx.get(hr);
+    if(!cs.exists()||!hs.exists()) throw new Error("MISSION_GONE");
+    const state=cs.data().divineMission, mission=state?.mission;
+    if(!state||state.completed||!mission||mission.id!==missionId) throw new Error("MISSION_GONE");
+    const tier=MISSION_TIERS[mission.tier], words=(String(actionText||"").match(/\p{L}+/gu)||[]).length;
+    if(!tier||words<tier.minLetters) throw new Error("MISSION_TOO_SHORT");
+    const ch=hs.data(), uid=getCurrentUid(), handle=getCurrentHandle();
+    if((uid&&ch.creatorUid&&uid!==ch.creatorUid)||(!uid&&ch.creator&&handle&&ch.creator.toLowerCase()!==handle.toLowerCase())) throw new Error("NOT_OWNER");
+    const reward=tier.reward, name=escapeHtml(ch.fullName||"semideus"), player=escapeHtml(handle||ch.creator||"jogador");
+    const eventText=`<b>${player}</b> concluiu a missão divina <b>${escapeHtml(mission.title)}</b> de ${escapeHtml(mission.godName)} (${tier.label}) com <b>${name}</b> e recebeu <b>+${reward} dracmas</b>.<br><details><summary>missão, orientação e relato</summary><p><b>Missão:</b> ${escapeHtml(mission.task)}</p><p><b>Orientação:</b> ${escapeHtml(mission.guide)}</p><blockquote>${escapeHtml(String(actionText).slice(0,5000))}</blockquote></details>`;
+    const ev=doc(collection(db,"campaigns",campaignId,"events"));
+    tx.update(hr,{drachmas:(Number(ch.drachmas)||0)+reward});
+    tx.update(cr,{divineMission:{...state,completed:true,completedAt:Date.now(),completedByCharacter:characterId,completedByName:ch.fullName||"semideus",reward}});
+    tx.set(ev,{icon:mission.icon||"✨",text:eventText,createdAt:serverTimestamp()});
+    return {reward,mission:mission.title};
+  });
   // procura um usuário pelo @nome (coleção usernames, leitura pública)
   campaignsAPI.findUserByHandle = async (handle) => {
     const { getDoc } = await getFirestoreFns();
@@ -832,7 +860,8 @@ function initLocalBackend(){
   campaignsAPI.buyHermesItem = async (cid, characterId, key, price) => { const c=readCampaigns().find(x=>x.id===cid), shop=c?.hermesShop, offer=shop?.items?.find(x=>x.key===key); if(!offer||offer.sold||offer.price!==price) throw new Error("SOLD_OUT"); const chars=readCharacters(cid), i=chars.findIndex(x=>x.id===characterId); if(i<0) throw new Error("SOLD_OUT"); const ch=chars[i]; if((+ch.drachmas||0)<price) throw new Error("NO_DRACHMAS"); const item=buildPercyItem(key); if(item.unique&&(ch.items||[]).some(x=>x.key===key)) throw new Error("UNIQUE_ITEM"); chars[i]={...ch,drachmas:(+ch.drachmas||0)-price,items:addPercyItem(ch.items||[],item)}; writeCharacters(cid,chars); notifyCharacters(cid); await campaignsAPI.patchCampaign(cid,{hermesShop:{...shop,items:shop.items.map(x=>x.key===key?{...x,sold:true,soldTo:characterId}:x)}}); return item.name; };
   campaignsAPI.ensureHermesStock = async (cid, now, stock) => { const c = readCampaigns().find(x => x.id === cid); if (c?.hermesShop?.nextAt > now) return c.hermesShop; const next = { ...stock, nextAt: now + 5 * 60 * 60 * 1000 }; await campaignsAPI.patchCampaign(cid, { hermesShop: next }); return next; };
   campaignsAPI.buyHermesItem = async (cid, characterId, key, price) => { const c = readCampaigns().find(x => x.id === cid), shop = c?.hermesShop, offer = shop?.items?.find(x => x.key === key); if (!offer || offer.sold || offer.price !== price) throw new Error("SOLD_OUT"); const chars = readCharacters(cid), i = chars.findIndex(x => x.id === characterId); if (i < 0) throw new Error("SOLD_OUT"); const ch = chars[i]; if ((+ch.drachmas || 0) < price) throw new Error("NO_DRACHMAS"); const item = buildPercyItem(key); if (item.unique && (ch.items||[]).some(x=>x.key===key)) throw new Error("UNIQUE_ITEM"); chars[i] = {...ch, drachmas:(+ch.drachmas||0)-price, items:addPercyItem(ch.items||[],item)}; writeCharacters(cid,chars); notifyCharacters(cid); await campaignsAPI.patchCampaign(cid,{hermesShop:{...shop,items:shop.items.map(x=>x.key===key?{...x,sold:true,soldTo:characterId}:x)}}); return item.name; };
-  campaignsAPI.patchCampaign = async (campaignId, patch) => {
+  campaignsAPI.ensureDivineMission = async (campaignId, now, candidate) => { const c=readCampaigns().find(x=>x.id===campaignId); if(!c) return null; const old=c.divineMission; if(old?.mission&&old.nextAt>now) return old; const intervalHours=Math.max(1,Number(old?.intervalHours||candidate.intervalHours||6)); const next={mission:candidate.mission,intervalHours,postedAt:now,nextAt:now+intervalHours*3600000,completed:false}; await campaignsAPI.patchCampaign(campaignId,{divineMission:next}); return next; };
+  campaignsAPI.claimDivineMission = async (campaignId, characterId, missionId, actionText) => { const campaigns=readCampaigns(),ci=campaigns.findIndex(x=>x.id===campaignId), chars=readCharacters(campaignId),hi=chars.findIndex(x=>x.id===characterId); if(ci<0||hi<0) throw new Error("MISSION_GONE"); const state=campaigns[ci].divineMission,mission=state?.mission,tier=mission&&MISSION_TIERS[mission.tier],letters=(String(actionText||"").match(/\p{L}+/gu)||[]).length; if(!state||state.completed||!mission||mission.id!==missionId) throw new Error("MISSION_GONE"); if(!tier||letters<tier.minLetters) throw new Error("MISSION_TOO_SHORT"); const ch=chars[hi],uid=getCurrentUid(),handle=getCurrentHandle(); if((uid&&ch.creatorUid&&uid!==ch.creatorUid)||(!uid&&ch.creator&&handle&&ch.creator.toLowerCase()!==handle.toLowerCase())) throw new Error("NOT_OWNER"); const reward=tier.reward,who=escapeHtml(handle||ch.creator||"jogador"),charName=escapeHtml(ch.fullName||"semideus"),txt=`<b>${who}</b> concluiu a missão divina <b>${escapeHtml(mission.title)}</b> de ${escapeHtml(mission.godName)} (${tier.label}) com <b>${charName}</b> e recebeu <b>+${reward} dracmas</b>.<br><details><summary>missão, orientação e relato</summary><p><b>Missão:</b> ${escapeHtml(mission.task)}</p><p><b>Orientação:</b> ${escapeHtml(mission.guide)}</p><blockquote>${escapeHtml(String(actionText).slice(0,5000))}</blockquote></details>`; chars[hi]={...ch,drachmas:(Number(ch.drachmas)||0)+reward}; writeCharacters(campaignId,chars); notifyCharacters(campaignId); await campaignsAPI.patchCampaign(campaignId,{divineMission:{...state,completed:true,completedAt:Date.now(),completedByCharacter:characterId,completedByName:ch.fullName||"semideus",reward}}); await campaignsAPI.logEvent(campaignId,{icon:mission.icon||"✨",text:txt}); return {reward,mission:mission.title}; };  campaignsAPI.patchCampaign = async (campaignId, patch) => {
     const list = readCampaigns();
     const idx = list.findIndex((c) => c.id === campaignId);
     if (idx === -1) return;
@@ -1041,6 +1070,7 @@ function escapeHtml(str){
 function describeError(err, fallback){
   if (err && err.message === "UNIQUE_ITEM") return "este item é único: só pode haver um por inventário.";
   if (err && err.message === "SOLD_OUT") return "acabou: alguém reivindicou esse item antes.";
+  if (err && err.message === "NO_DRACHMAS") return "dracmas insuficientes para concluir esta compra.";
   if (err && err.message === "INVENTORY_FULL") return "o inventário não tem espaço suficiente (o limite de itens depende da Força).";
   const code = err && err.code;
   if (code === "permission-denied") {
@@ -1271,6 +1301,7 @@ const sceneHost = document.createElement("section");
 sceneHost.id = "scenePanel"; sceneHost.className = "scene-panel"; sceneHost.hidden = true;
 rulesPanelEl.insertAdjacentElement("afterend", sceneHost);
 const hermesHost = document.createElement('section'); hermesHost.id = 'hermesShop'; hermesHost.className = 'hermes-shop'; hermesHost.hidden = true; sceneHost.insertAdjacentElement('afterend', hermesHost);
+const divineMissionHost = document.createElement('section'); divineMissionHost.id = 'divineMissionBoard'; divineMissionHost.className = 'divine-board'; divineMissionHost.hidden = true; hermesHost.insertAdjacentElement('afterend', divineMissionHost);
 function renderBestiaryNow(){ renderBestiary(bestiaryHost, lastMonsters); }
 // monstros que o usuário pode ver: o narrador vê todos, os jogadores só os revelados
 function visibleMonsters(){
@@ -1292,7 +1323,7 @@ const confirmCancelBtn = document.getElementById("confirmCancel");
 
 // Mostra um aviso e só executa `run` se a pessoa confirmar. Se `run` falhar, o aviso continua aberto com o erro.
 // Resolve true quando a ação foi concluída, false se cancelou.
-function confirmDialog({ title = "/bin/confirmar", message, detail = "", okText = "excluir", run }){
+function confirmDialog({ title = "/bin/confirmar", message, detail = "", okText = "excluir", busyText = "excluindo...", run }){
   return new Promise((resolve) => {
     confirmTitleEl.textContent = title;
     confirmMessageEl.innerHTML = message;
@@ -1322,7 +1353,7 @@ function confirmDialog({ title = "/bin/confirmar", message, detail = "", okText 
       busy = true;
       confirmOkBtn.disabled = true;
       confirmCancelBtn.disabled = true;
-      confirmErrorEl.textContent = "excluindo...";
+      confirmErrorEl.textContent = busyText;
       try {
         await run();
         busy = false;
@@ -1493,7 +1524,7 @@ function renderCampaignCard(campaign){
           renderNarratorsPanel(updated);
           renderCounter(lastCharacterList, isHunger(updated));
           renderRulesPanel(updated);
-          renderScene(sceneHost, updated); renderHermesShop();
+          renderScene(sceneHost, updated); renderHermesShop(); renderDivineMissions();
           refreshSanityTestBtn(updated);
           applyCharacterFilter();
           renderBestiaryNow();
@@ -1577,9 +1608,9 @@ function renderHermesShop(){
   const renderShelf=()=>{
     const f=hermesFilterState(), q=f.q.trim().toLocaleLowerCase('pt-BR');
     const matches=shop.items.filter(offer=>{const it=PERCY_BY_KEY[offer.key];if(!it)return false;if(f.available&&offer.sold)return false;if(f.tier&&String(it.tier)!==f.tier)return false;if(f.category&&it.category!==f.category)return false;return !q||`${it.name} ${it.desc||''} ${ITEM_CATEGORIES[it.category]?.label||''}`.toLocaleLowerCase('pt-BR').includes(q);});
-    grid.innerHTML=matches.length?matches.map(offer=>{const item=PERCY_BY_KEY[offer.key];return `<article class="hermes-card tier-${item.tier} ${offer.sold?'is-sold':''}"><div class="hermes-card-top"><span class="hermes-rarity">${({1:'▫ COMUM',2:'🔷 RARO',3:'🌟 LENDÁRIO'})[item.tier]}</span>${offer.sold?'<span class="hermes-sold">ESGOTADO</span>':offer.discount?'<span class="hermes-sale">OFERTA</span>':offer.markup?'<span class="hermes-markup">MERCADO EM ALTA</span>':''}</div><div class="hermes-icon">${categoryIcon(item.category)}</div><h3>${escapeHtml(item.name)}</h3><p>${escapeHtml(item.desc||'Uma peça singular do mundo mitológico.')}</p><div class="hermes-card-foot"><div class="hermes-price">${offer.price}<small> dracmas</small>${offer.discount?`<del>${offer.basePrice}</del>`:''}</div><button type="button" class="hermes-buy" data-hermes-buy="${offer.key}" data-price="${offer.price}" ${offer.sold||!own.length?'disabled':''}>${offer.sold?'esgotado':'adquirir ↗'}</button></div></article>`;}).join(''):'<p class="hermes-no-results">Nenhum item combina com esses filtros.</p>';
+    grid.innerHTML=matches.length?matches.map(offer=>{const item=PERCY_BY_KEY[offer.key], detail=item.atk||item.mg?.dmg?`<div class="hermes-item-stats"><b>⚔ ${escapeHtml(item.atk?.dmg||item.mg?.dmg)} de dano</b><span>teste de ${escapeHtml(({forca:'Força',agilidade:'Agilidade',intelecto:'Intelecto',carisma:'Carisma'})[item.atk?.attr||item.mg?.attr]||'atributo')}</span></div>`:'';return `<article class="hermes-card tier-${item.tier} ${offer.sold?'is-sold':''}"><div class="hermes-card-top"><span class="hermes-rarity">${({1:'▫ COMUM',2:'🔷 RARO',3:'🌟 LENDÁRIO'})[item.tier]}</span>${offer.sold?'<span class="hermes-sold">ESGOTADO</span>':offer.discount?'<span class="hermes-sale">OFERTA</span>':offer.markup?'<span class="hermes-markup">MERCADO EM ALTA</span>':''}</div><div class="hermes-icon">${categoryIcon(item.category)}</div><h3>${escapeHtml(item.name)}</h3>${detail}<p>${escapeHtml(item.desc||'Uma peça singular do mundo mitológico.')}</p><div class="hermes-card-foot"><div class="hermes-price">${offer.price}<small> dracmas</small>${offer.discount?`<del>${offer.basePrice}</del>`:''}</div><button type="button" class="hermes-buy" data-hermes-buy="${offer.key}" data-price="${offer.price}" ${offer.sold||!own.length?'disabled':''}>${offer.sold?'esgotado':'adquirir ↗'}</button></div></article>`;}).join(''):'<p class="hermes-no-results">Nenhum item combina com esses filtros.</p>';
     hermesHost.querySelector('#hermesResults').textContent=`${matches.length} de ${shop.items.length} itens`;
-    grid.querySelectorAll('[data-hermes-buy]').forEach(btn=>btn.addEventListener('click',async()=>{const chId=hermesHost.querySelector('#hermesCharacter')?.value;if(!chId)return;btn.disabled=true;try{const nm=await campaignsAPI.buyHermesItem(currentCampaign.id,chId,btn.dataset.hermesBuy,Number(btn.dataset.price));logEvent('🪙',`<b>${escapeHtml(nm)}</b> foi comprado no Empório de Hermes.`);showNotice(`${nm} comprado e adicionado à ficha!`);}catch(err){showNotice(err.message==='NO_DRACHMAS'?'Dracmas insuficientes.':err.message==='UNIQUE_ITEM'?'Sua ficha já possui este item.':'Esta peça acabou de ser vendida ou não está mais disponível.');renderHermesShop();}}));
+    grid.querySelectorAll('[data-hermes-buy]').forEach(btn=>btn.addEventListener('click',async()=>{const chId=hermesHost.querySelector('#hermesCharacter')?.value;if(!chId)return;const character=own.find(ch=>ch.id===chId),item=PERCY_BY_KEY[btn.dataset.hermesBuy],price=Number(btn.dataset.price);btn.disabled=true;try{await confirmDialog({title:'/bin/compra_empório',message:`Comprar <b>${escapeHtml(item.name)}</b>?`,detail:`O custo é <b>${price} dracmas</b>. A ficha de <b>${escapeHtml(character?.fullName||'personagem')}</b> tem ${Number(character?.drachmas)||0} dracmas. Esta compra não pode ser desfeita.`,okText:`comprar por ${price} 🪙`,busyText:'concluindo compra...',run:async()=>{const nm=await campaignsAPI.buyHermesItem(currentCampaign.id,chId,btn.dataset.hermesBuy,price);logEvent('🪙',`<b>${escapeHtml(nm)}</b> foi comprado no Empório de Hermes.`);showNotice(`${nm} comprado e adicionado à ficha!`);}});}finally{btn.disabled=false;}}));
   };
   renderShelf();
   hermesHost.querySelector('#hermesCharacter')?.addEventListener('change',e=>{hermesFilterState().character=e.target.value;});
@@ -1590,7 +1621,49 @@ function renderHermesShop(){
   const details=hermesHost.querySelector('.hermes-box');details.addEventListener('toggle',()=>localStorage.setItem('rl_hermes_open',details.open?'1':'0'));
   hermesHost.querySelector('[data-hermes-close]').addEventListener('click',()=>{details.open=false;hermesHost.scrollIntoView({behavior:'smooth',block:'nearest'});});
   if(hermesTimer) clearInterval(hermesTimer); hermesTimer=setInterval(()=>{if(!currentCampaign?.hermesShop)return;const remain=Math.max(0,currentCampaign.hermesShop.nextAt-Date.now());if(!remain){renderHermesShop();return;}const h=String(Math.floor(remain/3600000)).padStart(2,'0'),m=String(Math.floor(remain%3600000/60000)).padStart(2,'0'),s=String(Math.floor(remain%60000/1000)).padStart(2,'0');const clock=hermesHost.querySelector('#hermesCountdown');if(clock)clock.textContent=`${h}:${m}:${s}`;},1000);
-}function renderCampaignHeader(campaign){
+}
+let divineMissionTimer=null;
+function nextDivineMissionCandidate(intervalHours=6){
+  const god=GODS[Math.floor(Math.random()*GODS.length)], list=DIVINE_MISSIONS[god.id], pick=list[Math.floor(Math.random()*list.length)];
+  return {intervalHours,mission:{id:`dm_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,godId:god.id,godName:god.n,icon:god.ico,tier:pick.tier,title:pick.title,task:pick.task,guide:pick.guide}};
+}
+function missionWordCount(value){return (String(value||"").match(/\p{L}+/gu)||[]).length;}
+function renderDivineMissions(){
+  if(divineMissionTimer){clearInterval(divineMissionTimer);divineMissionTimer=null;}
+  if(divineMissionTimer){clearInterval(divineMissionTimer);divineMissionTimer=null;}
+  if(!divineMissionHost||!currentCampaign||!isPercy(currentCampaign)){if(divineMissionHost)divineMissionHost.hidden=true;if(divineMissionTimer)clearInterval(divineMissionTimer);return;}
+  divineMissionHost.hidden=false;
+  const state=currentCampaign.divineMission, narrator=isCurrentUserCampaignCreator(currentCampaign), hours=Number(state?.intervalHours)||6;
+  if(!state?.mission||state.nextAt<=Date.now()){
+    divineMissionHost.innerHTML=`<div class="divine-board-head"><div><small>FAVORES DO OLIMPO</small><h2>Missões divinas</h2></div>${narrator?`<label class="divine-interval">nova missão a cada<select id="divineInterval">${[1,2,3,4,6,8,12,24].map(h=>`<option value="${h}" ${h===hours?'selected':''}>${h} ${h===1?'hora':'horas'}</option>`).join('')}</select></label>`:''}</div><p class="divine-loading">✨ Os deuses estão escolhendo o próximo desafio…</p>`;
+    campaignsAPI.ensureDivineMission?.(currentCampaign.id,Date.now(),nextDivineMissionCandidate(hours)).catch(console.error);
+    divineMissionHost.querySelector('#divineInterval')?.addEventListener('change',e=>setDivineInterval(e.target.value));
+    return;
+  }
+  const mission=state.mission,tier=MISSION_TIERS[mission.tier],left=Math.max(0,state.nextAt-Date.now()),hh=String(Math.floor(left/3600000)).padStart(2,'0'),mm=String(Math.floor(left%3600000/60000)).padStart(2,'0'),ss=String(Math.floor(left%60000/1000)).padStart(2,'0');
+  const own=lastCharacterList.filter(ch=>isMineForNotify(ch)), drafts=window.__divineMissionDrafts||(window.__divineMissionDrafts={}), draftKey=`${currentCampaign.id}:${mission.id}`;
+  let draft=drafts[draftKey]||(drafts[draftKey]={text:'',characterId:''});
+  if(!own.some(ch=>ch.id===draft.characterId))draft.characterId=own[0]?.id||'';
+  const count=missionWordCount(draft.text);
+  divineMissionHost.innerHTML=`<div class="divine-board-head"><div><small>FAVORES DO OLIMPO</small><h2>Missões divinas</h2></div>${narrator?`<label class="divine-interval">nova missão a cada<select id="divineInterval">${[1,2,3,4,6,8,12,24].map(h=>`<option value="${h}" ${h===hours?'selected':''}>${h} ${h===1?'hora':'horas'}</option>`).join('')}</select></label>`:''}</div>
+  <article class="divine-mission ${mission.tier}"><div class="divine-mission-top"><span class="divine-god">${mission.icon} ${escapeHtml(mission.godName)}</span><span class="divine-tier ${mission.tier}">${tier.icon} ${tier.label}</span></div><h3>${escapeHtml(mission.title)}</h3><p class="divine-task">${escapeHtml(mission.task)}</p><details class="divine-guide"><summary>ideias para interpretar a missão</summary><p>${escapeHtml(mission.guide)}</p></details><div class="divine-reward"><span>🏅 recompensa</span><b>+${tier.reward} dracmas</b><small>mínimo de ${tier.minLetters} palavras na ação · só palavras com letras contam</small></div>
+  ${state.completed?`<div class="divine-completed">✅ Missão realizada por <b>${escapeHtml(state.completedByName||'um semideus')}</b>. As dracmas foram entregues à ficha.</div>`:own.length?`<div class="divine-submit"><label for="divineCharacter">Personagem</label><select id="divineCharacter">${own.map(ch=>`<option value="${escapeHtml(ch.id)}" ${draft.characterId===ch.id?'selected':''}>${escapeHtml(ch.fullName)} · ${Number(ch.drachmas)||0} dracmas</option>`).join('')}</select><label for="divineAction">Relato da ação</label><textarea id="divineAction" maxlength="5000" placeholder="Cole aqui a ação do seu personagem realizando a missão…">${escapeHtml(draft.text)}</textarea><div class="divine-submit-foot"><small id="divineLetterCount">${count}/${tier.minLetters} palavras</small><button type="button" id="divineSubmit" ${count<tier.minLetters?'disabled':''}>realizar missão ✨</button></div></div>`:`<p class="divine-empty">Crie uma ficha Percy Jackson para realizar a missão e receber as dracmas.</p>`}
+  <footer class="divine-footer"><span>${state.completed?'próxima missão em':'a missão se renova em'}</span><b id="divineCountdown">${hh}:${mm}:${ss}</b></footer></article>`;
+  divineMissionHost.querySelector('#divineInterval')?.addEventListener('change',e=>setDivineInterval(e.target.value));
+  const input=divineMissionHost.querySelector('#divineAction');
+  if(input){input.addEventListener('input',()=>{draft.text=input.value;const n=missionWordCount(input.value),counter=divineMissionHost.querySelector('#divineLetterCount'),button=divineMissionHost.querySelector('#divineSubmit');counter.textContent=`${n}/${tier.minLetters} palavras`;counter.classList.toggle('ready',n>=tier.minLetters);button.disabled=n<tier.minLetters;});
+    divineMissionHost.querySelector('#divineCharacter').addEventListener('change',e=>{draft.characterId=e.target.value;});
+    divineMissionHost.querySelector('#divineSubmit').addEventListener('click',async e=>{const btn=e.currentTarget,text=input.value,letters=missionWordCount(text),characterId=divineMissionHost.querySelector('#divineCharacter').value;if(letters<tier.minLetters)return;btn.disabled=true;try{const result=await campaignsAPI.claimDivineMission(currentCampaign.id,characterId,mission.id,text);showNotice(`Missão concluída! +${result.reward} dracmas para sua ficha.`);renderDivineMissions();}catch(err){const messages={MISSION_TOO_SHORT:`Sua ação precisa ter pelo menos ${tier.minLetters} palavras formadas por letras.`,MISSION_GONE:'Esta missão já foi realizada ou foi substituída.',NOT_OWNER:'Você só pode concluir a missão com uma ficha sua.'};showNotice(messages[err.message]||describeError(err,'não foi possível concluir a missão.'));btn.disabled=false;}});
+  }
+  if(divineMissionTimer)clearInterval(divineMissionTimer);
+  divineMissionTimer=setInterval(()=>{if(!currentCampaign?.divineMission)return;const remain=Math.max(0,currentCampaign.divineMission.nextAt-Date.now());if(!remain){renderDivineMissions();return;}const h=String(Math.floor(remain/3600000)).padStart(2,'0'),m=String(Math.floor(remain%3600000/60000)).padStart(2,'0'),s=String(Math.floor(remain%60000/1000)).padStart(2,'0'),clock=divineMissionHost.querySelector('#divineCountdown');if(clock)clock.textContent=`${h}:${m}:${s}`;},1000);
+}
+function setDivineInterval(value){
+  const intervalHours=Math.max(1,Number(value)||6);if(!currentCampaign)return;
+  const divineMission={...(currentCampaign.divineMission||{}),intervalHours,nextAt:Date.now()+intervalHours*3600000};
+  campaignsAPI.patchCampaign(currentCampaign.id,{divineMission}).catch(err=>showNotice(describeError(err,'não foi possível alterar o intervalo.')));
+}
+function renderCampaignHeader(campaign){
   const canEdit = isCurrentUserCampaignCreator(campaign);
   const canDelete = isCampaignOwner(campaign);
   campaignHeaderEl.innerHTML = `
@@ -1843,7 +1916,7 @@ function openCampaign(campaign){
   attrRollResults.clear();
   attrMenu = null;
   renderRulesPanel(campaign);
-  renderScene(sceneHost, campaign); renderHermesShop();
+  renderScene(sceneHost, campaign); renderHermesShop(); renderDivineMissions();
   refreshSanityTestBtn(campaign);
   startBleedTimer();
   startPresence();
@@ -1880,7 +1953,7 @@ function openCampaign(campaign){
         if (deltas.size) popDamages(deltas);
       }
       renderCounter(list, isHunger(currentCampaign));
-      renderHermesShop();
+      renderHermesShop(); renderDivineMissions();
       refreshMap();
     });
   };
@@ -1943,7 +2016,7 @@ function leaveCampaignView(){
   applySystemTheme(null);
   lastMonsters = [];
   if (bestiaryHost) { bestiaryHost.hidden = true; bestiaryHost.innerHTML = ""; }
-  renderScene(sceneHost, null);
+  renderScene(sceneHost, null); renderDivineMissions();
   currentCampaign = null;
   renderCounter([], false);
   renderNarratorsPanel(null);

@@ -275,7 +275,8 @@ export function itemMeta(item, character){
   }
   if (item.mg) {
     chip("magic", `✨ ${esc(item.mg.text)}${item.mg.dmg && !String(item.mg.text).includes(item.mg.dmg) ? ` · ${esc(item.mg.dmg)}` : ""}`);
-    if (item.mg.charges != null) chip(item.mg.charges <= 0 ? "bad" : "", `🔋 ${item.mg.charges}/${item.mg.chargesMax ?? item.mg.charges}`, "cargas (o narrador recarrega)");
+    if (item.broken || (item.mg.charges != null && item.mg.charges <= 0)) chip("bad", "💥 quebrado", "as cargas acabaram");
+    else if (item.mg.charges != null) chip("", `🔋 ${item.mg.charges}/${item.mg.chargesMax ?? item.mg.charges}`, "cargas restantes");
     else if (item.mg.consume) chip("mute", "uso único", "consome 1 unidade ao usar");
   }
   if (item.category === "cura" && item.healPct) chip("good", `💉 cura ${item.healPct}%`, "reduz este % de dano ao usar");
@@ -287,9 +288,8 @@ export function itemActions(item, character){
   if (!combatOn(ctx.campaign()) || !canWrite(character)) return "";
   const out = [];
   if (item.atk) out.push(item.atk.ammo != null && item.atk.ammo <= 0 ? `<button class="btn-mini pz-use" disabled title="sem munição">⚔ sem munição</button>` : `<button class="btn-mini pz-use" data-pitem-use="${item.id}">⚔ atacar</button>`);
-  if (item.mg) out.push(item.mg.charges != null && item.mg.charges <= 0 ? `<button class="btn-mini pz-use" disabled title="sem cargas">✨ sem cargas</button>` : `<button class="btn-mini pz-use" data-pitem-use="${item.id}">✨ usar</button>`);
+  if (item.mg) out.push(item.broken || (item.mg.charges != null && item.mg.charges <= 0) ? `<button class="btn-mini pz-use" disabled title="item quebrado">💥 quebrado</button>` : `<button class="btn-mini pz-use" data-pitem-use="${item.id}">✨ usar</button>`);
   if (item.atk && item.atk.ammo != null && ctx.isNarrator() && item.atk.ammo < (item.atk.ammoMax ?? item.atk.ammo)) out.push(`<button class="btn-mini" data-pitem-reload="${item.id}" title="repõe a munição desta arma">↻ repor munição</button>`);
-  if (item.mg && item.mg.charges != null && ctx.isNarrator() && item.mg.charges < (item.mg.chargesMax ?? item.mg.charges)) out.push(`<button class="btn-mini" data-pitem-recharge="${item.id}" title="devolve todas as cargas">↻ recarregar</button>`);
   if (item.def && !item.def.broken) out.push(`<button class="btn-mini" data-pitem-equip="${item.id}" title="uma armadura e um escudo; equipar outra peça do mesmo tipo substitui a atual">${EN.isDefenseEquipped(item, character.items || []) ? "tirar" : "equipar"}</button>`);
   if (item.def && ctx.isNarrator() && (item.def.broken || item.def.hp < item.def.hpMax)) out.push(`<button class="btn-mini" data-pitem-repair="${item.id}">reparar</button>`);
   return out.join("");
@@ -332,9 +332,6 @@ export function bindCard(card, character){
   }))));
   card.querySelectorAll("[data-pitem-reload]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
     items: (d.items || []).map((i) => i.id === b.dataset.pitemReload && i.atk ? { ...i, atk: { ...i.atk, ammo: i.atk.ammoMax ?? i.atk.ammo } } : i)
-  }))));
-  card.querySelectorAll("[data-pitem-recharge]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
-    items: (d.items || []).map((i) => i.id === b.dataset.pitemRecharge && i.mg ? { ...i, mg: { ...i.mg, charges: i.mg.chargesMax ?? i.mg.charges } } : i)
   }))));
   const set = card.querySelector("[data-drachma-set]");
   if (set) set.addEventListener("click", () => {
@@ -404,8 +401,9 @@ export async function openAction(character, kind, entryId, actId){
   const r = resolveAction(character, kind, entryId, actId);
   if (!r) return;
   const { entry, act } = r;
+  if (r.item && r.item.broken) { alert("Este item quebrou e não pode mais ser usado."); return; }
   if (r.item && r.item.atk && r.item.atk.ammo != null && r.item.atk.ammo <= 0) { alert("Sem munição: peça ao narrador para repor."); return; }
-  if (r.item && r.item.mg && r.item.mg.charges != null && r.item.mg.charges <= 0) { alert("Sem cargas: peça ao narrador para recarregar."); return; }
+  if (r.item && r.item.mg && r.item.mg.charges != null && r.item.mg.charges <= 0) { alert("As cargas acabaram e o item quebrou."); return; }
   if (!await checkActionAllowed(character)) return;
   const chars = ctx.characters();
   const mons = monstersNow().filter((m) => m.id !== character.id);
@@ -628,7 +626,10 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
       if (changes) patch.items = src.flatMap((it) => {
         if (it.id !== iid) return [it];
         if (act.consumeItem) return it.quantity > 1 ? [{ ...it, quantity: it.quantity - 1 }] : [];
-        if (it.mg && it.mg.charges != null) return [{ ...it, mg: { ...it.mg, charges: Math.max(0, it.mg.charges - 1) } }];
+        if (it.mg && it.mg.charges != null) {
+          const charges = Math.max(0, it.mg.charges - 1);
+          return [{ ...it, mg: { ...it.mg, charges }, ...(charges === 0 ? { broken: true } : {}) }];
+        }
         if (!it.atk) return [it];
         const atk = { ...it.atk };
         if (atk.ammo != null) atk.ammo = Math.max(0, atk.ammo - 1);
