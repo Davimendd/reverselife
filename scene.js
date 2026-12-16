@@ -209,14 +209,16 @@ export function renderScene(host, campaign){
   const tabs = scenes.length > 1 ? `<div class="scene-tabs" role="tablist" aria-label="Ver fichas por cena"><span class="scene-tabs-label">Ver fichas:</span>
       <button type="button" class="scene-tab ${viewFilter ? "" : "on"}" data-view="">Todas · ${chars.length}</button>
       ${scenes.map((sc, i) => `<button type="button" class="scene-tab ${viewFilter === sc.id ? "on" : ""}" data-view="${esc(sc.id)}" style="--scene-accent:${ACCENTS[i % 4]}">${esc(sceneLabel(sc))} · ${countIn(sc)}</button>`).join("")}</div>` : "";
-  host.innerHTML = `<div class="scene-head"><span class="scene-title">🎬 Cenários da campanha</span><span class="scene-hint">Cada ficha usa as condições da cena em que está. Quem não foi movido fica na primeira cena.</span></div>
+  const collapsed = localStorage.getItem("rl_scenes_collapsed") === "1";
+  host.innerHTML = `<details class="scene-fold" ${collapsed ? "" : "open"}><summary class="scene-head"><span class="scene-title">🎬 Cenários da campanha</span><span class="scene-hint">Cada ficha usa as condições da cena em que está. Quem não foi movido fica na primeira cena.</span><span class="scene-fold-mark" aria-hidden="true">⌄</span></summary><div class="scene-fold-body">
     ${tabs}
     <div class="scene-list">${scenes.map((s, i) => `<article class="scene-editor" data-scene="${esc(s.id)}" style="--scene-accent:${ACCENTS[i % 4]}"><div class="scene-editor-head"><span class="scene-index">${i === 0 ? "📍 CENA GERAL" : "📍 CENA"}</span><input class="scene-name" data-name="${esc(s.id)}" maxlength="60" placeholder="Nome do lugar" value="${esc(s.name)}" ${narr ? "" : "readonly"}>${narr && scenes.length > 1 && i > 0 ? `<button class="btn-mini scene-delete" data-delete="${esc(s.id)}">Excluir</button>` : ""}</div>
     ${narr ? `<div class="scene-tags">${SCENE_TAGS.map((t) => `<button type="button" class="scene-tag ${s.tags.includes(t.id) ? "on" : ""}" data-tag="${esc(s.id)}:${t.id}" aria-pressed="${s.tags.includes(t.id)}"><span>${t.ico}</span>${t.label}</button>`).join("")}</div>` : `<div class="scene-tags readonly">${SCENE_TAGS.filter((t) => s.tags.includes(t.id)).map((t) => `<span class="scene-tag on"><span>${t.ico}</span>${t.label}</span>`).join("") || `<em class="scene-hint">Sem condições especiais</em>`}</div>`}
     ${scenes.length > 1 || narr ? rosterHtml(campaign, s, i, chars, narr) : ""}
     ${narr && picker && picker.sceneId === s.id ? pickerHtml(campaign, s) : ""}
     </article>`).join("")}</div>
-    <div class="scene-foot">${narr ? `<button type="button" class="btn-mini" data-create>＋ Criar cena</button>` : ""}<label class="scene-amb"><input type="checkbox" data-amb ${ambientOn() ? "checked" : ""}> efeitos visuais de fundo</label></div>`;
+    <div class="scene-foot">${narr ? `<button type="button" class="btn-mini" data-create>＋ Criar cena</button>` : ""}<label class="scene-amb"><input type="checkbox" data-amb ${ambientOn() ? "checked" : ""}> efeitos visuais de fundo</label></div></div></details>`;
+  host.querySelector(".scene-fold").addEventListener("toggle", (e) => localStorage.setItem("rl_scenes_collapsed", e.currentTarget.open ? "0" : "1"));
 
   host.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => { viewFilter = b.dataset.view; renderScene(host, campaign); ctx.refresh?.(); }));
   host.querySelectorAll("[data-more]").forEach((b) => b.addEventListener("click", () => { const id = b.dataset.more; expanded.has(id) ? expanded.delete(id) : expanded.add(id); renderScene(host, campaign); }));

@@ -201,7 +201,9 @@ const campaignsAPI = {
   // editar / excluir
   updateCampaignInfo: null,
   deleteCampaign: null,
-  deleteCharacter: null
+  deleteCharacter: null,
+  ensureHermesStock: null,
+  buyHermesItem: null
 };
 
 // ------------------------------------------------------------
@@ -342,7 +344,8 @@ async function initFirebaseBackend(){
     });
   };
 
-  campaignsAPI.patchCampaign = async (campaignId, patch) => {
+  campaignsAPI.ensureHermesStock = async (campaignId, now, stock) => runTransaction(db, async (tx) => { const ref=doc(db,"campaigns",campaignId),snap=await tx.get(ref); if(!snap.exists()) return null; const old=snap.data().hermesShop; if(old&&old.nextAt>now) return old; const next={...stock,nextAt:now+18000000}; tx.update(ref,{hermesShop:next}); return next; });
+  campaignsAPI.buyHermesItem = async (campaignId,characterId,key,price) => runTransaction(db,async(tx)=>{const cr=doc(db,"campaigns",campaignId),hr=doc(db,"campaigns",campaignId,"characters",characterId),cs=await tx.get(cr),hs=await tx.get(hr);if(!cs.exists()||!hs.exists())throw new Error("SOLD_OUT");const shop=cs.data().hermesShop,offer=shop?.items?.find(x=>x.key===key);if(!offer||offer.sold||offer.price!==price)throw new Error("SOLD_OUT");const ch=hs.data();if((+ch.drachmas||0)<price)throw new Error("NO_DRACHMAS");const item=buildPercyItem(key);if(!item)throw new Error("ITEM_NOT_FOUND");if(item.unique&&(ch.items||[]).some(x=>x.key===key))throw new Error("UNIQUE_ITEM");tx.update(hr,{drachmas:(+ch.drachmas||0)-price,items:addPercyItem(ch.items||[],item)});tx.update(cr,{hermesShop:{...shop,items:shop.items.map(x=>x.key===key?{...x,sold:true,soldTo:characterId}:x)}});return item.name;});  campaignsAPI.patchCampaign = async (campaignId, patch) => {
     await updateDoc(doc(db, "campaigns", campaignId), patch);
   };
   // reivindica um relógio automático da arena (hgAuto = presentes, hgNeeds = fome e sede): numa transação,
@@ -826,6 +829,9 @@ function initLocalBackend(){
     const a = accs.find((x) => (x.handle || "").toLowerCase() === handle.trim().toLowerCase());
     return a ? { uid: a.uid, handle: a.handle } : null;
   };
+  campaignsAPI.buyHermesItem = async (cid, characterId, key, price) => { const c=readCampaigns().find(x=>x.id===cid), shop=c?.hermesShop, offer=shop?.items?.find(x=>x.key===key); if(!offer||offer.sold||offer.price!==price) throw new Error("SOLD_OUT"); const chars=readCharacters(cid), i=chars.findIndex(x=>x.id===characterId); if(i<0) throw new Error("SOLD_OUT"); const ch=chars[i]; if((+ch.drachmas||0)<price) throw new Error("NO_DRACHMAS"); const item=buildPercyItem(key); if(item.unique&&(ch.items||[]).some(x=>x.key===key)) throw new Error("UNIQUE_ITEM"); chars[i]={...ch,drachmas:(+ch.drachmas||0)-price,items:addPercyItem(ch.items||[],item)}; writeCharacters(cid,chars); notifyCharacters(cid); await campaignsAPI.patchCampaign(cid,{hermesShop:{...shop,items:shop.items.map(x=>x.key===key?{...x,sold:true,soldTo:characterId}:x)}}); return item.name; };
+  campaignsAPI.ensureHermesStock = async (cid, now, stock) => { const c = readCampaigns().find(x => x.id === cid); if (c?.hermesShop?.nextAt > now) return c.hermesShop; const next = { ...stock, nextAt: now + 5 * 60 * 60 * 1000 }; await campaignsAPI.patchCampaign(cid, { hermesShop: next }); return next; };
+  campaignsAPI.buyHermesItem = async (cid, characterId, key, price) => { const c = readCampaigns().find(x => x.id === cid), shop = c?.hermesShop, offer = shop?.items?.find(x => x.key === key); if (!offer || offer.sold || offer.price !== price) throw new Error("SOLD_OUT"); const chars = readCharacters(cid), i = chars.findIndex(x => x.id === characterId); if (i < 0) throw new Error("SOLD_OUT"); const ch = chars[i]; if ((+ch.drachmas || 0) < price) throw new Error("NO_DRACHMAS"); const item = buildPercyItem(key); if (item.unique && (ch.items||[]).some(x=>x.key===key)) throw new Error("UNIQUE_ITEM"); chars[i] = {...ch, drachmas:(+ch.drachmas||0)-price, items:addPercyItem(ch.items||[],item)}; writeCharacters(cid,chars); notifyCharacters(cid); await campaignsAPI.patchCampaign(cid,{hermesShop:{...shop,items:shop.items.map(x=>x.key===key?{...x,sold:true,soldTo:characterId}:x)}}); return item.name; };
   campaignsAPI.patchCampaign = async (campaignId, patch) => {
     const list = readCampaigns();
     const idx = list.findIndex((c) => c.id === campaignId);
@@ -1264,6 +1270,7 @@ const bestiaryHost = document.getElementById("bestiarySection");
 const sceneHost = document.createElement("section");
 sceneHost.id = "scenePanel"; sceneHost.className = "scene-panel"; sceneHost.hidden = true;
 rulesPanelEl.insertAdjacentElement("afterend", sceneHost);
+const hermesHost = document.createElement('section'); hermesHost.id = 'hermesShop'; hermesHost.className = 'hermes-shop'; hermesHost.hidden = true; sceneHost.insertAdjacentElement('afterend', hermesHost);
 function renderBestiaryNow(){ renderBestiary(bestiaryHost, lastMonsters); }
 // monstros que o usuário pode ver: o narrador vê todos, os jogadores só os revelados
 function visibleMonsters(){
@@ -1486,7 +1493,7 @@ function renderCampaignCard(campaign){
           renderNarratorsPanel(updated);
           renderCounter(lastCharacterList, isHunger(updated));
           renderRulesPanel(updated);
-          renderScene(sceneHost, updated);
+          renderScene(sceneHost, updated); renderHermesShop();
           refreshSanityTestBtn(updated);
           applyCharacterFilter();
           renderBestiaryNow();
@@ -1528,7 +1535,38 @@ function stopPresence(sendOffline = true){
 document.addEventListener("visibilitychange", () => { if (currentCampaign) beatPresence(); });
 window.addEventListener("pagehide", () => { if (currentCampaign) stopPresence(true); });
 
-function renderCampaignHeader(campaign){
+let hermesTimer = null;
+function drawHermesStock(){
+  const pool = PERCY_CATALOG.filter(x => x.price > 0), used = new Set(), items = [];
+  const count = 7 + Math.floor(Math.random()*4);
+  for(let i=0;i<count && used.size<pool.length;i++){
+    const roll=Math.random(), tier=roll<.62?1:roll<.91?2:3;
+    let choices=pool.filter(x=>x.tier===tier&&!used.has(x.key));
+    if(!choices.length) choices=pool.filter(x=>!used.has(x.key));
+    const base=choices[Math.floor(Math.random()*choices.length)]; used.add(base.key);
+    const change=Math.floor(Math.random()*41)-15, price=Math.max(1,Math.round(base.price*(100+change)/100));
+    items.push({key:base.key,price,basePrice:base.price,discount:price<base.price,markup:price>base.price,sold:false});
+  }
+  return { items };
+}
+function renderHermesShop(){
+  if(!hermesHost || !currentCampaign || !isPercy(currentCampaign)){ if(hermesHost) hermesHost.hidden=true; if(hermesTimer) clearInterval(hermesTimer); return; }
+  hermesHost.hidden=false;
+  let shop=currentCampaign.hermesShop;
+  if(!shop || shop.nextAt<=Date.now()){
+    hermesHost.innerHTML='<div class="hermes-loading">🌀 Os mensageiros de Hermes estão trazendo uma nova leva…</div>';
+    campaignsAPI.ensureHermesStock?.(currentCampaign.id,Date.now(),drawHermesStock()).catch(console.error); return;
+  }
+  const own=lastCharacterList.filter(ch=>isMineForNotify(ch));
+  const avail=shop.items.filter(x=>!x.sold).length;
+  const left=Math.max(0,shop.nextAt-Date.now()), hh=String(Math.floor(left/3600000)).padStart(2,'0'), mm=String(Math.floor(left%3600000/60000)).padStart(2,'0'), ss=String(Math.floor(left%60000/1000)).padStart(2,'0');
+  hermesHost.innerHTML=`<header class="hermes-banner"><div class="hermes-sigil">☤</div><div><span class="hermes-kicker">ACAMPAMENTO MEIO-SANGUE · ACESSO PELA ÍRIS</span><h2>O Empório de Hermes</h2><p>Portas sempre abertas. A sorte muda a cada nova entrega.</p></div><div class="hermes-clock"><small>PRÓXIMA LEVA EM</small><b id="hermesCountdown">${hh}:${mm}:${ss}</b><span>${avail} ${avail===1?'peça disponível':'peças disponíveis'}</span></div></header>
+  <div class="hermes-lore">🪙 <span>Comerciantes, sátiros, ninfas e viajantes abastecem as prateleiras sem descanso.</span><span class="hermes-stock-note">Uma unidade por item · estoque compartilhado pela campanha</span></div>
+  ${own.length?`<div class="hermes-charpick"><label for="hermesCharacter">Comprar para</label><select id="hermesCharacter">${own.map(ch=>`<option value="${escapeHtml(ch.id)}">${escapeHtml(ch.fullName)} · ${Number(ch.drachmas)||0} dracmas</option>`).join('')}</select></div>`:`<p class="hermes-empty">Crie uma ficha Percy Jackson para comprar e receber itens por ela.</p>`}
+  <div class="hermes-grid">${shop.items.map(offer=>{const item=PERCY_BY_KEY[offer.key]; if(!item)return ''; return `<article class="hermes-card tier-${item.tier} ${offer.sold?'is-sold':''}"><div class="hermes-card-top"><span class="hermes-rarity">${({1:'▫ COMUM',2:'🔷 RARO',3:'🌟 LENDÁRIO'})[item.tier]}</span>${offer.sold?'<span class="hermes-sold">ESGOTADO</span>':offer.discount?'<span class="hermes-sale">OFERTA</span>':offer.markup?'<span class="hermes-markup">MERCADO EM ALTA</span>':''}</div><div class="hermes-icon">${categoryIcon(item.category)}</div><h3>${escapeHtml(item.name)}</h3><p>${escapeHtml(item.desc||'Uma peça singular do mundo mitológico.')}</p><div class="hermes-card-foot"><div class="hermes-price">${offer.price}<small> dracmas</small>${offer.discount?`<del>${offer.basePrice}</del>`:''}</div><button type="button" class="hermes-buy" data-hermes-buy="${offer.key}" data-price="${offer.price}" ${offer.sold||!own.length?'disabled':''}>${offer.sold?'esgotado':'adquirir ↗'}</button></div></article>`;}).join('')}</div>`;
+  if(hermesTimer) clearInterval(hermesTimer); hermesTimer=setInterval(()=>{ if(!currentCampaign?.hermesShop) return; const remain=Math.max(0,currentCampaign.hermesShop.nextAt-Date.now()); if(!remain){renderHermesShop();return;} const h=String(Math.floor(remain/3600000)).padStart(2,"0"),m=String(Math.floor(remain%3600000/60000)).padStart(2,"0"),s=String(Math.floor(remain%60000/1000)).padStart(2,"0"); const clock=hermesHost.querySelector("#hermesCountdown"); if(clock) clock.textContent=`${h}:${m}:${s}`; },1000);
+  hermesHost.querySelectorAll('[data-hermes-buy]').forEach(btn=>btn.addEventListener('click',async()=>{const chId=hermesHost.querySelector('#hermesCharacter')?.value;if(!chId)return;btn.disabled=true;try{const nm=await campaignsAPI.buyHermesItem(currentCampaign.id,chId,btn.dataset.hermesBuy,Number(btn.dataset.price));logEvent('🪙',`<b>${escapeHtml(nm)}</b> foi comprado no Empório de Hermes.`);showNotice(`${nm} comprado e adicionado à ficha!`);}catch(err){showNotice(err.message==='NO_DRACHMAS'?'Dracmas insuficientes.':err.message==='UNIQUE_ITEM'?'Sua ficha já possui este item.':'Esta peça acabou de ser vendida ou não está mais disponível.');renderHermesShop();}}));
+}function renderCampaignHeader(campaign){
   const canEdit = isCurrentUserCampaignCreator(campaign);
   const canDelete = isCampaignOwner(campaign);
   campaignHeaderEl.innerHTML = `
@@ -1781,7 +1819,7 @@ function openCampaign(campaign){
   attrRollResults.clear();
   attrMenu = null;
   renderRulesPanel(campaign);
-  renderScene(sceneHost, campaign);
+  renderScene(sceneHost, campaign); renderHermesShop();
   refreshSanityTestBtn(campaign);
   startBleedTimer();
   startPresence();
@@ -1818,6 +1856,7 @@ function openCampaign(campaign){
         if (deltas.size) popDamages(deltas);
       }
       renderCounter(list, isHunger(currentCampaign));
+      renderHermesShop();
       refreshMap();
     });
   };
