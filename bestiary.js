@@ -160,6 +160,7 @@ function attackRow(a = {}){
         <label>duração<select class="modal-select" data-f="fxd"><option value="min" ${!fx.acts ? "selected" : ""}>minutos</option><option value="acts" ${fx.acts ? "selected" : ""}>ações</option></select></label>
         <label>quantidade<input type="number" class="modal-input" data-f="fxn" min="1" value="${fx.acts || fx.min || 5}"></label>
       </div>
+      <label><input type="checkbox" data-f="fxblock" ${fx.blockAction ? "checked" : ""}> este efeito bloqueia a próxima ação</label>
     </div>
   </div>`;
 }
@@ -231,7 +232,7 @@ function openEditor(monster){
       if (parseInt(g("bleed"), 10) > 0) atk.bleed = Math.min(95, parseInt(g("bleed"), 10));
       if (g("fxl")) {
         const n = Math.max(1, parseInt(g("fxn"), 10) || 1), k = g("fxk"), v = parseInt(g("fxv"), 10) || 0;
-        atk.fx = { l: g("fxl"), ...(g("fxd") === "acts" ? { acts: n } : { min: n }), ...(k && v ? { m: { [k]: v } } : {}) };
+        atk.fx = { l: g("fxl"), ...(g("fxd") === "acts" ? { acts: n } : { min: n }), ...(k && v ? { m: { [k]: v } } : {}), ...(row.querySelector('[data-f="fxblock"]').checked ? { blockAction: true } : {}) };
       }
       attacks.push(atk);
     }

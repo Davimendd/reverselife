@@ -16,7 +16,7 @@
 //   opt opções marcáveis [{id,l,mult,dmg,healAdd,rsPen,auto}] · note sem automação (só registra o uso)
 //   opt.auto preenche a opção pelo cenário: {on:[tags]} marca se alguma tag estiver ativa; {unless:[tags]} marca se o cenário
 //   tiver tags e nenhuma dessas estiver ativa · need/not: tags que o poder exige / que o impedem (aviso, o narrador decide)
-// Efeito: l rótulo · m modificadores {atributo|ataque|percepcao: ±n} · min minutos · acts ações · hits ataques
+// Efeito: l rótulo · m modificadores {atributo|ataque|percepcao: ±n} · min minutos · acts ações · hits ataques · blockAction impede agir
 //   absorb barreira · dr redução de dano por golpe · dmgBonus {melee|all: dados} · bad (debuff) · end {dmg}
 // ============================================================
 
@@ -42,7 +42,7 @@ export const GODS = [
     ult: entry("ira", "Ira do Olimpo", "Especial · Ultimate · Área", "Nuvens se fecham e relâmpagos atingem a área escolhida.",
       ["3 relâmpagos em até 3 alvos: 2d10 elétrico cada; os alvos perdem os itens que carregam (eletrizados por 10 min)", "Falhou em Vigor: atordoado (perde a próxima ação)", "Custo: +15% de dano para o semideus · Recarga: 5 h"],
       [{ id: "a", l: "Invocar relâmpagos", t: "intelecto", foe: 3, dmg: "2d10", dt: "elétrico", rs: { a: "vigor", vs: "dc" },
-        ap: [E("Atordoado (perde a próxima ação)", { acts: 1, bad: 1 })], apAlways: [E("Itens eletrizados (10 min)", { min: 10, bad: 1 })], cost: 15, cd: 300 }]),
+        ap: [E("Atordoado (perde a próxima ação)", { acts: 1, blockAction: true, bad: 1 })], apAlways: [E("Itens eletrizados (10 min)", { min: 10, bad: 1 })], cost: 15, cd: 300 }]),
     gifts: [
       entry("egide_t", "Égide Tempestuosa", "Defesa · Proteção", "Broche de bronze celestial que vira um escudo circular com símbolos de raios.",
         ["Barreira elétrica que absorve até 15 de dano", "Quem atacar corpo a corpo recebe 1d8 de dano elétrico", "Dura até absorver os 15 pontos ou 30 min · Recarga: 1 h"],
@@ -53,7 +53,7 @@ export const GODS = [
       entry("selo_trovao", "Selo do Trovão", "Combate · Rastreamento", "Medalhão de bronze celestial com um raio gravado; cria uma conexão elétrica com o alvo.",
         ["Marca um alvo visível por 10 min: sente direção e distância, mesmo atrás de obstáculos", "Uma vez no período: descarga de 2d8 elétrico e o alvo fica atordoado 1 ação", "Alcance da marcação: 30 m · Recarga: 1 h"],
         [{ id: "a", l: "Marcar alvo", foe: 1, ap: [E("Marcado pelo Selo do Trovão (10 min)", { min: 10, bad: 1 })], cd: 60 },
-         { id: "b", l: "Descarga no marcado", foe: 1, dmg: "2d8", dt: "elétrico", ap: [E("Atordoado (1 ação)", { acts: 1, bad: 1 })], cd: "c" }]),
+         { id: "b", l: "Descarga no marcado", foe: 1, dmg: "2d8", dt: "elétrico", ap: [E("Atordoado (1 ação)", { acts: 1, blockAction: true, bad: 1 })], cd: "c" }]),
     ],
   },
   // ------------------------------------------------------------ POSEIDON
@@ -131,7 +131,7 @@ export const GODS = [
     ],
     ult: entry("encruzilhada", "Domínio da Encruzilhada", "Ultimate · Controle de área", "Três caminhos de energia mágica surgem no chão, com chamas violetas e sombras vivas.",
       ["Área de 10 m: até 3 inimigos recebem 2d8 de dano mágico; falhou em Intelecto: ilusão e perde a próxima ação", "Sombras bloqueiam uma passagem ou protegem até 2 aliados de ataques à distância (-15 de dano)", "Dura 20 min · Custo: 12 de dano · Recarga: 5 h"],
-      [{ id: "a", l: "Abrir a encruzilhada", t: "intelecto", foe: 3, dmg: "2d8", dt: "mágico", rs: { a: "intelecto", vs: "dc" }, ap: [E("Preso em ilusão (perde a próxima ação)", { acts: 1, bad: 1 })],
+      [{ id: "a", l: "Abrir a encruzilhada", t: "intelecto", foe: 3, dmg: "2d8", dt: "mágico", rs: { a: "intelecto", vs: "dc" }, ap: [E("Preso em ilusão (perde a próxima ação)", { acts: 1, blockAction: true, bad: 1 })],
         ally: 2, apAlly: [E("Sombras protetoras (-15 em ataques à distância)", { dr: 15, min: 20 })], cost: 12, cd: 300 }]),
     gifts: [
       entry("chave", "Chave dos Mistérios", "Utilidade · Investigação", "Chave de bronze celestial com uma ametista no cabo.",
@@ -289,7 +289,7 @@ export const GODS = [
       entry("grimorio_e", "Grimório de Eéia", "Alquimia", "Antigo livro de receitas alquímicas e encantamentos.",
         ["Poção Revigorante (+1d8 de vida) · Elixir Paralisante (paralisia 5 min; Vigor resiste) · Essência de Invisibilidade (10 min parado)", "Cada receita: 1 uso por dia (restaurado ao amanhecer)"],
         [{ id: "a", l: "Poção Revigorante", ally: 1, self: true, heal: "1d8", cd: "d" },
-         { id: "b", l: "Elixir Paralisante", foe: 1, rs: { a: "vigor", vs: "dc" }, ap: [E("Paralisado (5 min)", { min: 5, bad: 1 })], cd: "d" },
+         { id: "b", l: "Elixir Paralisante", foe: 1, rs: { a: "vigor", vs: "dc" }, ap: [E("Paralisado (5 min)", { min: 5, blockAction: true, bad: 1 })], cd: "d" },
          { id: "c", l: "Essência de Invisibilidade", apSelf: [E("Invisível (parado, sem atacar)", { min: 10 })], cd: "d" }]),
     ],
   },
@@ -424,7 +424,7 @@ export const GODS = [
       entry("egide_a", "Égide de Atena", "Defesa · Contra-ataque", "Escudo lendário de bronze celestial com a cabeça de Medusa.",
         ["Absorve até 20 de dano por combate", "Uma vez por combate: onda aterrorizante em 5 m; falhou em Vigor: petrificado por 1 ação", "Ao bloquear corpo a corpo: contra-ataque de 1d10"],
         [{ id: "a", l: "Erguer a Égide", apSelf: [E("Égide de Atena (absorve 20)", { absorb: 20 })], cd: "c" },
-         { id: "b", l: "Reflexo da Górgona", foe: 8, rs: { a: "vigor", vs: "dc" }, ap: [E("Petrificado (1 ação)", { acts: 1, bad: 1 })], cd: "c" },
+         { id: "b", l: "Reflexo da Górgona", foe: 8, rs: { a: "vigor", vs: "dc" }, ap: [E("Petrificado (1 ação)", { acts: 1, blockAction: true, bad: 1 })], cd: "c" },
          { id: "c", l: "Contra-ataque da Égide", foe: 1, dmg: "1d10", dt: "energia" }]),
       entry("lanca_p", "Lança de Palas", "Arma · Marcial", "Lança de bronze celestial cujo peso se adapta ao portador.",
         ["1d10 por ataque · arremesso que retorna às mãos", "Perfuração Estratégica (uma vez por combate): +2d8 no próximo ataque", "Pode ser lança curta ou longa"],
@@ -461,7 +461,7 @@ export const GODS = [
         ["1d8 de dano mágico por golpe", "Névoa Sonífera (uma vez por combate): 5 m, falhou em Vigor: -2 em ataques e Agilidade por 2 ações", "Sono Induzido (uma vez por dia): alvo falha em Vigor e dorme até 5 min"],
         [{ id: "a", l: "Golpe do cajado", t: "forca", melee: true, foe: 1, dmg: "1d8" },
          { id: "b", l: "Névoa Sonífera", foe: 8, rs: { a: "vigor", vs: "dc" }, ap: [B("Névoa sonífera (-2 ataque e Agilidade)", { ataque: -2, agilidade: -2 }, { acts: 2, bad: 1 })], cd: "c" },
-         { id: "c", l: "Sono Induzido", foe: 1, rs: { a: "vigor", vs: "dc" }, ap: [E("Adormecido (até 5 min)", { min: 5, bad: 1 })], cd: "d" }]),
+         { id: "c", l: "Sono Induzido", foe: 1, rs: { a: "vigor", vs: "dc" }, ap: [E("Adormecido (até 5 min)", { min: 5, blockAction: true, bad: 1 })], cd: "d" }]),
       entry("mascara_m", "Máscara de Morfeu", "Ilusão · Sonhos", "Máscara prateada com símbolos lunares, feita de fragmentos dos sonhos de Morfeu.",
         ["Disfarce Onírico: aparência, roupas, rosto e voz por até 30 min", "Pesadelo Particular (uma vez por combate): falhou em Intelecto: -3 no próximo ataque e não localiza o portador por 10 min", "Sonho Compartilhado (uma vez por dia): até 2 aliados no mesmo sonho"],
         [{ id: "a", l: "Disfarce onírico", apSelf: [E("Disfarce onírico (30 min)", { min: 30 })] },

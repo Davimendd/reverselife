@@ -435,7 +435,7 @@ Regra opcional da campanha, ligada pelo narrador no painel `/etc/regras.cfg` (**
 - **Presente divino**: um por ficha, entre 3 opções do parente. **Cada presente só pode ser escolhido por uma ficha da campanha** (os já escolhidos aparecem bloqueados).
 - **Soco**: ataque padrão, 1d4 + Força.
 - **Dracmas de Ouro**: caixa pequena; só o narrador altera.
-- **Inventário**: alimento e bebida saem. Novas categorias: **arma** (atributo do ataque, dado de dano, corpo a corpo ou à distância), **armadura** e **escudo** (quanto absorvem por golpe e a durabilidade total) e **objeto mágico** (efeito em texto, com teste e dano opcionais). Cura e equipamento continuam como eram.
+- **Inventário**: alimento e bebida saem. Novas categorias: **arma** (atributo do ataque, dado de dano, corpo a corpo ou à distância), **armadura** e **escudo** (quanto absorvem por golpe e a durabilidade total) e **objeto mágico** (efeito em texto, com teste e dano opcionais). É possível equipar uma armadura e um escudo ao mesmo tempo; equipar outra peça do mesmo tipo substitui a anterior.
 - Fichas criadas **antes** da ativação ficam sem parente divino; o dono escolhe pelo botão ✎.
 
 **Como funcionam as rolagens**
@@ -444,8 +444,8 @@ Regra opcional da campanha, ligada pelo narrador no painel `/etc/regras.cfg` (**
 - **Combate contra alvos hostis:** o atacante rola **1d20 + atributo** (+ efeitos ativos) uma vez; cada alvo rola automaticamente **1d20 + defesa**. O maior total acerta; empate favorece a defesa. Por padrão, a defesa usa **Agilidade** (esquiva). Um poder pode definir outro atributo em `act.def`; se já tiver atributo de resistência (`act.rs.a`), ele é usado como defesa. Poderes sem atributo de ataque definido usam Intelecto; armas usam o atributo da arma. Quando um poder define um atributo de disputa em `act.rs.ca`, ele é usado no ataque. Em ações com vários alvos, cada alvo faz sua própria rolagem contra o ataque do conjurador.
 - Uma **falha em teste de dificuldade** impede o efeito e ainda inicia a recarga. Em combate, o ataque falha contra cada alvo que vencer a disputa; 20 natural acerta e mantém o crítico.
 - **Dano**: dados do poder/arma. Armas **corpo a corpo** (e o soco) somam a **Força**; armas **à distância** não. **20 natural**: dano **×2** (×3 em arma à distância).
-- **Unidade de dano**: 1 ponto = 1% de dano na ficha; cura de N = -N%. O limite continua sendo 100% + 5% por ponto de Vigor.
-- **Ordem de defesa** ao receber dano: reduções por golpe (ex.: -5 em todo dano) → barreiras (ex.: Égide, absorve 15) → armaduras/escudos equipados (absorvem até o valor definido e perdem a mesma quantidade de durabilidade; chegando a zero **quebram**; o narrador pode reparar) → o resto vira dano na ficha.
+- **Unidade de dano**: 1 ponto = 1% de dano na ficha; cura de N = -N%. O limite é 100% + 5% por ponto de Vigor efetivo, incluindo bônus e penalidades temporários; os limites de estado corporal acompanham o mesmo Vigor. Quando um bônus expira, o limite recalcula imediatamente. Se o dano acumulado ultrapassar o limite restaurado, ele é ajustado ao limiar de morte.
+- **Ordem de defesa** ao receber dano: reduções por golpe (ex.: -5 em todo dano) → barreiras (ex.: Égide, absorve 15) → uma armadura e um escudo equipados, nesta ordem (cada um absorve até o valor definido e perde a mesma quantidade de durabilidade; chegando a zero **quebra**; o narrador pode reparar) → o resto vira dano na ficha.
 - **Custos**: poderes com custo (ex.: Ira do Olimpo, 15%) aplicam o dano ao próprio usuário. Se o custo mataria, a ficha fica em 1% do limite e ganha o efeito **Inconsciente**.
 
 **Cenário da cena**
@@ -486,11 +486,12 @@ Seção própria no fim da página da campanha, só existe com o sistema Percy J
 - **As ações dos efeitos se gastam sozinhas** quando a própria ficha (personagem ou monstro) age, e só com a ação que o efeito realmente afeta:
   - efeito que mexe no **ataque** (ex.: "-10 no próximo ataque") gasta em ações de ataque — soco, arma, poder com dano — e **não** em cura, item ou poder sem dano;
   - efeito que mexe num **atributo** (ex.: "-3 Agilidade") gasta em ações que testam aquele atributo (inclusive o teste de atributo clicado na ficha);
-  - efeito **sem modificador** (Atordoado, Derrubado, Petrificado, Empurrado...) gasta em **qualquer ação** da ficha: usar poder, atacar, usar item (cura, erva, consumir) ou testar atributo;
+  - efeito **sem modificador** (Derrubado, Empurrado...) gasta quando a ficha tenta **qualquer ação**: usar poder, atacar, usar item (cura, erva, consumir) ou testar atributo; condições que bloqueiam ações são interceptadas antes da rolagem e usam a ação tentada como ação perdida;
   - efeito que mexe só na **percepção** continua com gasto manual do narrador (não há teste de percepção no site);
   - efeitos que a própria ação acabou de criar não são gastos por ela, e falhar no teste também gasta (a ação foi feita).
   - cada card do painel de efeitos mostra, em letra pequena, com qual ação ele é gasto; o gasto aparece no resultado da ação e no histórico, e quando chega a zero o efeito some. Efeitos do Jogos Vorazes com regras próprias (os de Arena, com "tag") ficam de fora.
 - Efeitos com tempo somem sozinhos (inclusive o dano de "fim de efeito" da Carnificina de Ares).
+- Condições incapacitantes como **Atordoado**, **Preso em ilusão**, **Petrificado**, **Paralisado** e **Adormecido** bloqueiam a próxima ação (ou todas enquanto durar um efeito com tempo). A tentativa é consumida, mas a ação, o poder e a recarga não são executados; o bloqueio aparece no histórico. **Inconsciente** também impede ações e termina quando o personagem recebe cura. Efeitos personalizados do bestiário podem marcar **este efeito bloqueia a próxima ação**.
 - Recargas em minutos têm contagem regressiva; "1x por combate" e "1x por dia" ficam marcados como usados até o dono ou o narrador clicar em ↺. O narrador tem "recarregar tudo" em *Controles do narrador*.
 - **Ataques entre fichas**: se você tem permissão na ficha-alvo (é o narrador ou o dono), o efeito é aplicado na hora. Se não, vai para a **fila de hits** (regra do Firestore acima) e é aplicado por quem tiver permissão assim que abrir a campanha.
 

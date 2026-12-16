@@ -5,7 +5,7 @@
 //
 // Ataque: name · attr (atributo do teste) · dmg (dados) · range (melee soma a Força do monstro; ranged não)
 //   targets (nº de alvos) · rs (atributo de resistência do alvo, Normal 10+; vazio = sem resistência)
-//   fx {l rótulo, min minutos | acts ações, m {atributo|ataque|percepcao: ±n}} (efeito em quem falhar)
+//   fx {l rótulo, min minutos | acts ações, m {atributo|ataque|percepcao: ±n}, blockAction} (efeito em quem falhar)
 // ============================================================
 
 export const MONSTER_TEMPLATES = [
@@ -37,7 +37,7 @@ export const MONSTER_TEMPLATES = [
     attrs: { forca: 5, agilidade: 3, vigor: 5, carisma: 2, intelecto: 2 }, hpMax: 70, armor: 1,
     attacks: [
       { name: "Três mordidas", attr: "forca", dmg: "2d8", range: "melee", targets: 3 },
-      { name: "Uivo infernal", attr: "carisma", dmg: "", range: "ranged", targets: 8, rs: "vigor", fx: { l: "Paralisado de medo", acts: 1 } },
+      { name: "Uivo infernal", attr: "carisma", dmg: "", range: "ranged", targets: 8, rs: "vigor", fx: { l: "Paralisado de medo", acts: 1, blockAction: true } },
     ] },
   { id: "harpia", ico: "🦅", fullName: "Harpia", kind: "Ave de rapina",
     attrs: { forca: 2, agilidade: 5, vigor: 2, carisma: 1, intelecto: 2 }, hpMax: 20, armor: 0,
@@ -49,7 +49,7 @@ export const MONSTER_TEMPLATES = [
     attrs: { forca: 3, agilidade: 3, vigor: 4, carisma: 3, intelecto: 3 }, hpMax: 40, armor: 0,
     attacks: [
       { name: "Cabelos de serpente", attr: "agilidade", dmg: "1d6", range: "melee", targets: 1, rs: "vigor", fx: { l: "Veneno de serpente (-2 Vigor)", min: 10, m: { vigor: -2 } } },
-      { name: "Olhar de pedra", attr: "carisma", dmg: "", range: "ranged", targets: 1, rs: "vigor", fx: { l: "Petrificado (1 ação)", acts: 1 } },
+      { name: "Olhar de pedra", attr: "carisma", dmg: "", range: "ranged", targets: 1, rs: "vigor", fx: { l: "Petrificado (1 ação)", acts: 1, blockAction: true } },
     ] },
   { id: "ciclope", ico: "👁️", fullName: "Ciclope", kind: "Gigante de um olho só",
     attrs: { forca: 5, agilidade: 1, vigor: 5, carisma: 1, intelecto: 1 }, hpMax: 55, armor: 1,

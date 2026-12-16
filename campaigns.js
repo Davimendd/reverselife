@@ -17,8 +17,8 @@ import { initArena, setArenaData, resetArenaData, renderArena, refreshMap } from
 import { renderCounter, fallenTributeFx, popDamages } from "./hunger-fx.js";
 import * as HE from "./hunger-engine.js";
 import { DISTRICT_BY_N } from "./hunger-data.js";
-import { initScene, renderScene } from "./scene.js";
-import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
+import { initScene, renderScene, sceneVisual } from "./scene.js";
+import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, checkActionAllowed, EN, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
 
 // ------------------------------------------------------------
 // categorias de item de inventário
@@ -2253,7 +2253,8 @@ itemSubmit.addEventListener("click", async () => {
     id: `i_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     name, description, category, quantity, ...percyExtra
   };
-  const newItems = [...(itemModalCharacter.items || []), newItem];
+  let newItems = [...(itemModalCharacter.items || []), newItem];
+  if (newItem.def && newItem.def.equipped) newItems = EN.setDefenseEquipped(newItems, newItem.id, true);
 
   itemSubmit.disabled = true;
   itemError.textContent = "adicionando item...";
@@ -2507,6 +2508,8 @@ function renderCharacterCard(character){
 
   const card = document.createElement("div");
   card.className = "character-card" + (dead ? " is-dead" : "") + (insane && !dead ? " is-insane" : "") + (percyOn ? " percy" : "") + (hgOn ? " hg" : "");
+  const sceneFx = percyOn ? sceneVisual(currentCampaign, character.id) : "";
+  if (sceneFx) card.classList.add(...sceneFx.split(" "));
   if (hgOn && character.district && DISTRICT_BY_N[character.district]) {
     card.style.setProperty("--dist", DISTRICT_BY_N[character.district].color);
     card.style.setProperty("--seal-img", iconDataUri(DISTRICT_BY_N[character.district].ico));
@@ -2728,7 +2731,7 @@ function renderCharacterCard(character){
         ${limitsOn ? `<div class="cap-bar ${carried >= cap ? "full" : (carried >= cap * 0.75 ? "high" : "")}" title="${carried} de ${cap} espaços usados"><i style="width:${Math.min(100, Math.round(cap ? (carried / cap) * 100 : 0))}%"></i></div>` : ""}
         <div class="inventory-list">
           ${(character.items || []).map((item) => {
-            const tags = `${combatMode ? itemMeta(item) : ""}${hgOn ? hungerItemMeta(item) : ""}`;
+            const tags = `${combatMode ? itemMeta(item, character) : ""}${hgOn ? hungerItemMeta(item) : ""}`;
             const catCls = HERBS[item.category] ? "erva" : item.category;
             const desc = item.description || "";
             const main = `${combatMode ? itemActions(item, character) : ""}${hgOn ? hungerItemActions(item, character) : ""}
@@ -2998,11 +3001,12 @@ function renderCharacterCard(character){
     });
 
     card.querySelectorAll('[data-action="item-cure"]').forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const itemId = btn.dataset.itemId;
         const items = character.items || [];
         const item = items.find((it) => it.id === itemId);
         if (!item || item.quantity <= 0 || (damage <= 0 && !bleedNow)) return;
+        if (!await checkActionAllowed(character, true)) return;
         if (sanityOn && insane && Math.random() < 0.5) {
           campaignsAPI.patchCharacter(currentCampaign.id, character.id, { items: HE.discardItem(items, itemId) })
             .then(() => logEvent("🌀", `<b>${escapeHtml(character.fullName)}</b>, INSANO, quebrou ou jogou fora <b>${escapeHtml(item.name)}</b>; o item foi perdido e não foi usado.`))
@@ -3025,11 +3029,12 @@ function renderCharacterCard(character){
 
     if (hungerThirstOn) {
       card.querySelectorAll('[data-action="item-consume"]').forEach((btn) => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", async () => {
           const itemId = btn.dataset.itemId;
           const items = character.items || [];
           const item = items.find((it) => it.id === itemId);
           if (!item || item.quantity <= 0) return;
+          if (!await checkActionAllowed(character, true)) return;
           if (sanityOn && insane && Math.random() < 0.5) {
             campaignsAPI.patchCharacter(currentCampaign.id, character.id, { items: HE.discardItem(items, itemId) })
               .then(() => logEvent("🌀", `<b>${escapeHtml(character.fullName)}</b>, INSANO, quebrou ou jogou fora <b>${escapeHtml(item.name)}</b>; o item foi perdido e não foi consumido.`))
@@ -3231,7 +3236,8 @@ itemPreset.addEventListener("change", () => {
 });
 
 // ---------- ervas ----------
-function applyHerbUse(character, consumeIds, types, onError){
+async function applyHerbUse(character, consumeIds, types, onError){
+  if (!await checkActionAllowed(character, true)) return false;
   if (currentCampaign.sanityEnabled && Math.round(character.sanity || 0) >= 100 && Math.random() < 0.5) {
     const lostId = consumeIds[Math.floor(Math.random() * consumeIds.length)];
     const lost = (character.items || []).find((i) => i.id === lostId);
@@ -3647,10 +3653,10 @@ async function rollAttributeFromSheet(character, attrKey, testKey, cardEl){
   if (!currentCampaign || currentCampaign.diceSystem !== "d20" || !attrKey || diceUI.rolling) return;
   const narrator = isCurrentUserCampaignCreator(currentCampaign);
   if (!(narrator || isMineForNotify(character))) return;
+  const fresh = lastCharacterList.find((c) => c.id === character.id) || character;
+  if (!await checkActionAllowed(fresh, true)) return;
   const handle = await ensureHandle();
   if (!handle) return;
-
-  const fresh = lastCharacterList.find((c) => c.id === character.id) || character;
   const insaneTest = !!currentCampaign.sanityEnabled && Math.round(fresh.sanity || 0) >= 100;
   const final = rollD20(attrKey, insaneTest ? 0 : attrValue(fresh, attrKey) + attrBonusOf(fresh, attrKey), testKey, Math.random, disadvantageFor(fresh));
   let frustrationLoss = 0, becameInsane = false;
@@ -3862,9 +3868,11 @@ initEmojiIcons();             // emojis da tela viram ícones SVG (e continuam a
 
 initScene({
   campaign: () => currentCampaign,
+  characters: () => lastCharacterList,
   api: campaignsAPI,
   isNarrator: () => !!currentCampaign && isCurrentUserCampaignCreator(currentCampaign),
   log: (icon, text) => logEvent(icon, text),
+  refresh: () => { applyCharacterFilter(); renderScene(sceneHost, currentCampaign); },
 });
 
 initBestiary({

@@ -39,6 +39,19 @@ export function attrValue(character, key){
   return (Number.isFinite(v) ? v : 0) + passiveAttrBonus(character, key);
 }
 
+// Modificadores temporários de ficha também afetam os cálculos derivados do atributo.
+export function activeAttrEffectBonus(character, key, now = Date.now()){
+  return ((character && character.fx) || []).reduce((sum, fx) => {
+    if (!fx || (fx.until && fx.until <= now)) return sum;
+    const n = Number(fx.m && fx.m[key]);
+    return sum + (Number.isFinite(n) ? n : 0);
+  }, 0);
+}
+
+export function effectiveAttrValue(character, key, now = Date.now()){
+  return attrValue(character, key) + activeAttrEffectBonus(character, key, now);
+}
+
 export function validateAttrs(attrs){
   const values = ATTRS.map((a) => Number(attrs[a.key]) || 0);
   const total = values.reduce((s, v) => s + v, 0);
@@ -48,15 +61,15 @@ export function validateAttrs(attrs){
 }
 
 // ---------- vida / estados do corpo ----------
-export function maxDamageOf(character){
-  // monstros do bestiário têm vida própria (hpMax, em pontos); fichas usam 100% + 5% por ponto de Vigor
+export function maxDamageOf(character, now = Date.now()){
+  // monstros do bestiário têm vida própria (hpMax); fichas usam 100% + 5 por ponto de Vigor efetivo
   if (character && character.hpMax > 0) return character.hpMax;
-  return 100 + 5 * attrValue(character, "vigor") + maxExtra(character);
+  return 100 + 5 * Math.max(0, effectiveAttrValue(character, "vigor", now)) + maxExtra(character);
 }
 
-// Normal / Mancando / No Chão — os limites sobem 5 por ponto de Vigor
-export function bodyState(damage, character){
-  const v = attrValue(character, "vigor");
+// Normal / Mancando / No Chão — os limites acompanham o Vigor efetivo
+export function bodyState(damage, character, now = Date.now()){
+  const v = Math.max(0, effectiveAttrValue(character, "vigor", now));
   const ex = maxExtra(character);
   const max = 100 + 5 * v + ex;
   if (damage >= max) return { key: "morto", label: "Morto", icon: "☠️", desc: "O personagem não resistiu." };

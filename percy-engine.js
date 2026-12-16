@@ -4,7 +4,7 @@
 // Convenção: 1 ponto de dano = 1% de dano na ficha.
 // ============================================================
 
-import { ATTRS, attrValue, D20_TESTS, rollD20, maxDamageOf, passiveOf } from "./rules.js";
+import { ATTRS, attrValue, activeAttrEffectBonus, D20_TESTS, rollD20, maxDamageOf, passiveOf } from "./rules.js";
 import { BLEED_CHANCE_CRIT_BONUS } from "./hunger-data.js";
 
 export const PUNCH = { id: "punch", l: "Soco", t: "forca", melee: true, foe: 1, dmg: "1d4" };
@@ -49,7 +49,7 @@ export function liveFx(char, now = Date.now()){
   return (char.fx || []).filter((f) => !(f.until && f.until <= now));
 }
 export function fxMod(char, key, now = Date.now()){
-  return liveFx(char, now).reduce((s, f) => s + ((f.m && f.m[key]) || 0), 0);
+  return activeAttrEffectBonus(char, key, now);
 }
 export function fxDmgBonus(char, melee, now = Date.now()){
   const out = [];
@@ -67,7 +67,8 @@ export const effAttr = (char, key, now) => attrValue(char, key) + fxMod(char, ke
 // Regra: um efeito com contagem de ações gasta 1 quando a ação da própria ficha usa aquilo que ele modifica:
 //   • modifica "ataque"            → gasta em ações de ataque (teste com dano/corpo a corpo/à distância)
 //   • modifica um atributo         → gasta em ações que testam aquele atributo
-//   • não modifica nada (Atordoado, Derrubado...) → gasta em qualquer ação (poder, ataque, item, teste)
+//   • não modifica nada (Derrubado, Empurrado...) → gasta quando a ficha tenta qualquer ação
+//   • bloqueia a ação (Atordoado, Petrificado...) → interceptado antes de rolar e consumido como ação perdida
 //   • modifica só "percepção"      → não há teste de percepção no site: o narrador gasta (-1 ação)
 // Efeitos com "tag" (Jogos Vorazes) ou agenda têm regras próprias e ficam de fora.
 export function usageOf(act){
@@ -80,13 +81,32 @@ export function usageOf(act){
 const spendKeys = (f) => (f.m ? Object.keys(f.m).filter((k) => f.m[k]) : []);
 const autoSpendable = (f) => f.acts != null && !f.tag && !(f.sched && f.sched.length);
 
+// Compatibilidade: fichas com o efeito já ativo antes deste campo existir.
+const LEGACY_ACTION_BLOCKER = /^(?:atordoado|preso em ilusão|petrificado|paralisado(?: de medo)?|adormecido|inconsciente)\b|perde a próxima ação/i;
+const blocksAction = (f) => !!(f && (f.blockAction || LEGACY_ACTION_BLOCKER.test(String(f.l || ""))));
+
+export function actionBlockers(char, now = Date.now()){
+  return liveFx(char, now).filter((f) => blocksAction(f) && (f.acts == null || f.acts > 0));
+}
+
+// O jogador perde uma ação inteira. Só os efeitos bloqueadores avançam; bônus e outros efeitos
+// continuam intactos porque a ficha não chegou a executar a ação escolhida.
+export function consumeBlockedAction(char, now = Date.now()){
+  const blocked = actionBlockers(char, now);
+  if (!blocked.length) return { blocked, fx: char.fx || [] };
+  const ids = new Set(blocked.filter((f) => f.acts != null));
+  const fx = (char.fx || []).map((f) => ids.has(f) ? { ...f, acts: f.acts - 1 } : f)
+    .filter((f) => !(ids.has(f) && f.acts <= 0));
+  return { blocked, fx };
+}
+
 // usage: { attrs: [atributos testados], attack: bool, skip: [ids de efeitos criados agora] }
 export function spendFx(char, usage = {}, now = Date.now()){
   const attrs = usage.attrs || [];
   const skip = new Set(usage.skip || []);
   const spent = [];
   const fx = liveFx(char, now).map((f) => {
-    if (!autoSpendable(f) || skip.has(f.id)) return f;
+    if (!autoSpendable(f) || blocksAction(f) || skip.has(f.id)) return f;
     const keys = spendKeys(f);
     let hit;
     if (!keys.length) hit = true;
@@ -104,6 +124,7 @@ export function spendFx(char, usage = {}, now = Date.now()){
 
 // texto curto: com qual ação este efeito é gasto (mostrado no painel de efeitos)
 export function fxSpendHint(f){
+  if (blocksAction(f)) return f.acts != null ? "bloqueia ações; cada tentativa consome 1 ação do efeito" : "bloqueia ações enquanto o efeito estiver ativo";
   if (f.acts == null || f.tag || (f.sched && f.sched.length)) return "";
   const keys = spendKeys(f);
   if (!keys.length) return "gasta 1 ação em qualquer ação da ficha";
@@ -123,6 +144,7 @@ export function makeFx(def, src, now = Date.now()){
   if (def.dr != null) f.dr = def.dr;
   if (def.dmgBonus) f.dmgBonus = { ...def.dmgBonus };
   if (def.end) f.end = { ...def.end };
+  if (def.blockAction) f.blockAction = true;
   if (def.bad) f.bad = 1;
   return f;
 }
@@ -172,12 +194,56 @@ export function startCd(cds, entry, act, now = Date.now()){
   return out;
 }
 
+// Cada ficha pode usar uma peça de armadura e um escudo ao mesmo tempo.
+const defenseSlot = (item) => item && item.def
+  ? (item.category === "escudo" ? "escudo" : "armadura")
+  : null;
+
+export function activeDefenseItems(items = []){
+  const occupied = new Set();
+  return (items || []).filter((item) => {
+    if (!item.def || !item.def.equipped || item.def.broken) return false;
+    const slot = defenseSlot(item);
+    if (occupied.has(slot)) return false;
+    occupied.add(slot);
+    return true;
+  }).sort((a, b) => (defenseSlot(a) === "escudo" ? 1 : 0) - (defenseSlot(b) === "escudo" ? 1 : 0));
+}
+
+export function isDefenseEquipped(item, items = []){
+  return !!(item && item.def && activeDefenseItems(items).some((active) => active.id === item.id));
+}
+
+export function normalizeDefenseSlots(items = []){
+  const occupied = new Set();
+  return (items || []).map((item) => {
+    if (!item.def || !item.def.equipped || item.def.broken) return item;
+    const slot = defenseSlot(item);
+    if (!occupied.has(slot)) { occupied.add(slot); return item; }
+    return { ...item, def: { ...item.def, equipped: false } };
+  });
+}
+
+export function setDefenseEquipped(items = [], itemId, equipped){
+  const list = items || [];
+  const target = list.find((item) => item.id === itemId && item.def);
+  if (!target || (equipped && target.def.broken)) return list;
+  const slot = defenseSlot(target);
+  const next = list.map((item) => {
+    if (!item.def) return item;
+    if (item.id === itemId) return { ...item, def: { ...item.def, equipped: !!equipped } };
+    if (equipped && defenseSlot(item) === slot && item.def.equipped) return { ...item, def: { ...item.def, equipped: false } };
+    return item;
+  });
+  return normalizeDefenseSlots(next);
+}
+
 // ---------- dano recebido: reduções, barreiras e armaduras ----------
 export function resolveIncoming(char, amount, now = Date.now(), rng = Math.random){
   const steps = [];
   let left = Math.max(0, Math.round(amount));
   let fx = (char.fx || []).map((f) => ({ ...f }));
-  let items = (char.items || []).map((i) => (i.def ? { ...i, def: { ...i.def } } : i));
+  let items = normalizeDefenseSlots((char.items || []).map((i) => (i.def ? { ...i, def: { ...i.def } } : i)));
   if (left <= 0) return { final: 0, fx, items, steps };
   const live = (f) => !(f.until && f.until <= now);
 
@@ -206,8 +272,9 @@ export function resolveIncoming(char, amount, now = Date.now(), rng = Math.rando
   // cada efeito com "hits" conta um golpe sofrido
   fx.forEach((f) => { if (live(f) && f.hits != null) f.hits -= 1; });
   // 3) armaduras e escudos equipados
+  const defenseIds = new Set(activeDefenseItems(items).map((it) => it.id));
   items.forEach((it) => {
-    if (!it.def || !it.def.equipped || it.def.broken || left <= 0) return;
+    if (!it.def || !defenseIds.has(it.id) || left <= 0) return;
     const take = Math.min(left, it.def.absorb || 0, it.def.hp);
     if (take <= 0) return;
     it.def.hp -= take;
@@ -246,13 +313,15 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
     }
   }
   if (packet.heal > 0) damage = Math.max(0, damage - packet.heal);
+  const woke = packet.heal > 0 && fx.some((f) => blocksAction(f) && /^inconsciente\b/i.test(String(f.l || "")));
+  if (woke) fx = fx.filter((f) => !(blocksAction(f) && /^inconsciente\b/i.test(String(f.l || ""))));
   if (packet.stopBleed && char.bleeding) patch.bleeding = null;
   (packet.fx || []).forEach((f) => fx.push(f));
 
   fx = pruneFx({ fx }, now).fx;
   patch.fx = fx;
   if (damage !== before) patch.damage = damage;
-  return { patch, before, after: damage, max, steps, absorbed: packet.absorbed || 0, bled: !!packet.bled };
+  return { patch, before, after: damage, max, steps, absorbed: packet.absorbed || 0, bled: !!packet.bled, woke };
 }
 
 // ---------- planejamento de uma ação (poder, presente, soco, arma, objeto mágico) ----------

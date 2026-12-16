@@ -86,6 +86,7 @@ export function fxChips(character, writable, now, opts = {}){
     const bits = [];
     if (f.until) bits.push(`<em class="pz-timer" data-until="${f.until}">${fmtMs(f.until - now)}</em>`);
     if (f.acts != null) bits.push(`<em>${f.acts} ${f.acts === 1 ? "ação" : "ações"}</em>`);
+    if (EN.actionBlockers({ fx: [f] }, now).length) bits.push(`<em>⛔ bloqueia ação</em>`);
     if (f.hits != null) bits.push(`<em>${f.hits} golpe${f.hits === 1 ? "" : "s"}</em>`);
     if (f.absorb != null) bits.push(`<em>barreira ${f.absorb}</em>`);
     if (f.sched && f.sched.length) { const nx = Math.min(...f.sched.map((e) => e.at)); bits.push(`<em class="pz-timer" data-until="${nx}" title="próxima etapa">⏱ ${fmtMs(nx - now)}</em>`); }
@@ -149,6 +150,35 @@ export async function spendActionFx(character, usage = {}){
   } catch (e) { console.error("percy spendActionFx:", e); }
 }
 
+// Confere e consome atomicamente uma ação perdida por condição incapacitante.
+export async function checkActionAllowed(character, authoritative = false){
+  const camp = ctx && ctx.campaign();
+  if (!camp || !isPercy(camp) || !character) return true;
+  const cur = fresh(character);
+  if (!EN.actionBlockers(cur).length && !authoritative) return true;
+  let blocked = [];
+  try {
+    await mutateT(cur, (data) => {
+      const res = EN.consumeBlockedAction(data, Date.now());
+      blocked = res.blocked;
+      return blocked.length ? { fx: res.fx } : null;
+    });
+  } catch (e) {
+    console.error("percy action blocker:", e);
+    blocked = EN.actionBlockers(cur);
+    if (!blocked.length) {
+      alert("Não foi possível confirmar se a ação está liberada. A ação não foi executada.");
+      return false;
+    }
+  }
+  if (!blocked.length) return true;
+  const names = blocked.map((f) => esc(f.l)).join("; ");
+  const who = `<b>${esc(cur.fullName)}</b>`;
+  ctx.log("⛔", `${who} perdeu a ação por: ${names}.`);
+  alert(`${cur.fullName} está impedido de agir por: ${blocked.map((f) => f.l).join("; ")}. A ação foi perdida.`);
+  return false;
+}
+
 // ---------- efeitos ativos: painel em destaque no topo do Resumo ----------
 function liveEffects(character, now){
   return EN.liveFx(character, now).filter((f) => f.tag !== "hg_cooldown_fire" && f.tag !== "hg_cooldown_bowl");
@@ -171,6 +201,7 @@ export function percyEffects(character){
     if (f.until) pills.push(`<span class="fx-pill fx-time" title="tempo restante">⏱ <b class="pz-timer" data-until="${f.until}">${fmtMs(f.until - now)}</b></span>`);
     if (f.sched && f.sched.length) { const nx = Math.min(...f.sched.map((e) => e.at)); pills.push(`<span class="fx-pill fx-time" title="próxima etapa">⏱ próx. etapa <b class="pz-timer" data-until="${nx}">${fmtMs(nx - now)}</b></span>`); }
     if (f.acts != null) pills.push(`<span class="fx-pill">${f.acts} ${f.acts === 1 ? "ação" : "ações"}</span>`);
+    if (EN.actionBlockers({ fx: [f] }, now).length) pills.push(`<span class="fx-pill">⛔ bloqueia ação</span>`);
     if (f.hits != null) pills.push(`<span class="fx-pill">${f.hits} golpe${f.hits === 1 ? "" : "s"}</span>`);
     if (f.absorb != null) pills.push(`<span class="fx-pill">🛡 barreira ${f.absorb}</span>`);
     if (f.dr != null) pills.push(`<span class="fx-pill">−${f.dr} por golpe</span>`);
@@ -221,7 +252,7 @@ export const attrBonusOf = (character, key) => (combatOn(ctx.campaign()) ? EN.fx
 
 // ---------- itens do inventário ----------
 // "etiquetas" do item (dano, sangramento, munição, durabilidade...): devolve só os chips; quem chama coloca no .item-tags
-export function itemMeta(item){
+export function itemMeta(item, character){
   const chips = [];
   const chip = (cls, html, title) => chips.push(`<span class="item-tag ${cls}"${title ? ` title="${esc(title)}"` : ""}>${html}</span>`);
   if (item.atk) {
@@ -239,7 +270,7 @@ export function itemMeta(item){
     else {
       chip("", `🛡️ absorve ${item.def.absorb}`, "dano absorvido por golpe");
       chip("", `🔧 ${item.def.hp}/${item.def.hpMax}`, "durabilidade");
-      if (item.def.equipped) chip("good", "✔ equipado");
+      if (EN.isDefenseEquipped(item, character && character.items || [])) chip("good", item.category === "escudo" ? "✔ escudo equipado" : "✔ armadura equipada");
     }
   }
   if (item.mg) chip("magic", `✨ ${esc(item.mg.text)}${item.mg.dmg ? ` · ${esc(item.mg.dmg)}` : ""}`);
@@ -252,7 +283,7 @@ export function itemActions(item, character){
   const out = [];
   if (item.atk) out.push(item.atk.ammo != null && item.atk.ammo <= 0 ? `<button class="btn-mini pz-use" disabled title="sem munição">⚔ sem munição</button>` : `<button class="btn-mini pz-use" data-pitem-use="${item.id}">⚔ atacar</button>`);
   if (item.mg) out.push(`<button class="btn-mini pz-use" data-pitem-use="${item.id}">✨ usar</button>`);
-  if (item.def && !item.def.broken) out.push(`<button class="btn-mini" data-pitem-equip="${item.id}">${item.def.equipped ? "tirar" : "equipar"}</button>`);
+  if (item.def && !item.def.broken) out.push(`<button class="btn-mini" data-pitem-equip="${item.id}" title="uma armadura e um escudo; equipar outra peça do mesmo tipo substitui a atual">${EN.isDefenseEquipped(item, character.items || []) ? "tirar" : "equipar"}</button>`);
   if (item.def && ctx.isNarrator() && (item.def.broken || item.def.hp < item.def.hpMax)) out.push(`<button class="btn-mini" data-pitem-repair="${item.id}">reparar</button>`);
   return out.join("");
 }
@@ -284,8 +315,10 @@ export function bindCard(card, character){
   card.querySelectorAll("[data-fx-act]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
     fx: EN.pruneFx({ fx: (d.fx || []).map((f) => f.id === b.dataset.fxAct ? { ...f, acts: (f.acts || 1) - 1 } : f) }).fx
   }))));
-  card.querySelectorAll("[data-pitem-equip]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
-    items: (d.items || []).map((i) => i.id === b.dataset.pitemEquip ? { ...i, def: { ...i.def, equipped: !i.def.equipped } } : i)
+  card.querySelectorAll("[data-pitem-equip]").forEach((b) => b.addEventListener("click", () => mut((d) => {
+    const items = d.items || [];
+    const item = items.find((i) => i.id === b.dataset.pitemEquip);
+    return { items: EN.setDefenseEquipped(items, b.dataset.pitemEquip, !EN.isDefenseEquipped(item, items)) };
   }))));
   card.querySelectorAll("[data-pitem-repair]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
     items: (d.items || []).map((i) => i.id === b.dataset.pitemRepair ? { ...i, def: { ...i.def, hp: i.def.hpMax, broken: false } } : i)
@@ -321,7 +354,7 @@ export function monsterAct(atk){
   if (atk.rs) act.rs = { a: atk.rs, vs: "dc" };
   if (atk.fx && atk.fx.l) {
     const f = atk.fx;
-    act.ap = [{ l: f.l, bad: 1, ...(f.min ? { min: f.min } : {}), ...(f.acts ? { acts: f.acts } : {}), ...(f.m ? { m: f.m } : {}) }];
+    act.ap = [{ l: f.l, bad: 1, ...(f.min ? { min: f.min } : {}), ...(f.acts ? { acts: f.acts } : {}), ...(f.m ? { m: f.m } : {}), ...(f.blockAction ? { blockAction: true } : {}) }];
   }
   if (!atk.dmg && !(atk.fx && atk.fx.l)) act.note = true;
   return act;
@@ -354,11 +387,12 @@ function resolveAction(character, kind, entryId, actId){
   return act ? { entry: found.entry, act, label: act.l } : null;
 }
 
-export function openAction(character, kind, entryId, actId){
+export async function openAction(character, kind, entryId, actId){
   const r = resolveAction(character, kind, entryId, actId);
   if (!r) return;
   const { entry, act } = r;
   if (r.item && r.item.atk && r.item.atk.ammo != null && r.item.atk.ammo <= 0) { alert("Sem munição: peça ao narrador para repor."); return; }
+  if (!await checkActionAllowed(character)) return;
   const chars = ctx.characters();
   const mons = monstersNow().filter((m) => m.id !== character.id);
   const all = [...chars, ...mons];
@@ -404,8 +438,8 @@ export function openAction(character, kind, entryId, actId){
         <h3 class="pz-modal-title">${esc(r.label)}</h3>
         <ul class="pz-summary">${lines.map((l) => `<li>${l}</li>`).join("")}</ul>
         ${showDc ? `<label class="modal-label">dificuldade do teste</label><select class="modal-select" data-pz-dc>${Object.entries(D20_TESTS).map(([k, t]) => `<option value="${k}">${t.label} (${t.min}+)</option>`).join("")}</select>` : ""}
-        ${actWarnings(act, ctx.campaign()).map((w) => `<p class="pz-warn">⚠ ${esc(w)}</p>`).join("")}
-        ${(act.opt || []).map((o) => { const a = autoOpt(o, ctx.campaign()); return `<label class="pz-opt"><input type="checkbox" data-opt="${o.id}" ${a ? "checked" : ""}> ${esc(o.l)}${a !== null ? ` <em class="pz-auto" title="preenchido pelo cenário da cena">${a ? "cenário" : "cenário: não"}</em>` : ""}</label>`; }).join("")}
+        ${actWarnings(act, ctx.campaign(), character.id).map((w) => `<p class="pz-warn">⚠ ${esc(w)}</p>`).join("")}
+        ${(act.opt || []).map((o) => { const a = autoOpt(o, ctx.campaign(), character.id); return `<label class="pz-opt"><input type="checkbox" data-opt="${o.id}" ${a ? "checked" : ""}> ${esc(o.l)}${a !== null ? ` <em class="pz-auto" title="preenchido pelo cenário da cena">${a ? "cenário" : "cenário: não"}</em>` : ""}</label>`; }).join("")}
         ${act.foe ? pick("foe", "alvos (quem sofre)", act.foe, true, false) : ""}
         ${act.ally ? pick("ally", "aliados / quem recebe", act.ally, !!act.self, !!act.self) : ""}
         <label class="pz-opt pz-fxopt"><input type="checkbox" data-pz-fx ${fxEnabled() ? "checked" : ""}> efeitos de tela e som</label>
@@ -461,6 +495,7 @@ export function openAction(character, kind, entryId, actId){
 
 // ---------- execução: rola, entrega e registra ----------
 async function execute({ character, kind, entry, act, foes, allies, dcKey, opts }){
+  if (!await checkActionAllowed(character, true)) return `<div class="pz-line fail">A ação foi interrompida antes de ser executada.</div>`;
   const cid = ctx.campaign().id;
   const now = Date.now();
   const campaign = ctx.campaign();
@@ -587,7 +622,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
     if ((selfFx.length && !plan.failed) || spendRes.spent.length) patch.fx = fx;
     if (cost) {
       const max = maxDamageOf(data), nd = (data.damage || 0) + cost;
-      if (nd >= max) { patch.damage = Math.max(0, max - 1); patch.fx = (patch.fx || fx).concat([EN.makeFx({ l: "Inconsciente (custo do poder)", bad: 1 }, entry.n, t0)]); selfMsg = ` — ficou <b>inconsciente</b> pelo custo`; }
+      if (nd >= max) { patch.damage = Math.max(0, max - 1); patch.fx = (patch.fx || fx).concat([EN.makeFx({ l: "Inconsciente (custo do poder)", blockAction: true, bad: 1 }, entry.n, t0)]); selfMsg = ` — ficou <b>inconsciente</b> pelo custo`; }
       else { patch.damage = nd; selfMsg = ` — pagou ${cost}% de dano`; }
     }
     return patch;
@@ -642,6 +677,7 @@ function describeApplied(tname, packet, res, via, mon){
   if (packet.heal > 0) bits.push(mon ? `se recuperou` : `recuperou <b>${Math.min(packet.heal, res.before)}%</b> de dano — agora em ${res.after}%`);
   if (packet.stopBleed) bits.push("teve o sangramento estancado");
   if (res.bled) bits.push("🩸 começou a sangrar");
+  if (res.woke) bits.push("recobrou a consciência");
   if (packet.fx && packet.fx.length) bits.push(`recebeu: ${packet.fx.map((f) => esc(f.l)).join("; ")}`);
   const dead = res.after >= res.max && res.before < res.max ? (mon ? " ☠️ foi derrotado!" : " ☠️ morreu.") : "";
   return `${packet.dmg > 0 ? "🩸" : "💚"} ${tname}: ${bits.join(", ")}${via ? ` <small>(${via})</small>` : ""}${dead}`;
@@ -682,10 +718,13 @@ function tick(){
     if (!r.changed) return;
     pruning.add(c.id);
     ctx.api.mutateCharacter(camp.id, c.id, (data) => {
-      const p = EN.pruneFx(data, Date.now());
+      const t = Date.now();
+      const p = EN.pruneFx(data, t);
       if (!p.changed) return null;
       const patch = { fx: p.fx };
-      if (p.endDmg) patch.damage = Math.min(maxDamageOf(data), (data.damage || 0) + p.endDmg);
+      const nextMax = maxDamageOf({ ...data, fx: p.fx }, t);
+      const nextDamage = Math.min(nextMax, Math.max(0, (data.damage || 0) + p.endDmg));
+      if (p.endDmg || nextDamage !== (data.damage || 0)) patch.damage = nextDamage;
       return patch;
     }, kindOf(c)).then(() => { if (r.endDmg) ctx.log("🩸", `<b>${esc(c.fullName)}</b> sofreu <b>${r.endDmg}%</b> de dano pelo fim de <b>${esc(r.gone.find((f) => f.end).l)}</b>.`); })
       .catch((e) => console.error("percy prune:", e)).finally(() => pruning.delete(c.id));
@@ -858,6 +897,7 @@ export function mountItemFields(el){
       <select class="modal-select" data-pf-range><option value="melee">corpo a corpo (soma a Força no dano; crítico ×2)</option><option value="ranged">à distância (sem Força; crítico ×3)</option></select>
     </div>
     <div data-pf="defesa" hidden>
+      <p class="modal-rules">Você pode equipar uma armadura e um escudo. Equipar outro do mesmo tipo substitui o atual.</p>
       <label class="modal-label">absorve por golpe</label>
       <div class="modal-input-row"><span class="prompt">&gt;</span><input type="number" class="modal-input" data-pf-absorb min="1" value="3"></div>
       <label class="modal-label">durabilidade total (quebra ao chegar a zero)</label>
