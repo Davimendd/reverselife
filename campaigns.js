@@ -17,7 +17,8 @@ import { initArena, setArenaData, resetArenaData, renderArena, refreshMap } from
 import { renderCounter, fallenTributeFx, popDamages } from "./hunger-fx.js";
 import * as HE from "./hunger-engine.js";
 import { DISTRICT_BY_N } from "./hunger-data.js";
-import { initScene, renderScene, sceneVisual } from "./scene.js";
+import { percyPresetOptions, percyItemInfo, buildPercyItem, addPercyItem, PERCY_BY_KEY, TIER_LABEL } from "./percy-items.js";
+import { initScene, renderScene, sceneVisual, sceneFilterMatches, sceneBadge, openSceneMenu } from "./scene.js";
 import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, checkActionAllowed, EN, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
 
 // ------------------------------------------------------------
@@ -2162,7 +2163,7 @@ let itemFieldsCtl = null;
 function syncItemFields(){
   if (!itemFieldsCtl) return;
   const pv = itemPreset.value || "";
-  itemFieldsCtl.show(combatOn(currentCampaign) && !pv.startsWith("hg:") ? (pv || itemCategory.value) : "");
+  itemFieldsCtl.show(combatOn(currentCampaign) && !pv.startsWith("hg:") && !pv.startsWith("pj:") ? (pv || itemCategory.value) : "");
 }
 function openItemModal(character){
   itemModalCharacter = character;
@@ -2199,7 +2200,8 @@ itemSubmit.addEventListener("click", async () => {
   const description = itemDescription.value.trim();
   const presetVal = itemPreset.value || "";
   const hgPreset = presetVal.startsWith("hg:") ? presetVal.slice(3) : null;
-  const category = hgPreset ? (HE.itemInfo(hgPreset).category) : (presetVal || itemCategory.value); // erva = item pronto (categoria interna da erva)
+  const pjPreset = presetVal.startsWith("pj:") ? presetVal.slice(3) : null;
+  const category = hgPreset ? (HE.itemInfo(hgPreset).category) : (pjPreset ? percyItemInfo(pjPreset).category : (presetVal || itemCategory.value)); // erva = item pronto (categoria interna da erva)
   const quantity = parseInt(itemQuantity.value, 10);
 
   if (name.length < 1) {
@@ -2212,6 +2214,40 @@ itemSubmit.addEventListener("click", async () => {
   }
   if (!campaignsAPI.patchCharacter) {
     itemError.textContent = "backend ainda não carregou, tente novamente em instantes.";
+    return;
+  }
+  if (pjPreset) {
+    // item pronto do Percy Jackson: arma, armadura, escudo, cura ou objeto mágico já configurado
+    const freshChar = lastCharacterList.find((c) => c.id === itemModalCharacter.id) || itemModalCharacter;
+    const built = buildPercyItem(pjPreset, quantity);
+    if (!built) { itemError.textContent = "item pronto não encontrado."; return; }
+    const items = freshChar.items || [];
+    if (built.unique && items.some((x) => x.key === built.key)) { itemError.textContent = "esta ficha já tem esse item (só pode ter um)."; return; }
+    if (currentCampaign.diceSystem === "d20" && !built.noSlot) {
+      const capNow = carryCapacity(freshChar), usedNow = itemsCarried(items);
+      if (usedNow + quantity > capNow) {
+        itemError.textContent = `capacidade excedida: a ficha carrega ${usedNow}/${capNow} itens (Força ${attrValue(freshChar, "forca")}) — cabem mais ${Math.max(0, capNow - usedNow)}.`;
+        return;
+      }
+    }
+    try {
+      let list = addPercyItem(items, built);
+      // armadura/escudo novo já sai equipado se o espaço do tipo estiver livre
+      if (built.def) {
+        const slot = built.category === "escudo" ? "escudo" : "armadura";
+        const taken = EN.activeDefenseItems(items).some((i) => (i.category === "escudo" ? "escudo" : "armadura") === slot);
+        if (!taken) list = EN.setDefenseEquipped(list, built.id, true);
+      }
+      itemSubmit.disabled = true; itemError.textContent = "adicionando item...";
+      await campaignsAPI.patchCharacter(currentCampaign.id, itemModalCharacter.id, { items: list });
+      logEvent("📦", `<b>${escapeHtml(getCurrentHandle())}</b> adicionou <b>${escapeHtml(built.name)}</b> (x${quantity}) à ficha de <b>${escapeHtml(itemModalCharacter.fullName)}</b>.`);
+      itemSubmit.disabled = false;
+      closeItemModal();
+    } catch (err) {
+      console.error("Falha ao adicionar item pronto do Percy Jackson:", err);
+      itemSubmit.disabled = false;
+      itemError.textContent = describeError(err, "erro ao adicionar item.");
+    }
     return;
   }
   if (hgPreset) {
@@ -2361,13 +2397,16 @@ let lastCharacterList = [];
 
 function applyCharacterFilter(){
   const term = characterSearch.value.trim().toLowerCase();
-  const filtered = term
-    ? lastCharacterList.filter((c) => (c.fullName || "").toLowerCase().includes(term))
+  const byScene = currentCampaign && isPercy(currentCampaign)
+    ? lastCharacterList.filter((c) => sceneFilterMatches(currentCampaign, c.id))
     : lastCharacterList;
+  const filtered = term
+    ? byScene.filter((c) => (c.fullName || "").toLowerCase().includes(term))
+    : byScene;
 
   characterEmpty.textContent = term
     ? "nenhum personagem encontrado com esse nome."
-    : "nenhum personagem criado nessa campanha ainda.";
+    : (byScene.length !== lastCharacterList.length ? "nenhuma ficha nesta cena." : "nenhum personagem criado nessa campanha ainda.");
 
   renderCharacters(filtered);
 }
@@ -2556,6 +2595,7 @@ function renderCharacterCard(character){
           ${bleedingOn && !dead ? `<span class="state-pill secondary state-${bodySt.key}" title="${bodySt.label}">${stateIcon(bodySt.key)} <span class="pill-text">${bodySt.label}</span></span>` : ""}
           ${(percyOn && !dead && fxSum.n) ? `<span class="state-pill secondary state-fx ${fxSum.bad ? "bad" : ""}" title="efeitos ativos">${icon("activity")} <span class="pill-text">${fxSum.n} ${fxSum.n === 1 ? "efeito" : "efeitos"}</span></span>` : ""}
           ${disadv && !dead ? `<span class="state-pill secondary state-disadv" title="testes com desvantagem até se curar">${icon("alert")} <span class="pill-text">desvantagem</span></span>` : ""}
+          ${percyOn && !dead ? sceneBadge(currentCampaign, character.id, isCampaignCreator) : ""}
           <span class="character-gender">${escapeHtml(character.gender || "não informado")}</span>
         </div>
         ${hgOn ? hungerQuickRow({ character, damage, status, sanity, sanityOn, insane, hunger, thirst, bleedNow, disadv, dead }) : ""}
@@ -2827,6 +2867,8 @@ function renderCharacterCard(character){
   }
 
   const headEl = card.querySelector(".character-card-head");
+  const scenePill = card.querySelector("[data-scene-pill]");
+  if (scenePill) scenePill.addEventListener("click", (ev) => { ev.stopPropagation(); openSceneMenu(scenePill, character.id); });
   headEl.addEventListener("click", (ev) => {
     // o botão "✎ editar" também fica dentro do cabeçalho clicável — não deixa o clique nele expandir/recolher
     if (ev.target.closest('[data-action="edit-char"], [data-action="delete-char"]')) return;
@@ -3014,7 +3056,7 @@ function renderCharacterCard(character){
           return;
         }
 
-        const curePct = currentCampaign.curePercent ?? 30;
+        const curePct = item.healPct ?? currentCampaign.curePercent ?? 30;
         const newDamage = clampDamage(damage - curePct, maxDmg);
         const newQuantity = item.quantity - 1;
         const newItems = newQuantity <= 0
@@ -3206,18 +3248,43 @@ function herbPresetDescription(key){
 function populateItemPresets(){
   const herbsOn = !!(currentCampaign && currentCampaign.herbsEnabled);
   const hgOn = isHunger(currentCampaign);
-  itemPresetBlock.hidden = !herbsOn && !hgOn;
+  const pjOn = isPercy(currentCampaign);
+  itemPresetBlock.hidden = !herbsOn && !hgOn && !pjOn;
   itemPreset.innerHTML = `<option value="">— item personalizado —</option>` +
     (hgOn ? catalogPresets() : "") +
+    (pjOn ? percyPresetOptions() : "") +
     (herbsOn ? `<optgroup label="🌿 Ervas">${Object.entries(HERBS).map(([k, h]) => `<option value="${k}">${h.icon} ${h.label}</option>`).join("")}</optgroup>` : "");
   itemPreset.value = "";
   itemCategoryBlock.hidden = false;
   presetApplied = false;
 }
 
+// prévia do item pronto do Percy Jackson (dado, absorção, cargas, valor sugerido)
+function showPercyPreview(key){
+  let box = document.getElementById("itemPresetPreview");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "itemPresetPreview"; box.className = "item-preset-preview";
+    itemPresetBlock.appendChild(box);
+  }
+  const built = key ? buildPercyItem(key, 1) : null;
+  box.hidden = !built;
+  if (!built) { box.innerHTML = ""; return; }
+  const c = PERCY_BY_KEY[key];
+  box.innerHTML = `<div class="item-tags">${itemMeta(built, itemModalCharacter || {})}</div>
+    <span class="item-preset-tier tier-${c.tier}">${TIER_LABEL[c.tier]}</span>${c.price ? ` <span class="scene-hint">valor sugerido: ${c.price} dracmas de ouro</span>` : ""}`;
+}
+
 itemPreset.addEventListener("change", () => {
   const key = itemPreset.value;
-  if (key && key.startsWith("hg:")) {
+  showPercyPreview(key && key.startsWith("pj:") ? key.slice(3) : "");
+  if (key && key.startsWith("pj:")) {
+    const info = percyItemInfo(key.slice(3));
+    itemName.value = info.name;
+    itemDescription.value = info.desc;
+    itemCategoryBlock.hidden = true;
+    presetApplied = true;
+  } else if (key && key.startsWith("hg:")) {
     const info = HE.itemInfo(key.slice(3));
     itemName.value = info.name;
     itemDescription.value = info.desc;
@@ -3871,6 +3938,7 @@ initScene({
   characters: () => lastCharacterList,
   api: campaignsAPI,
   isNarrator: () => !!currentCampaign && isCurrentUserCampaignCreator(currentCampaign),
+  isMine: (character) => isMineForNotify(character),
   log: (icon, text) => logEvent(icon, text),
   refresh: () => { applyCharacterFilter(); renderScene(sceneHost, currentCampaign); },
 });

@@ -273,7 +273,12 @@ export function itemMeta(item, character){
       if (EN.isDefenseEquipped(item, character && character.items || [])) chip("good", item.category === "escudo" ? "✔ escudo equipado" : "✔ armadura equipada");
     }
   }
-  if (item.mg) chip("magic", `✨ ${esc(item.mg.text)}${item.mg.dmg ? ` · ${esc(item.mg.dmg)}` : ""}`);
+  if (item.mg) {
+    chip("magic", `✨ ${esc(item.mg.text)}${item.mg.dmg && !String(item.mg.text).includes(item.mg.dmg) ? ` · ${esc(item.mg.dmg)}` : ""}`);
+    if (item.mg.charges != null) chip(item.mg.charges <= 0 ? "bad" : "", `🔋 ${item.mg.charges}/${item.mg.chargesMax ?? item.mg.charges}`, "cargas (o narrador recarrega)");
+    else if (item.mg.consume) chip("mute", "uso único", "consome 1 unidade ao usar");
+  }
+  if (item.category === "cura" && item.healPct) chip("good", `💉 cura ${item.healPct}%`, "reduz este % de dano ao usar");
   return chips.join("");
 }
 const attrLabel = EN.attrLabel;
@@ -282,7 +287,9 @@ export function itemActions(item, character){
   if (!combatOn(ctx.campaign()) || !canWrite(character)) return "";
   const out = [];
   if (item.atk) out.push(item.atk.ammo != null && item.atk.ammo <= 0 ? `<button class="btn-mini pz-use" disabled title="sem munição">⚔ sem munição</button>` : `<button class="btn-mini pz-use" data-pitem-use="${item.id}">⚔ atacar</button>`);
-  if (item.mg) out.push(`<button class="btn-mini pz-use" data-pitem-use="${item.id}">✨ usar</button>`);
+  if (item.mg) out.push(item.mg.charges != null && item.mg.charges <= 0 ? `<button class="btn-mini pz-use" disabled title="sem cargas">✨ sem cargas</button>` : `<button class="btn-mini pz-use" data-pitem-use="${item.id}">✨ usar</button>`);
+  if (item.atk && item.atk.ammo != null && ctx.isNarrator() && item.atk.ammo < (item.atk.ammoMax ?? item.atk.ammo)) out.push(`<button class="btn-mini" data-pitem-reload="${item.id}" title="repõe a munição desta arma">↻ repor munição</button>`);
+  if (item.mg && item.mg.charges != null && ctx.isNarrator() && item.mg.charges < (item.mg.chargesMax ?? item.mg.charges)) out.push(`<button class="btn-mini" data-pitem-recharge="${item.id}" title="devolve todas as cargas">↻ recarregar</button>`);
   if (item.def && !item.def.broken) out.push(`<button class="btn-mini" data-pitem-equip="${item.id}" title="uma armadura e um escudo; equipar outra peça do mesmo tipo substitui a atual">${EN.isDefenseEquipped(item, character.items || []) ? "tirar" : "equipar"}</button>`);
   if (item.def && ctx.isNarrator() && (item.def.broken || item.def.hp < item.def.hpMax)) out.push(`<button class="btn-mini" data-pitem-repair="${item.id}">reparar</button>`);
   return out.join("");
@@ -322,6 +329,12 @@ export function bindCard(card, character){
   })));
   card.querySelectorAll("[data-pitem-repair]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
     items: (d.items || []).map((i) => i.id === b.dataset.pitemRepair ? { ...i, def: { ...i.def, hp: i.def.hpMax, broken: false } } : i)
+  }))));
+  card.querySelectorAll("[data-pitem-reload]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
+    items: (d.items || []).map((i) => i.id === b.dataset.pitemReload && i.atk ? { ...i, atk: { ...i.atk, ammo: i.atk.ammoMax ?? i.atk.ammo } } : i)
+  }))));
+  card.querySelectorAll("[data-pitem-recharge]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
+    items: (d.items || []).map((i) => i.id === b.dataset.pitemRecharge && i.mg ? { ...i, mg: { ...i.mg, charges: i.mg.chargesMax ?? i.mg.charges } } : i)
   }))));
   const set = card.querySelector("[data-drachma-set]");
   if (set) set.addEventListener("click", () => {
@@ -376,7 +389,7 @@ function resolveAction(character, kind, entryId, actId){
     let act;
     if (isHunger(ctx.campaign()) && it.key === "erva_preta") act = { id: "use", l: "Ministrar Erva Preta (10 de dano)", t: "agilidade", foe: 1, dmg: "10", pierce: true, consumeItem: true, hg: true };
     else if (it.atk) act = { id: "use", l: `Atacar com ${it.name}`, t: it.atk.attr, [it.atk.range === "ranged" ? "ranged" : "melee"]: true, foe: 1, dmg: it.atk.coated ? coatDice(it.atk.dmg) : it.atk.dmg, ...(isHunger(ctx.campaign()) ? { hg: true, tags: it.atk.tags || [], bleed: it.atk.bleed || 0, coated: !!it.atk.coated, ammo: it.atk.ammo != null } : {}) };
-    else act = { id: "use", l: `Usar ${it.name}`, t: it.mg && it.mg.attr || undefined, foe: it.mg && it.mg.dmg ? 1 : 0, dmg: it.mg && it.mg.dmg || undefined, note: !(it.mg && it.mg.dmg) };
+    else act = EN.magicAct(it);
     entry.acts = [act];
     return { entry, act, label: act.l, item: it };
   }
@@ -392,6 +405,7 @@ export async function openAction(character, kind, entryId, actId){
   if (!r) return;
   const { entry, act } = r;
   if (r.item && r.item.atk && r.item.atk.ammo != null && r.item.atk.ammo <= 0) { alert("Sem munição: peça ao narrador para repor."); return; }
+  if (r.item && r.item.mg && r.item.mg.charges != null && r.item.mg.charges <= 0) { alert("Sem cargas: peça ao narrador para recarregar."); return; }
   if (!await checkActionAllowed(character)) return;
   const chars = ctx.characters();
   const mons = monstersNow().filter((m) => m.id !== character.id);
@@ -474,6 +488,8 @@ export async function openAction(character, kind, entryId, actId){
     if (autoDodge && !foes.length) { errEl.textContent = "escolha pelo menos um alvo para resolver a defesa automática."; return; }
     if (act.dmg && !foes.length) { errEl.textContent = "escolha pelo menos um alvo para o ataque."; return; }
     if ((act.heal || act.healS) && !allies.length) { errEl.textContent = "escolha quem vai receber a cura."; return; }
+    if (act.apAlly && !allies.length) { errEl.textContent = "escolha quem vai receber o efeito."; return; }
+    if (act.ap && act.foe && !act.dmg && !foes.length) { errEl.textContent = "escolha pelo menos um alvo para o efeito."; return; }
     const opts = {}; m.querySelectorAll("[data-opt]").forEach((b) => { opts[b.dataset.opt] = b.checked; });
     const dcSel = m.querySelector("[data-pz-dc]");
     btn.disabled = true; errEl.textContent = "";
@@ -603,12 +619,16 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
       patch.sanity = after;
       frustration = { amount: after - before, insane: after >= 100 && before < 100 };
     }
-    // Jogos Vorazes: munição gasta, erva preta usada (uma vez só) e item consumível
-    if (kind === "item" && isHunger(ctx.campaign())) {
+    // munição gasta, cargas de objetos mágicos, itens de uso único (e, no Jogos Vorazes, erva preta e veneno)
+    if (kind === "item") {
       const iid = String(entry.id).slice(5);
-      patch.items = (data.items || []).flatMap((it) => {
+      const src = data.items || [];
+      const used = src.find((it) => it.id === iid);
+      const changes = used && (act.consumeItem || (used.mg && used.mg.charges != null) || (used.atk && (used.atk.ammo != null || used.atk.coated)));
+      if (changes) patch.items = src.flatMap((it) => {
         if (it.id !== iid) return [it];
         if (act.consumeItem) return it.quantity > 1 ? [{ ...it, quantity: it.quantity - 1 }] : [];
+        if (it.mg && it.mg.charges != null) return [{ ...it, mg: { ...it.mg, charges: Math.max(0, it.mg.charges - 1) } }];
         if (!it.atk) return [it];
         const atk = { ...it.atk };
         if (atk.ammo != null) atk.ammo = Math.max(0, atk.ammo - 1);
@@ -616,6 +636,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
         return [{ ...it, atk }];
       });
     }
+
     // efeitos com "ações" que esta ação usa são gastos antes de entrarem os efeitos novos (os novos não são gastos na mesma ação)
     spendRes = EN.spendFx(data, spendUsage, t0);
     const fx = spendRes.fx.concat(plan.failed ? [] : selfFx);

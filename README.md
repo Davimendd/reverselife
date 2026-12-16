@@ -450,13 +450,31 @@ Regra opcional da campanha, ligada pelo narrador no painel `/etc/regras.cfg` (**
 
 **Cenário da cena**
 
-Painel logo abaixo das regras (só no sistema Percy Jackson). O narrador digita o nome do lugar (opcional) e marca **etiquetas** do ambiente; todos os jogadores veem o cenário em tempo real, só leitura.
+Painel logo abaixo das regras (só no sistema Percy Jackson). O narrador cria quantas **cenas** quiser (nome do lugar + **etiquetas** do ambiente); cada ficha usa as condições da cena em que está, e todos os jogadores veem tudo em tempo real, só leitura.
 
-- **Etiquetas**: 🌊 Perto de água · 🌧️ Chovendo · ⛈️ Tempestade · 🌑 Sombras · 🌿 Vegetação · 🏜️ Ambiente seco · ☀️ Sol forte · 🌙 Noite · 🔥 Fogo por perto · 🏢 Superfície artificial. Mudar o cenário aparece no histórico ("O narrador mudou o cenário: Bosque do lago — 🌧️ Chovendo...").
-- **Opções preenchidas sozinhas** na janela de uso, com a marca "cenário" (dá para desmarcar na mão): *Alvo úmido* (Descarga Elétrica) com chuva ou tempestade; *Sem fonte de água próxima* (Pressão Abissal) quando há cenário e nem água nem chuva; *Em contato com água natural* (Revitalização das Marés) com água; *Ambiente completamente seco* (Cólera dos Sete Mares) com ambiente seco. Com o cenário vazio tudo continua manual, como antes.
+- **Sem lista gigante.** A primeira cena (a **cena geral**) é implícita: quem não foi movido para outra cena está nela, então ela nunca guarda uma lista de fichas. Só ficam gravadas as fichas que o narrador *tirou* da cena geral. Cada cena mostra só uma contagem ("👥 12 fichas") e, nas cenas extras, chips com os nomes (10 por vez, com "+N" para ver o resto).
+- **Escolher fichas (em lote).** Em cada cena, o botão "👥 Escolher fichas" abre um seletor com **busca por nome**, caixas de marcação, "marcar visíveis" / "limpar visíveis" e o resumo do que vai mudar (+entram / −saem). Mostra 150 por vez (a busca encontra as outras) e grava tudo numa só vez ao clicar em **Aplicar**. Quem sai volta para a cena geral.
+- **Direto na ficha.** Com mais de uma cena, cada ficha ganha a etiqueta "📍 nome da cena" no cabeçalho. Para o narrador ela é clicável e abre um menu rápido para trocar a ficha de cena em um toque. Nos chips da cena, o **×** tira a ficha de lá.
+- **Ver fichas por cena.** Abas "Todas · Acampamento · Floresta…" (com a contagem de cada uma) filtram a lista de fichas da campanha; funcionam junto com a busca por nome. Excluir uma cena devolve as fichas à cena geral.
+- **Etiquetas**: 🌊 Perto de água · 🌧️ Chovendo · ⛈️ Tempestade · 🌑 Sombras · 🌿 Vegetação · 🏜️ Ambiente seco · ☀️ Sol forte · 🌙 Noite · 🔥 Fogo por perto · 🏢 Superfície artificial.
+- **Opções preenchidas sozinhas** na janela de uso, com a marca "cenário" (dá para desmarcar na mão): *Alvo úmido* (Descarga Elétrica) com chuva ou tempestade; *Sem fonte de água próxima* (Pressão Abissal) quando há cenário e nem água nem chuva; *Em contato com água natural* (Revitalização das Marés) com água; *Ambiente completamente seco* (Cólera dos Sete Mares) com ambiente seco. Valem para a cena **da ficha que usa o poder**.
 - **Avisos de requisito** (não bloqueiam; o narrador decide): Manto da Escuridão pede sombras; Essência Revigorante e Despertar da Mãe-Terra pedem vegetação; Raízes Aprisionadoras, Despertar da Mãe-Terra e Semente da Renovação não combinam com superfície artificial.
-- **Clima na tela**: chuva e tempestade (riscos de chuva), noite (tom azul), sol (luz quente) e sombras (bordas escuras) ficam sutis, abaixo da vinheta. Cada pessoa desliga com a caixa "clima na tela"; respeita "movimento reduzido".
-- As regras de cada poder ficam em `olympus-data.js` (`opt.auto`, `need`, `not`), fáceis de ampliar. A lógica está em `scene.js`.
+- **Clima na tela**: chuva e tempestade (riscos de chuva), noite (tom azul), sol (luz quente) e sombras (bordas escuras) ficam sutis dentro de cada ficha, de acordo com a cena dela. Cada pessoa desliga com a caixa "efeitos visuais de fundo"; respeita "movimento reduzido".
+- Os dados de cena ficam no documento da campanha em `scenes: [{ id, name, tags, characterIds }]`. A lógica está em `scene.js`; as regras de cada poder em `olympus-data.js` (`opt.auto`, `need`, `not`).
+
+**Itens prontos do Percy Jackson**
+
+No modal "adicionar item" (só o narrador adiciona), o seletor **item pronto** lista 64 itens do universo, agrupados e marcados por raridade (▫️ comum · 🔷 raro · 🌟 lendário). Ao escolher um, nome, descrição e todos os números já vêm configurados e uma prévia mostra dado, absorção, cargas e o valor sugerido em dracmas de ouro. A lista fica em `percy-items.js` (cada item é um objeto simples, fácil de editar ou ampliar).
+
+- ⚔️ **Armas corpo a corpo (13)**: espadas, adagas, kopis, dory, labrys, clava, cestus, tridente, a Espada-Caneta e a Lâmina de Ferro Estígio. Dado de dano de 1d8 a 4d8, atributo do ataque e chance de sangramento próprios (corpo a corpo soma a Força; 20 natural dobra).
+- 🏹 **À distância (6)**: arcos, besta, azagaias, facas de arremesso e funda. As que têm munição **gastam 1 por ataque**; o narrador repõe com "↻ repor munição". Crítico triplica.
+- 🛡️ **Armaduras (7)** e 🔰 **escudos (6)**: absorvem de 2 a 12 por golpe e têm durabilidade (quebram ao chegar a zero; o narrador repara). Uma armadura e um escudo por ficha; o item novo já sai equipado se o espaço estiver livre.
+- 💉 **Curas (6)**: atadura, kit de primeiros socorros, ambrosia, néctar, elixir de Asclépio e lágrima de fênix. Cada uma cura **a própria porcentagem** (10% a 65%) e estanca sangramento; sem porcentagem própria vale a cura padrão da campanha.
+- 🧪 **Consumíveis de combate (4)**: Fogo Grego (dano em área + queimadura), bomba de fumaça, pó do sono e vinho sagrado. Uso único: gastam 1 unidade.
+- ✨ **Objetos mágicos (16)**: sandálias aladas, boné da invisibilidade, fio de Ariadne, Velo de Ouro, cornucópia, lira curativa, odre dos ventos, caduceu, varinha de Circe, tirso, flauta de Pã, pérola, amuleto de Hécate, colar de Harmonia, cinto de Hipólita e lanterna de Hefesto. Agora um objeto mágico pode **curar** (dado de cura em aliados), dar **bônus ou barreira** em você ou nos aliados, aplicar **penalidades ou perda de ação** nos inimigos e causar dano. Os poderosos têm **cargas** (🔋 2/2): cada uso gasta 1 e o narrador devolve com "↻ recarregar"; os de uso único somem ao usar.
+- 🎒 **Equipamentos (6)**: mochilas que aumentam a capacidade de carga sem ocupar espaço (limite do D20), corda, ferramentas, mapa e colar de contas.
+
+Itens com efeito usam as mesmas regras dos poderes: o jogador escolhe os alvos, o site rola ataque e defesa automaticamente, aplica os efeitos e narra no histórico. Campos novos do item (`healPct`, `mg.heal`, `mg.self/ally/foe`, `mg.charges`, `mg.consume`) estão descritos no topo de `percy-items.js`. As regras do Firestore não mudam.
 
 **Bestiário (monstros do narrador)**
 
@@ -495,7 +513,7 @@ Seção própria no fim da página da campanha, só existe com o sistema Percy J
 - Recargas em minutos têm contagem regressiva; "1x por combate" e "1x por dia" ficam marcados como usados até o dono ou o narrador clicar em ↺. O narrador tem "recarregar tudo" em *Controles do narrador*.
 - **Ataques entre fichas**: se você tem permissão na ficha-alvo (é o narrador ou o dono), o efeito é aplicado na hora. Se não, vai para a **fila de hits** (regra do Firestore acima) e é aplicado por quem tiver permissão assim que abrir a campanha.
 
-**Arquivos**: `olympus-data.js` (os 16 deuses, 48 poderes e 48 presentes, extraídos do PDF), `percy-engine.js` (regras puras, testáveis fora do navegador), `percy.js` (interface e integração) e `percy-fx.js` (efeitos de tela; os sons ficam em `sound.js`) `olympus-lines.js` (frases de invocação), `bestiary.js` e `bestiary-data.js` (bestiário) e `scene.js` (cenário da cena).
+**Arquivos**: `olympus-data.js` (os 16 deuses, 48 poderes e 48 presentes, extraídos do PDF), `percy-engine.js` (regras puras, testáveis fora do navegador), `percy.js` (interface e integração) e `percy-fx.js` (efeitos de tela; os sons ficam em `sound.js`) `olympus-lines.js` (frases de invocação), `bestiary.js` e `bestiary-data.js` (bestiário), `scene.js` (cenário da cena) e `percy-items.js` (itens prontos).
 
 ## Como funciona a rolagem
 

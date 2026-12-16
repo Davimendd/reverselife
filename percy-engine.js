@@ -422,6 +422,21 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
   return out;
 }
 
+// ação de um objeto mágico a partir dos campos de "mg": dano, cura, efeitos em si/aliados/inimigos, consumo
+export function magicAct(it){
+  const mg = it.mg || {};
+  const act = { id: "use", l: `Usar ${it.name}`, t: mg.attr || undefined };
+  if (mg.dmg) { act.dmg = mg.dmg; act.foe = mg.foes || 1; }
+  if (mg.foe && mg.foe.length) { act.foe = mg.foes || 1; act.ap = mg.foe; }
+  if (mg.heal || (mg.ally && mg.ally.length)) { act.ally = mg.allies || 1; act.self = 1; }
+  if (mg.heal) act.heal = mg.heal;
+  if (mg.ally && mg.ally.length) act.apAlly = mg.ally;
+  if (mg.self && mg.self.length) act.apSelf = mg.self;
+  if (mg.consume) act.consumeItem = true;
+  act.note = !(act.dmg || act.heal || act.foe || act.ally || act.apSelf);
+  return act;
+}
+
 // ---------- texto auxiliar ----------
 export function cdLabel(act){
   if (typeof act.cd === "number") return act.cd >= 60 ? `${act.cd / 60} h` : `${act.cd} min`;

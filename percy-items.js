@@ -1,0 +1,271 @@
+// ============================================================
+// REVERSE LIFE — catálogo de itens prontos do sistema Percy Jackson
+// Cada entrada vira um item de inventário já configurado:
+//   atk  → arma     { attr, dmg, range, bleed, ammo }    (corpo a corpo soma Força; 20 natural ×2, à distância ×3)
+//   def  → armadura/escudo { absorb por golpe, hp = durabilidade }
+//   mg   → objeto usável { text, attr?, dmg?, heal?, self/ally/foe: [efeitos], charges?, consume? }
+//   healPct → item de cura: reduz esse % de dano (se faltar, vale a cura padrão da campanha)
+// tier: 1 comum · 2 raro · 3 lendário. price: valor sugerido em dracmas de ouro (só referência para o narrador).
+// Efeitos (E): l rótulo · m {atributo|ataque: ±n} · min minutos · acts ações · hits golpes · absorb barreira · dr redução por golpe · bad · blockAction · end {dmg}
+// ============================================================
+
+const E = (l, o = {}) => ({ l, ...o });
+const B = (l, m, o = {}) => ({ l, m, ...o });
+
+export const PERCY_GROUPS = [
+  { id: "corpo", label: "⚔️ Armas corpo a corpo" },
+  { id: "distancia", label: "🏹 Armas à distância" },
+  { id: "armadura", label: "🛡️ Armaduras" },
+  { id: "escudo", label: "🔰 Escudos" },
+  { id: "cura", label: "💉 Curas e restauração" },
+  { id: "consumivel", label: "🧪 Consumíveis de combate" },
+  { id: "magico", label: "✨ Objetos mágicos" },
+  { id: "equipamento", label: "🎒 Equipamentos" },
+];
+export const TIER_LABEL = { 1: "comum", 2: "raro", 3: "lendário" };
+export const TIER_ICON = { 1: "▫️", 2: "🔷", 3: "🌟" };
+
+export const PERCY_CATALOG = [
+  // ───────────── armas corpo a corpo ─────────────
+  { key: "espada_treino", group: "corpo", tier: 1, price: 4, name: "Espada de Treino do Acampamento", category: "arma",
+    atk: { attr: "forca", dmg: "1d8", range: "melee", bleed: 10 },
+    desc: "Aço comum, sem bênção. Boa para aprender, fraca contra monstros de verdade." },
+  { key: "lanca_treino", group: "corpo", tier: 1, price: 4, name: "Lança de Treino", category: "arma",
+    atk: { attr: "forca", dmg: "1d10", range: "melee", bleed: 5 },
+    desc: "Haste de freixo com ponta de aço. Alcance longo e sangramento baixo." },
+  { key: "xifos", group: "corpo", tier: 2, price: 18, name: "Xifos de Bronze Celestial", category: "arma",
+    atk: { attr: "forca", dmg: "2d8", range: "melee", bleed: 25 },
+    desc: "Espada curta de dois gumes. O bronze celestial fere monstros e semideuses; mortais comuns saem ilesos." },
+  { key: "espada_longa_bc", group: "corpo", tier: 2, price: 30, name: "Espada Longa de Bronze Celestial", category: "arma",
+    atk: { attr: "forca", dmg: "3d8", range: "melee", bleed: 30 },
+    desc: "Lâmina pesada e equilibrada, a favorita dos veteranos do acampamento." },
+  { key: "adaga_bc", group: "corpo", tier: 2, price: 14, name: "Adaga de Bronze Celestial", category: "arma",
+    atk: { attr: "agilidade", dmg: "2d6", range: "melee", bleed: 20 },
+    desc: "Rápida e discreta. Ataca com Agilidade, ótima para quem prefere golpes precisos." },
+  { key: "kopis", group: "corpo", tier: 2, price: 22, name: "Kopis", category: "arma",
+    atk: { attr: "agilidade", dmg: "2d10", range: "melee", bleed: 30 },
+    desc: "Lâmina curva que corta em arco: golpes velozes e feridas abertas." },
+  { key: "dory", group: "corpo", tier: 2, price: 24, name: "Dory (Lança de Bronze Celestial)", category: "arma",
+    atk: { attr: "forca", dmg: "2d12", range: "melee", bleed: 10 },
+    desc: "Lança de guerra hoplita. Dano alto e alcance, mas fura mais do que corta (pouco sangramento)." },
+  { key: "labrys", group: "corpo", tier: 2, price: 32, name: "Labrys (Machado Duplo)", category: "arma",
+    atk: { attr: "forca", dmg: "3d8", range: "melee", bleed: 35 },
+    desc: "Duas lâminas, duas mãos. Abre ferimentos profundos." },
+  { key: "clava_bronze", group: "corpo", tier: 1, price: 8, name: "Clava de Bronze", category: "arma",
+    atk: { attr: "forca", dmg: "1d12", range: "melee", bleed: 0 },
+    desc: "Esmaga em vez de cortar: nunca causa sangramento." },
+  { key: "cestus", group: "corpo", tier: 1, price: 9, name: "Cestus de Bronze", category: "arma",
+    atk: { attr: "forca", dmg: "1d10", range: "melee", bleed: 0 },
+    desc: "Luvas reforçadas de pugilista. Soco com dado de arma." },
+  { key: "tridente_guerra", group: "corpo", tier: 2, price: 34, name: "Tridente de Guerra", category: "arma",
+    atk: { attr: "forca", dmg: "4d6", range: "melee", bleed: 25 },
+    desc: "Três pontas de bronze celestial. Letal e difícil de manejar." },
+  { key: "espada_caneta", group: "corpo", tier: 3, price: 120, name: "Espada-Caneta de Bronze Celestial", category: "arma",
+    atk: { attr: "forca", dmg: "3d10", range: "melee", bleed: 30 },
+    desc: "Parece uma caneta esferográfica; ao destampar vira espada. Sempre volta ao bolso de quem a possui." },
+  { key: "lamina_estigia", group: "corpo", tier: 3, price: 150, name: "Lâmina de Ferro Estígio", category: "arma",
+    atk: { attr: "forca", dmg: "4d8", range: "melee", bleed: 35 },
+    desc: "Forjada no Mundo Inferior. Fere deuses menores e tudo que respira; só um semideus a empunha sem sofrer." },
+
+  // ───────────── armas à distância ─────────────
+  { key: "arco_composto", group: "distancia", tier: 2, price: 20, name: "Arco Composto (10 flechas)", category: "arma",
+    atk: { attr: "agilidade", dmg: "2d10", range: "ranged", bleed: 20, ammo: 10, ammoMax: 10 },
+    desc: "Arco do Chalé de Apolo. Cada ataque gasta 1 flecha; o narrador repõe a munição." },
+  { key: "arco_caca", group: "distancia", tier: 1, price: 10, name: "Arco de Caça (6 flechas)", category: "arma",
+    atk: { attr: "agilidade", dmg: "1d12", range: "ranged", bleed: 15, ammo: 6, ammoMax: 6 },
+    desc: "Arco simples de madeira, bom para quem está começando." },
+  { key: "besta_bronze", group: "distancia", tier: 2, price: 26, name: "Besta de Bronze (6 virotes)", category: "arma",
+    atk: { attr: "agilidade", dmg: "3d10", range: "ranged", bleed: 25, ammo: 6, ammoMax: 6 },
+    desc: "Virotes de ponta celestial. Cada ataque gasta 1 virote." },
+  { key: "azagaias", group: "distancia", tier: 1, price: 9, name: "Azagaias (3 lanças de arremesso)", category: "arma",
+    atk: { attr: "forca", dmg: "3d6", range: "ranged", bleed: 20, ammo: 3, ammoMax: 3 },
+    desc: "Lanças curtas de arremesso. Cada ataque gasta 1; depois é preciso recuperá-las." },
+  { key: "facas_bronze", group: "distancia", tier: 1, price: 10, name: "Facas de Arremesso de Bronze (4)", category: "arma",
+    atk: { attr: "agilidade", dmg: "2d6", range: "ranged", bleed: 15, ammo: 4, ammoMax: 4 },
+    desc: "Quatro facas balanceadas. Cada ataque gasta 1." },
+  { key: "funda", group: "distancia", tier: 1, price: 2, name: "Funda e Pedras", category: "arma",
+    atk: { attr: "agilidade", dmg: "1d8", range: "ranged", bleed: 0 },
+    desc: "Barata, silenciosa e sem fim: pedras sempre se acham." },
+
+  // ───────────── armaduras ─────────────
+  { key: "colete_kevlar", group: "armadura", tier: 1, price: 12, name: "Colete Balístico", category: "armadura",
+    def: { absorb: 4, hp: 24 }, desc: "Equipamento mortal moderno. Absorve 4 por golpe (durabilidade 24)." },
+  { key: "couro_fervido", group: "armadura", tier: 1, price: 8, name: "Peitoral de Couro Fervido", category: "armadura",
+    def: { absorb: 2, hp: 16 }, desc: "Armadura leve do acampamento. Absorve 2 por golpe (durabilidade 16)." },
+  { key: "peitoral_bronze", group: "armadura", tier: 1, price: 20, name: "Peitoral de Bronze (Thorax)", category: "armadura",
+    def: { absorb: 5, hp: 30 }, desc: "Couraça grega clássica. Absorve 5 por golpe (durabilidade 30)." },
+  { key: "hoplita_completa", group: "armadura", tier: 2, price: 45, name: "Armadura Hoplita Completa", category: "armadura",
+    def: { absorb: 7, hp: 40 }, desc: "Elmo, peitoral e grevas de bronze. Absorve 7 por golpe (durabilidade 40)." },
+  { key: "couraca_bc", group: "armadura", tier: 2, price: 60, name: "Couraça de Bronze Celestial", category: "armadura",
+    def: { absorb: 8, hp: 45 }, desc: "Leve para o que protege. Absorve 8 por golpe (durabilidade 45)." },
+  { key: "escamas_drakon", group: "armadura", tier: 2, price: 75, name: "Armadura de Escamas de Drakon", category: "armadura",
+    def: { absorb: 9, hp: 55 }, desc: "Feita da pele de um drakon. Absorve 9 por golpe (durabilidade 55)." },
+  { key: "pele_leao", group: "armadura", tier: 3, price: 200, name: "Pele do Leão de Nemeia", category: "armadura",
+    def: { absorb: 11, hp: 70 }, desc: "Nenhuma lâmina comum a perfura. Absorve 11 por golpe (durabilidade 70)." },
+
+  // ───────────── escudos ─────────────
+  { key: "escudo_madeira", group: "escudo", tier: 1, price: 5, name: "Escudo de Madeira", category: "escudo",
+    def: { absorb: 4, hp: 20 }, desc: "Absorve 4 por golpe (durabilidade 20)." },
+  { key: "aspis_bronze", group: "escudo", tier: 1, price: 18, name: "Aspis de Bronze", category: "escudo",
+    def: { absorb: 6, hp: 36 }, desc: "Escudo redondo hoplita. Absorve 6 por golpe (durabilidade 36)." },
+  { key: "escudo_bc", group: "escudo", tier: 2, price: 40, name: "Escudo de Bronze Celestial", category: "escudo",
+    def: { absorb: 7, hp: 44 }, desc: "Polido como espelho, resiste a garras e presas. Absorve 7 por golpe (durabilidade 44)." },
+  { key: "escudo_pulso", group: "escudo", tier: 2, price: 55, name: "Escudo de Pulso (engenhoca de Hefesto)", category: "escudo",
+    def: { absorb: 6, hp: 40 }, desc: "Dobra-se num relógio de pulso e abre num toque. Absorve 6 por golpe (durabilidade 40)." },
+  { key: "escudo_espelhado", group: "escudo", tier: 2, price: 38, name: "Escudo Espelhado", category: "escudo",
+    def: { absorb: 5, hp: 30 }, desc: "Superfície espelhada: permite encarar uma górgona pelo reflexo. Absorve 5 por golpe (durabilidade 30)." },
+  { key: "egide", group: "escudo", tier: 3, price: 250, name: "Égide", category: "escudo",
+    def: { absorb: 12, hp: 80 }, desc: "O escudo de Atena, com a face da Medusa gravada. Absorve 12 por golpe (durabilidade 80). Monstros fracos hesitam diante dele." },
+
+  // ───────────── curas ─────────────
+  { key: "atadura", group: "cura", tier: 1, price: 3, name: "Atadura de Linho", category: "cura", healPct: 10,
+    desc: "Cura 10% de dano e estanca sangramento." },
+  { key: "kit_socorros", group: "cura", tier: 1, price: 8, name: "Kit de Primeiros Socorros", category: "cura", healPct: 20,
+    desc: "Cura 20% de dano e estanca sangramento." },
+  { key: "ambrosia", group: "cura", tier: 2, price: 15, name: "Ambrosia (quadradinho)", category: "cura", healPct: 30,
+    desc: "Comida dos deuses com gosto da sua lembrança favorita. Cura 30% de dano. Em excesso, o semideus esquenta demais: o narrador decide." },
+  { key: "nectar", group: "cura", tier: 2, price: 15, name: "Néctar dos Deuses (garrafa)", category: "cura", healPct: 25,
+    desc: "Bebida quente que cura 25% de dano. Em excesso, queima de dentro para fora." },
+  { key: "elixir_asclepio", group: "cura", tier: 3, price: 90, name: "Elixir de Asclépio", category: "cura", healPct: 50,
+    desc: "Cura 50% de dano. Preparado com o sangue de uma górgona do lado do bem." },
+  { key: "lagrima_fenix", group: "cura", tier: 3, price: 140, name: "Lágrima de Fênix", category: "cura", healPct: 65,
+    desc: "Cura 65% de dano e estanca qualquer sangramento." },
+
+  // ───────────── consumíveis de combate ─────────────
+  { key: "fogo_grego", group: "consumivel", tier: 2, price: 25, name: "Fogo Grego (frasco)", category: "magico",
+    mg: { text: "arremesse: 3d8 de fogo em até 3 alvos e deixa em chamas", attr: "agilidade", dmg: "3d8", foes: 3, consume: true,
+      foe: [E("Em chamas (fim: -5 de dano)", { min: 3, bad: 1, end: { dmg: 5 } })] },
+    desc: "Chama verde que não apaga com água. Consome o frasco." },
+  { key: "bomba_fumaca", group: "consumivel", tier: 1, price: 6, name: "Bomba de Fumaça de Hécate", category: "magico",
+    mg: { text: "fumaça densa: você e até 3 aliados ganham +3 Agilidade por 10 min", allies: 4, consume: true,
+      ally: [B("Oculto pela fumaça (+3 Agilidade)", { agilidade: 3 }, { min: 10 })] },
+    desc: "Névoa mágica que esconde o grupo. Consome o item." },
+  { key: "po_sono", group: "consumivel", tier: 2, price: 22, name: "Pó do Sono de Hipnos", category: "magico",
+    mg: { text: "sopro de sono: 1 alvo perde a próxima ação", attr: "agilidade", foes: 1, consume: true,
+      foe: [E("Adormecido (perde a próxima ação)", { acts: 1, blockAction: true, bad: 1 })] },
+    desc: "Um punhado de areia dos sonhos. Consome o item." },
+  { key: "vinho_dionisio", group: "consumivel", tier: 1, price: 7, name: "Cálice de Vinho Sagrado", category: "magico",
+    mg: { text: "coragem de bêbado: +3 Força e Carisma, -2 Intelecto por 15 min", consume: true,
+      self: [B("Coragem divina (+3 Força/Carisma, -2 Intelecto)", { forca: 3, carisma: 3, intelecto: -2 }, { min: 15 })] },
+    desc: "Servido pelo Chalé de Dionísio. Consome o item." },
+
+  // ───────────── objetos mágicos ─────────────
+  { key: "sandalias_aladas", group: "magico", tier: 2, price: 80, name: "Sandálias Aladas de Hermes", category: "magico",
+    mg: { text: "pés alados: +4 Agilidade por 20 min", charges: 2, chargesMax: 2,
+      self: [B("Pés alados (+4 Agilidade)", { agilidade: 4 }, { min: 20 })] },
+    desc: "Sandálias com asas minúsculas que batem sozinhas. 2 cargas; o narrador recarrega." },
+  { key: "bone_invisibilidade", group: "magico", tier: 3, price: 160, name: "Boné da Invisibilidade", category: "magico",
+    mg: { text: "invisível: +5 Agilidade nas próximas 3 ações", charges: 1, chargesMax: 1,
+      self: [B("Invisível (+5 Agilidade)", { agilidade: 5 }, { acts: 3, min: 30 })] },
+    desc: "Quem o veste desaparece da vista de mortais e monstros. 1 carga; o narrador recarrega." },
+  { key: "fio_ariadne", group: "magico", tier: 2, price: 50, name: "Fio de Ariadne", category: "magico",
+    mg: { text: "até 4 aliados ganham +3 Intelecto por 60 min (labirintos e rastros)", allies: 4, charges: 2, chargesMax: 2,
+      ally: [B("Guiado pelo fio (+3 Intelecto)", { intelecto: 3 }, { min: 60 })] },
+    desc: "Novelo que nunca acaba e sempre aponta a saída. 2 cargas; o narrador recarrega." },
+  { key: "velo_ouro", group: "magico", tier: 3, price: 220, name: "Velo de Ouro", category: "magico",
+    mg: { text: "cura 3d8 de dano em até 3 aliados", heal: "3d8", allies: 3, charges: 1, chargesMax: 1 },
+    desc: "A lã que cura qualquer ferida. 1 carga; o narrador recarrega." },
+  { key: "cornucopia", group: "magico", tier: 2, price: 60, name: "Cornucópia Menor", category: "magico",
+    mg: { text: "frutas curativas: 1d8 de cura em até 4 aliados", heal: "1d8", allies: 4, charges: 3, chargesMax: 3 },
+    desc: "Chifre que nunca esvazia. 3 cargas; o narrador recarrega." },
+  { key: "lira_curativa", group: "magico", tier: 2, price: 70, name: "Lira Curativa de Apolo", category: "magico",
+    mg: { text: "canção: 1d6 de cura em até 4 aliados (inclusive você)", heal: "1d6", allies: 4, charges: 2, chargesMax: 2 },
+    desc: "Cordas de ouro que acalmam o corpo. 2 cargas; o narrador recarrega." },
+  { key: "odre_ventos", group: "magico", tier: 2, price: 75, name: "Odre dos Ventos de Éolo", category: "magico",
+    mg: { text: "rajada: 2d6 em até 3 alvos e perdem a próxima ação", attr: "agilidade", dmg: "2d6", foes: 3, charges: 2, chargesMax: 2,
+      foe: [E("Derrubado pelo vento (perde a próxima ação)", { acts: 1, blockAction: true, bad: 1 })] },
+    desc: "Couro cheio de tempestade. 2 cargas; o narrador recarrega." },
+  { key: "caduceu", group: "magico", tier: 3, price: 170, name: "Caduceu de Hermes", category: "magico",
+    mg: { text: "adormece 1 alvo (perde a próxima ação)", attr: "carisma", foes: 1, charges: 2, chargesMax: 2,
+      foe: [E("Adormecido pelo Caduceu (perde a próxima ação)", { acts: 1, blockAction: true, bad: 1 })] },
+    desc: "Cajado com duas serpentes que sussurram sono. 2 cargas; o narrador recarrega." },
+  { key: "varinha_circe", group: "magico", tier: 3, price: 190, name: "Varinha de Circe", category: "magico",
+    mg: { text: "transforma 1 alvo em porco (perde a próxima ação)", attr: "intelecto", foes: 1, charges: 1, chargesMax: 1,
+      foe: [E("Transformado em porco (perde a próxima ação)", { acts: 1, blockAction: true, bad: 1 })] },
+    desc: "Ninguém resiste a um bom porco de estimação. 1 carga; o narrador recarrega." },
+  { key: "tirso_dionisio", group: "magico", tier: 2, price: 65, name: "Tirso de Dionísio", category: "magico",
+    mg: { text: "enlouquece até 2 alvos (-3 Intelecto por 10 min)", attr: "carisma", foes: 2, charges: 2, chargesMax: 2,
+      foe: [B("Enlouquecido (-3 Intelecto)", { intelecto: -3 }, { min: 10, bad: 1 })] },
+    desc: "Cajado de pinha coberto de hera. 2 cargas; o narrador recarrega." },
+  { key: "flauta_pa", group: "magico", tier: 2, price: 55, name: "Flauta de Pã", category: "magico",
+    mg: { text: "pânico: até 3 alvos com -2 Agilidade e -2 no ataque por 5 min", attr: "carisma", foes: 3, charges: 2, chargesMax: 2,
+      foe: [B("Em pânico (-2 Agilidade, -2 ataque)", { agilidade: -2, ataque: -2 }, { min: 5, bad: 1 })] },
+    desc: "Uma melodia selvagem que faz qualquer um correr. 2 cargas; o narrador recarrega." },
+  { key: "perola_protecao", group: "magico", tier: 2, price: 45, name: "Pérola de Poseidon", category: "magico",
+    mg: { text: "bolha protetora: barreira que absorve 20 de dano por 30 min", consume: true,
+      self: [E("Bolha da pérola (barreira 20)", { absorb: 20, min: 30 })] },
+    desc: "Esmaga-se no chão e envolve quem estiver perto numa bolha de ar. Consome o item." },
+  { key: "amuleto_hecate", group: "magico", tier: 2, price: 58, name: "Amuleto de Hécate", category: "magico",
+    mg: { text: "proteção: -3 em cada um dos próximos 5 golpes recebidos", charges: 2, chargesMax: 2,
+      self: [E("Proteção de Hécate (-3 por golpe, 5 golpes)", { dr: 3, hits: 5 })] },
+    desc: "Pingente com três tochas gravadas. 2 cargas; o narrador recarrega." },
+  { key: "colar_harmonia", group: "magico", tier: 2, price: 48, name: "Colar de Harmonia", category: "magico",
+    mg: { text: "1 aliado (ou você) ganha +3 Carisma por 60 min", allies: 1, charges: 2, chargesMax: 2,
+      ally: [B("Encantador (+3 Carisma)", { carisma: 3 }, { min: 60 })] },
+    desc: "Ouro e ametista que deixam o usuário irresistível. 2 cargas; o narrador recarrega." },
+  { key: "cinto_hipolita", group: "magico", tier: 3, price: 180, name: "Cinto de Hipólita", category: "magico",
+    mg: { text: "força amazona: +4 Força e +1d6 de dano corpo a corpo por 20 min", charges: 1, chargesMax: 1,
+      self: [B("Força amazona (+4 Força, +1d6 corpo a corpo)", { forca: 4 }, { min: 20, dmgBonus: { melee: "1d6" } })] },
+    desc: "O cinto da rainha das amazonas. 1 carga; o narrador recarrega." },
+  { key: "lanterna_hefesto", group: "magico", tier: 1, price: 30, name: "Lanterna de Hefesto", category: "magico",
+    mg: { text: "luz firme: +2 Intelecto por 60 min no escuro", charges: 2, chargesMax: 2,
+      self: [B("Visão clara (+2 Intelecto)", { intelecto: 2 }, { min: 60 })] },
+    desc: "Lampião de bronze com chama que não apaga. 2 cargas; o narrador recarrega." },
+
+  // ───────────── equipamentos ─────────────
+  { key: "mochila_acampamento", group: "equipamento", tier: 1, price: 6, name: "Mochila do Acampamento", category: "equipamento",
+    unique: true, noSlot: true, capBonus: 4, desc: "Vestida, não ocupa espaço e dá +4 de capacidade de carga." },
+  { key: "bolsa_viagem", group: "equipamento", tier: 2, price: 28, name: "Bolsa Encantada de Viagem", category: "equipamento",
+    unique: true, noSlot: true, capBonus: 8, desc: "Maior por dentro. Vestida, não ocupa espaço e dá +8 de capacidade de carga." },
+  { key: "corda_seda", group: "equipamento", tier: 1, price: 4, name: "Corda de Seda (15 m)", category: "equipamento",
+    desc: "Leve e forte. Use para escalar, amarrar ou atravessar vãos." },
+  { key: "colar_contas", group: "equipamento", tier: 1, price: 0, name: "Colar de Contas do Acampamento", category: "equipamento",
+    desc: "Uma conta por verão sobrevivido. Prova que você é do acampamento." },
+  { key: "ferramentas_hefesto", group: "equipamento", tier: 1, price: 15, name: "Kit de Ferramentas de Hefesto", category: "equipamento",
+    desc: "Chaves, solda e engrenagens. Quem tem Intelecto alto pode consertar engenhocas." },
+  { key: "pergaminho_mapa", group: "equipamento", tier: 1, price: 5, name: "Mapa do Acampamento Meio-Sangue", category: "equipamento",
+    desc: "Pergaminho com trilhas, chalés e áreas proibidas." },
+];
+
+export const PERCY_BY_KEY = Object.fromEntries(PERCY_CATALOG.map((c) => [c.key, c]));
+const iid = () => `i_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+export function percyItemInfo(key){
+  const c = PERCY_BY_KEY[key];
+  return c ? { name: c.name, desc: c.desc, category: c.category, tier: c.tier, price: c.price } : { name: "", desc: "", category: "equipamento", tier: 1, price: 0 };
+}
+
+// cria o item de inventário já configurado a partir do catálogo
+export function buildPercyItem(key, quantity = 1){
+  const c = PERCY_BY_KEY[key];
+  if (!c) return null;
+  const it = { id: iid(), key: c.key, name: c.name, description: c.desc, category: c.category, quantity };
+  if (c.atk) it.atk = { ...c.atk };
+  if (c.def) it.def = { absorb: c.def.absorb, hp: c.def.hp, hpMax: c.def.hp, equipped: false, broken: false };
+  if (c.mg) it.mg = clone(c.mg);
+  if (c.healPct) it.healPct = c.healPct;
+  if (c.unique) it.unique = true;
+  if (c.noSlot) it.noSlot = true;
+  if (c.capBonus) it.capBonus = c.capBonus;
+  if (c.tier) it.tier = c.tier;
+  return it;
+}
+
+// só empilha itens iguais e "intactos" (sem arma, defesa nem cargas que variam)
+const stackable = (it) => !it.atk && !it.def && !(it.mg && it.mg.charges != null);
+export function addPercyItem(items, newItem){
+  const list = [...(items || [])];
+  const i = newItem.key && stackable(newItem) ? list.findIndex((x) => x.key === newItem.key && stackable(x)) : -1;
+  if (i >= 0) list[i] = { ...list[i], quantity: (Number(list[i].quantity) || 0) + newItem.quantity };
+  else list.push(newItem);
+  return list;
+}
+
+// <optgroup>s para o seletor de "item pronto"
+export function percyPresetOptions(){
+  return PERCY_GROUPS.map((g) => {
+    const rows = PERCY_CATALOG.filter((c) => c.group === g.id).sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name, "pt-BR"));
+    return rows.length ? `<optgroup label="${g.label}">${rows.map((c) => `<option value="pj:${c.key}">${TIER_ICON[c.tier]} ${c.name}</option>`).join("")}</optgroup>` : "";
+  }).join("");
+}
