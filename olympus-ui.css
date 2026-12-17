@@ -97,3 +97,46 @@
   .hermes-card.tier-3,.hermes-balance b,.divine-mission::before,.divine-celebrate i,.divine-celebrate-sigil{animation:none!important}
   .divine-celebrate i{display:none}
 }
+
+/* ===== poderes e presentes dos semideuses ===== */
+.pz-card{overflow:hidden;isolation:isolate;box-shadow:inset 0 0 34px color-mix(in srgb,var(--god,var(--gold)) 13%,transparent);border-color:color-mix(in srgb,var(--god,var(--gold)) 65%,var(--line))}
+.pz-mark{position:absolute;z-index:-1;right:-8px;top:14px;font-size:104px;line-height:1;opacity:.09;pointer-events:none}
+.pz-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.pz-card:has(.pz-fx[open]) .pz-desc{-webkit-line-clamp:unset;display:block}
+.pz-act-block+.pz-act-block{margin-top:6px}
+.pz-seals{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px;padding:0;list-style:none}
+.pz-seals li{padding:3px 8px;border-radius:20px;border:1px solid color-mix(in srgb,var(--god,var(--gold)) 45%,transparent);background:color-mix(in srgb,var(--god,var(--gold)) 12%,transparent);color:var(--off);font-size:11.5px;white-space:nowrap}
+.pz-pool b{margin-right:6px;font-size:17px;letter-spacing:3px;color:var(--god,var(--gold))}
+
+/* recarga: o botão se enche */
+.pz-section .pz-act{position:relative;overflow:hidden;isolation:isolate}
+.pz-section .pz-act.cooling{opacity:1;color:var(--off);background:transparent;border-color:color-mix(in srgb,var(--god,var(--gold)) 45%,transparent)}
+.pz-section .pz-act.cooling[style]::before{content:"";position:absolute;inset:0;z-index:-1;transform-origin:left;background:color-mix(in srgb,var(--god,var(--gold)) 34%,transparent);animation:pzFill var(--cd-total) linear var(--cd-gone) both}
+.pz-section .pz-act.back{animation:pzBack 1.6s ease-out 2}
+@keyframes pzFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes pzBack{30%{box-shadow:0 0 20px 4px var(--god,var(--gold));filter:brightness(1.35)}}
+
+/* ultimate */
+.pz-card.kind-ultimate{border:4px double var(--god,var(--gold));padding:16px 14px 16px;text-align:center}
+.pz-card.kind-ultimate header{flex-direction:column;align-items:center;gap:2px}
+.pz-card.kind-ultimate .pz-name{font-size:23px}
+.pz-card.kind-ultimate .pz-mark{font-size:160px;right:50%;transform:translateX(50%)}
+.pz-card.kind-ultimate :is(.pz-seals,.pz-act-row){justify-content:center}
+.pz-card.kind-ultimate .pz-act{padding:11px 22px;font-size:15px}
+.pz-card.kind-ultimate.is-ready{animation:pzUlt 3s ease-in-out infinite}
+.pz-card.kind-ultimate.is-spent{filter:saturate(.35) brightness(.75);box-shadow:none}
+@keyframes pzUlt{0%,100%{box-shadow:0 0 8px color-mix(in srgb,var(--god,var(--gold)) 25%,transparent)}50%{box-shadow:0 0 26px color-mix(in srgb,var(--god,var(--gold)) 60%,transparent)}}
+
+/* presente: relíquia no pedestal */
+.pz-card.kind-presente{border-style:solid;text-align:center;padding-top:16px}
+.pz-card.kind-presente header{flex-direction:column;align-items:center;gap:6px}
+.pz-card.kind-presente .pz-name{font-size:20px}
+.pz-card.kind-presente .pz-kind{padding:3px 10px;border:1px solid var(--god,var(--gold));border-radius:20px}
+.pz-card.kind-presente :is(.pz-seals,.pz-act-row){justify-content:center}
+.pz-relic{width:110px;margin:0 auto 10px}
+.pz-relic span{display:block;font-size:46px;line-height:1.2;filter:drop-shadow(0 0 14px var(--god,var(--gold)))}
+.pz-relic::after{content:"";display:block;height:20px;background:linear-gradient(#d8d0c0 0 5px,#8f887a 5px 8px,#b9b1a1 8px);clip-path:polygon(0 0,100% 0,100% 30%,82% 30%,90% 100%,10% 100%,18% 30%,0 30%)}
+
+@media(prefers-reduced-motion:reduce){
+  .pz-section .pz-act.back,.pz-card.kind-ultimate.is-ready{animation:none}
+}

@@ -53,22 +53,61 @@ export function initPercy(c){
 // ============================================================
 const sectionTitle = (ico, text, extra = "") => `<div class="section-title">${icon(ico)}<span>${text}</span>${extra}</div>`;
 
-function entryCard(character, kind, entry, writable, now){
+const DT_ICON = { "arcano": "🔮", "mágico": "🔮", "energia": "💠", "impacto": "💥", "natural": "🌿", "necrótico": "💀", "radiante": "☀️", "elétrico": "⚡", "aquático": "💧", "luminoso": "✨", "psíquico": "🧠", "fogo": "🔥", "ígneo": "🔥", "sombrio": "🌑", "físico": "👊" };
+const wasCooling = new Set();   // recargas vistas na tela, para o botão brilhar quando voltar
+
+function actSeals(entry, act){
+  const out = [], add = (t, title) => out.push(`<li title="${title}">${esc(t)}</li>`);
+  const attr = (k) => ATTRS[k]?.label || ({ forca: "Força", agilidade: "Agilidade", vigor: "Vigor", carisma: "Carisma", intelecto: "Intelecto" })[k] || k;
+  if (act.dmg) add(`⚔ ${act.dmg}`, "dano");
+  if (act.heal || act.healS) add(`✚ ${act.heal || act.healS}`, "cura");
+  if (act.dt) add(`${DT_ICON[act.dt] || "◆"} ${act.dt}`, "tipo de dano");
+  if (act.rs) add(`🛡 ${attr(act.rs.a)} ${act.rs.vs === "c" ? "contra você" : "10+"}`, "teste de resistência");
+  if (act.foe) add(`🎯 ${act.foe} ${act.foe > 1 ? "inimigos" : "inimigo"}`, "alvos");
+  if (act.ally) add(`🤝 ${act.ally} ${act.ally > 1 ? "aliados" : "aliado"}`, "aliados");
+  const cd = entry.pool ? "" : EN.cdLabel(act);
+  if (cd) add(`⏱ ${cd}`, "recarga");
+  return out.length ? `<ul class="pz-seals">${out.join("")}</ul>` : "";
+}
+
+function entryCard(character, kind, entry, writable, now, god){
   const kindLabel = kind === "ultimate" ? "Ultimate" : kind === "presente" ? "Presente divino" : "Poder comum";
+  let anyReady = !entry.acts.length;
   const acts = entry.acts.map((act) => {
     const st = EN.cdState(character, entry, act, now);
-    const cdTxt = EN.cdLabel(act);
+    const key = `${character.id}|${entry.id}|${act.id}`;
     const lock = !writable ? "disabled" : (!st.ready ? "disabled" : "");
-    let status = "";
-    if (!st.ready && st.until) status = `<span class="pz-cd" data-until="${st.until}">${fmtMs(st.until - now)}</span>`;
-    else if (!st.ready && st.manual) status = `<span class="pz-cd manual">${st.label}</span>${writable ? `<button class="btn-mini pz-reset" data-pcd-reset="${entry.id}:${act.id}" title="recarregar">↺</button>` : ""}`;
-    return `<div class="pz-act-row">
-      <button class="pz-act ${st.ready ? "" : "cooling"}" data-pact="${kind}|${entry.id}|${act.id}" ${lock}>${esc(act.l)}${cdTxt && st.ready ? `<small>${cdTxt}</small>` : ""}</button>${status}
-    </div>`;
+    let cls = "", style = "", status = "";
+    if (st.ready){
+      anyReady = true;
+      if (wasCooling.delete(key)) cls = "back";
+    } else {
+      wasCooling.add(key);
+      cls = "cooling";
+      if (st.until){
+        const total = Math.max(st.until - now, (entry.pool ? entry.pool.rec : act.cd) * 60000);
+        style = `style="--cd-total:${total}ms;--cd-gone:${-(total - (st.until - now))}ms"`;
+        status = `<span class="pz-cd" data-until="${st.until}">${fmtMs(st.until - now)}</span>`;
+      } else if (st.manual){
+        status = `<span class="pz-cd manual">${st.label}</span>${writable ? `<button class="btn-mini pz-reset" data-pcd-reset="${entry.id}:${act.id}" title="recarregar">↺</button>` : ""}`;
+      }
+    }
+    return `<div class="pz-act-block">${actSeals(entry, act)}<div class="pz-act-row">
+      <button class="pz-act ${cls}" ${style} data-pact="${kind}|${entry.id}|${act.id}" ${lock}><span>${esc(act.l)}</span></button>${status}
+    </div></div>`;
   }).join("");
-  const pool = entry.pool ? `<span class="pz-pool">${entry.pool.n} cargas · recarrega em ${entry.pool.rec} min</span>` : "";
-  return `<article class="pz-card kind-${kind}">
-    <header><b class="pz-name">${esc(entry.n)}</b><span class="pz-kind">${kindLabel}</span></header>
+  let pool = "";
+  if (entry.pool){
+    const p = (character.cds || {})[`pool:${entry.id}`];
+    const used = !p || (p.readyAt && p.readyAt <= now) ? 0 : p.used;
+    const left = Math.max(0, entry.pool.n - used);
+    pool = `<span class="pz-pool" aria-label="${left} de ${entry.pool.n} cargas"><b aria-hidden="true">${"●".repeat(left)}${"○".repeat(entry.pool.n - left)}</b> recarrega em ${entry.pool.rec} min</span>`;
+  }
+  const relic = kind === "presente" ? `<div class="pz-relic" aria-hidden="true"><span>${god.ico}</span></div>` : "";
+  return `<article class="pz-card kind-${kind} ${anyReady ? "is-ready" : "is-spent"}">
+    <span class="pz-mark" aria-hidden="true">${god.ico}</span>
+    ${relic}
+    <header><b class="pz-name">${esc(entry.n)}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span></header>
     <span class="pz-tags">${esc(entry.tags)}</span>
     <p class="pz-desc">${esc(entry.d)}</p>
     <details class="pz-fx"><summary>ver efeitos</summary><ul>${entry.fx.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>
@@ -110,7 +149,7 @@ export function percySections(character){
       <p class="pz-empty">Esta ficha ainda não tem um parente divino.${ctx.isMine(character) ? " Clique em ✎ no topo da ficha para escolher o seu." : " O dono da ficha precisa escolher um."}</p>
     </section>`;
   }
-  const pre = (kind, entry) => entryCard(character, kind, entry, writable, now);
+  const pre = (kind, entry) => entryCard(character, kind, entry, writable, now, god);
   const gift = god.gifts.find((g) => g.id === character.percy.gift);
   return `
     <section class="sheet-section pz-section">
@@ -122,7 +161,11 @@ export function percySections(character){
     </section>
     <section class="sheet-section pz-section">
       ${sectionTitle("vigor", "poderes")}
-      <div class="pz-cards">${god.powers.map((p) => pre("comum", p)).join("")}${pre("ultimate", god.ult)}</div>
+      <div class="pz-cards">${god.powers.map((p) => pre("comum", p)).join("")}</div>
+    </section>
+    <section class="sheet-section pz-section">
+      ${sectionTitle("vigor", "ultimate")}
+      <div class="pz-cards">${pre("ultimate", god.ult)}</div>
     </section>
     <section class="sheet-section pz-section">
       ${sectionTitle("shield", "presente divino")}
