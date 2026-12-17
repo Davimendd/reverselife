@@ -9,6 +9,7 @@ import { ATTRS, attrValue, D20_TESTS, d20Message, maxDamageOf } from "./rules.js
 import { GODS, GOD_BY_ID, godEntries, giftKey } from "./olympus-data.js";
 import * as EN from "./percy-engine.js";
 import { icon } from "./icons.js";
+import { giftIcon } from "./gift-icons.js";
 import { playFx, fxEnabled, setFxEnabled } from "./percy-fx.js";
 import { autoOpt, actWarnings } from "./scene.js";
 import { isHungerCampaign, coatDice, cutSanity, discardItem, isInsane } from "./hunger-engine.js";
@@ -103,7 +104,7 @@ function entryCard(character, kind, entry, writable, now, god){
     const left = Math.max(0, entry.pool.n - used);
     pool = `<span class="pz-pool" aria-label="${left} de ${entry.pool.n} cargas"><b aria-hidden="true">${"●".repeat(left)}${"○".repeat(entry.pool.n - left)}</b> recarrega em ${entry.pool.rec} min</span>`;
   }
-  const relic = kind === "presente" ? `<div class="pz-relic" aria-hidden="true"><span>${god.ico}</span></div>` : "";
+  const relic = kind === "presente" ? `<div class="pz-relic" aria-hidden="true">${giftIcon(entry.id)}<i></i></div>` : "";
   return `<article class="pz-card kind-${kind} ${anyReady ? "is-ready" : "is-spent"}">
     <span class="pz-mark" aria-hidden="true">${god.ico}</span>
     ${relic}
@@ -464,7 +465,7 @@ export async function openAction(character, kind, entryId, actId){
   else if (act.t) lines.push(`Teste: <b>${attrLabel(act.t)}</b> (${bonus >= 0 ? "+" : ""}${bonus})${disadv ? " — com desvantagem" : ""}`);
   if (insane) lines.push("🌀 INSANO: todos os atributos valem +0 nos testes; ao atacar, 50% de chance de atingir a si mesmo; ao usar item, 50% de chance de perdê-lo.");
   if (act.dmg) lines.push(`Dano: <b>${esc(act.dmg)}</b>${act.melee ? ` + Força (${EN.effAttr(character, "forca", now)})` : ""}${act.dt ? ` ${esc(act.dt)}` : ""} · crítico (20 natural): dano ×${act.ranged ? 3 : 2}`);
-  if (act.heal || act.healS) lines.push(`Cura: <b>${esc(act.healS && !act.heal ? act.healS : act.heal)}</b>`);
+  if (act.heal || act.healS) lines.push(`Cura: <b>${esc(act.healS && !act.heal ? act.healS : act.heal)}</b>${act.healS && !act.heal ? " em você" : ""}`);
   if (act.hg && act.tags && act.tags.length) lines.push(`Bônus de distrito pode somar dano fixo (tags da arma: ${act.tags.map(esc).join(", ")})`);
   if (act.bleed > 0) lines.push(`🩸 Chance de sangramento: <b>${act.bleed}%</b> (20 natural: +15)`);
   if (act.coated) lines.push("🖤 Arma envenenada com Erva Preta: +1 dado de dano neste ataque (efeito de uma vez só)");
@@ -525,7 +526,9 @@ export async function openAction(character, kind, entryId, actId){
     const errEl = m.querySelector("[data-pz-err]");
     const ids = (name) => [...m.querySelectorAll(`input[data-pick="${name}"]:checked`)].map((b) => b.value);
     const foes = ids("foe").map((id) => all.find((c) => c.id === id)).filter(Boolean);
-    const allies = ids("ally").map((id) => chars.find((c) => c.id === id)).filter(Boolean);
+    const selfOnly = act.healS && !act.heal && !act.ally;
+    const allies = selfOnly ? [fresh(character)] : ids("ally").map((id) => chars.find((c) => c.id === id)).filter(Boolean);
+    if (act.needFx && foes.some((f) => !EN.liveFx(fresh(f), Date.now()).some((x) => String(x.l).startsWith(act.needFx)))) { errEl.textContent = "o alvo precisa estar marcado pelo Selo do Trovão."; return; }
     if (autoDodge && !foes.length) { errEl.textContent = "escolha pelo menos um alvo para resolver a defesa automática."; return; }
     if (act.dmg && !foes.length) { errEl.textContent = "escolha pelo menos um alvo para o ataque."; return; }
     if ((act.heal || act.healS) && !allies.length) { errEl.textContent = "escolha quem vai receber a cura."; return; }
@@ -618,8 +621,10 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   // 1) alvos
   for (const t of plan.targets) {
     const target = fresh(t.target);
-    const packet = { dmg: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, stopBleed: !!t.stopBleed, fx: t.fx, src: plan.src, bleed: t.bleed || 0, pierce: !!t.pierce };
-    const hasEffect = packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length;
+    const packet = { dmg: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, stopBleed: !!t.stopBleed, fx: t.fx, src: plan.src, bleed: t.bleed || 0, pierce: !!t.pierce,
+      magic: ["mágico", "arcano", "luminoso", "radiante"].includes(act.dt),
+      used: t.resist && t.resist.opposed && t.resist.attr === "agilidade" ? EN.liveFx(target, now).filter((f) => f.dodge).map((f) => f.id) : [] };
+    const hasEffect = packet.used.length || packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length;
     const bits = [];
     if (t.resist && t.resist.opposed) bits.push(`defesa ${attrLabel(t.resist.attr)}: 1d20 (${t.resist.die}) + ${t.resist.bonus} = ${t.resist.total} vs ataque ${t.resist.need} → <b>${t.hit ? "atingido" : "esquivou"}</b>`);
     else if (t.resist) bits.push(`resistência ${attrLabel(t.resist.attr)}: ${t.resist.total}${t.resist.contest ? ` contra ${t.resist.need - 1}` : ` (precisa ${t.resist.need}+)`} → <b>${t.resisted ? "resistiu" : "falhou"}</b>`);
@@ -639,6 +644,14 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
       delivered_ = delivered;
     } else if (defenseLog) logs.push(defenseLog);
     rows.push(`<div class="pz-line">${header}: ${bits.join(" · ") || "sem efeito"}${status}</div>`);
+    // Égide Tempestuosa: quem acerta corpo a corpo leva o rebote
+    const shield = act.melee && packet.dmg > 0 && target.id !== character.id && EN.liveFx(target, now).find((f) => f.retaliate);
+    if (shield) {
+      const zap = EN.rollDice(shield.retaliate, Math.random).total;
+      const back = await deliver(fresh(character), { dmg: zap, heal: 0, stopBleed: false, fx: [], used: [], magic: true, src: shield.src, bleed: 0, pierce: false }, target, { n: shield.src }, { l: "rebate" });
+      logs.push(back.log);
+      rows.push(`<div class="pz-line fail">⚡ A ${esc(shield.src)} rebateu ${zap} de dano elétrico em você.</div>`);
+    }
     heroT.push({ name: target.fullName, mon: !!target.isMonster, rolled: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, resisted: !!t.resisted, hasDmg: !!t.dmg, fx: t.fx.map((f) => f.l), pierce: !!t.pierce,
       applied: delivered_ ? delivered_.applied : 0, absorbed: delivered_ ? delivered_.absorbed : 0, bled: delivered_ ? delivered_.bled : false, queued: delivered_ ? !!delivered_.queued : false });
   }
@@ -683,8 +696,9 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
 
     // efeitos com "ações" que esta ação usa são gastos antes de entrarem os efeitos novos (os novos não são gastos na mesma ação)
     spendRes = EN.spendFx(data, spendUsage, t0);
-    const fx = spendRes.fx.concat(plan.failed ? [] : selfFx);
-    if ((selfFx.length && !plan.failed) || spendRes.spent.length) patch.fx = fx;
+    const kept = foes.length && (act.dmg || act.ap) ? spendRes.fx.filter((f) => !f.breakOnAttack) : spendRes.fx;
+    const fx = EN.stackFx(kept, plan.failed ? [] : selfFx);
+    if ((selfFx.length && !plan.failed) || spendRes.spent.length || kept.length !== spendRes.fx.length) patch.fx = fx;
     if (cost) {
       const max = maxDamageOf(data), nd = (data.damage || 0) + cost;
       if (nd >= max) { patch.damage = Math.max(0, max - 1); patch.fx = (patch.fx || fx).concat([EN.makeFx({ l: "Inconsciente (custo do poder)", blockAction: true, bad: 1 }, entry.n, t0)]); selfMsg = ` — ficou <b>inconsciente</b> pelo custo`; }
@@ -730,7 +744,7 @@ async function deliver(target, packet, caster, entry, act){
   }
   await ctx.api.createHit(cid, {
     targetId: target.id, targetKind: target.isMonster ? "monster" : "character", targetName: target.fullName, byName: caster.fullName, byHandle: ctx.handle(),
-    src: packet.src, packet: { dmg: packet.dmg, heal: packet.heal, stopBleed: packet.stopBleed, fx: packet.fx, src: packet.src, bleed: packet.bleed || 0, pierce: !!packet.pierce },
+    src: packet.src, packet: { dmg: packet.dmg, heal: packet.heal, stopBleed: packet.stopBleed, fx: packet.fx, src: packet.src, bleed: packet.bleed || 0, pierce: !!packet.pierce, magic: !!packet.magic, used: packet.used || [] },
   });
   return { queued: true, log: `⏳ ${tname} vai sofrer/receber os efeitos de <b>${esc(packet.src)}</b> (de <b>${esc(caster.fullName)}</b>) — aguardando aplicação.` };
 }

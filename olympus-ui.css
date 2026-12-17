@@ -140,3 +140,10 @@
 @media(prefers-reduced-motion:reduce){
   .pz-section .pz-act.back,.pz-card.kind-ultimate.is-ready{animation:none}
 }
+
+/* relíquia apoiada no pedestal */
+.pz-relic{position:relative;width:140px;margin:0 auto 14px;color:color-mix(in srgb,var(--god,var(--gold)) 75%,#fff)}
+.pz-relic::before{content:"";position:absolute;inset:-16px 20px 20px;z-index:-1;background:linear-gradient(transparent,color-mix(in srgb,var(--god,var(--gold)) 30%,transparent));clip-path:polygon(32% 0,68% 0,100% 100%,0 100%)}
+.pz-relic svg{display:block;width:86px;height:86px;margin:0 auto -4px;position:relative;z-index:1;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--god,var(--gold)) 70%,transparent))}
+.pz-relic i{display:block;height:8px;margin:0 18px;border-radius:50%/60%;background:#e6dfd0;box-shadow:inset 0 -2px 3px #8f887a}
+.pz-relic::after{width:auto;height:22px;margin:0 24px;background:repeating-linear-gradient(90deg,#b9b1a1 0 8px,#8f887a 8px 11px);clip-path:polygon(4% 0,96% 0,92% 65%,100% 65%,100% 100%,0 100%,0 65%,8% 65%)}

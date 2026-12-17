@@ -79,7 +79,7 @@ export function usageOf(act){
 }
 
 const spendKeys = (f) => (f.m ? Object.keys(f.m).filter((k) => f.m[k]) : []);
-const autoSpendable = (f) => f.acts != null && !f.tag && !(f.sched && f.sched.length);
+const autoSpendable = (f) => f.acts != null && !f.dodge && !f.tag && !(f.sched && f.sched.length);
 
 // Compatibilidade: fichas com o efeito já ativo antes deste campo existir.
 const LEGACY_ACTION_BLOCKER = /^(?:atordoado|preso em ilusão|petrificado|paralisado(?: de medo)?|adormecido|inconsciente)\b|perde a próxima ação/i;
@@ -145,6 +145,7 @@ export function makeFx(def, src, now = Date.now()){
   if (def.dmgBonus) f.dmgBonus = { ...def.dmgBonus };
   if (def.end) f.end = { ...def.end };
   if (def.blockAction) f.blockAction = true;
+  for (const k of ["retaliate", "only", "dodge", "breakOnAttack"]) if (def[k]) f[k] = def[k];
   if (def.bad) f.bad = 1;
   return f;
 }
@@ -159,6 +160,12 @@ export function pruneFx(char, now = Date.now()){
   });
   const endDmg = gone.reduce((s, f) => s + ((f.until && f.until <= now && f.end && f.end.dmg) || 0), 0);
   return { fx: keep, gone, endDmg, changed: gone.length > 0 };
+}
+
+// reaplicar o mesmo efeito renova em vez de acumular
+export function stackFx(list, added){
+  const same = (a, b) => b.src && !b.tag && !(b.sched && b.sched.length) && a.src === b.src && a.l === b.l;
+  return list.filter((a) => !added.some((b) => same(a, b))).concat(added);
 }
 
 // ---------- recarga ----------
@@ -239,7 +246,7 @@ export function setDefenseEquipped(items = [], itemId, equipped){
 }
 
 // ---------- dano recebido: reduções, barreiras e armaduras ----------
-export function resolveIncoming(char, amount, now = Date.now(), rng = Math.random){
+export function resolveIncoming(char, amount, now = Date.now(), rng = Math.random, magic = false){
   const steps = [];
   let left = Math.max(0, Math.round(amount));
   let fx = (char.fx || []).map((f) => ({ ...f }));
@@ -255,7 +262,7 @@ export function resolveIncoming(char, amount, now = Date.now(), rng = Math.rando
   }
   // 1) redução por golpe (dr)
   fx.forEach((f) => {
-    if (!live(f) || f.dr == null || left <= 0) return;
+    if (!live(f) || f.dr == null || left <= 0 || (f.only === "magico" && !magic)) return;
     const r = typeof f.dr === "number" ? f.dr : rollDice(f.dr, rng).total;
     const cut = Math.min(left, r);
     left -= cut;
@@ -270,7 +277,7 @@ export function resolveIncoming(char, amount, now = Date.now(), rng = Math.rando
     steps.push(`${f.l}: absorveu ${take}`);
   });
   // cada efeito com "hits" conta um golpe sofrido
-  fx.forEach((f) => { if (live(f) && f.hits != null) f.hits -= 1; });
+  fx.forEach((f) => { if (live(f) && f.hits != null && !(f.only === "magico" && !magic)) f.hits -= 1; });
   // 3) armaduras e escudos equipados
   const defenseIds = new Set(activeDefenseItems(items).map((it) => it.id));
   items.forEach((it) => {
@@ -298,7 +305,7 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
   if (packet.dmg > 0) {
     const r = packet.pierce
       ? { final: Math.round(packet.dmg), fx, items: char.items, steps: ["ignora armadura"] }       // ex.: erva preta engolida
-      : resolveIncoming({ ...char, fx }, packet.dmg, now, rng);
+      : resolveIncoming({ ...char, fx }, packet.dmg, now, rng, !!packet.magic);
     fx = r.fx;
     items = r.items;
     steps.push(...r.steps);
@@ -316,7 +323,8 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
   const woke = packet.heal > 0 && fx.some((f) => blocksAction(f) && /^inconsciente\b/i.test(String(f.l || "")));
   if (woke) fx = fx.filter((f) => !(blocksAction(f) && /^inconsciente\b/i.test(String(f.l || ""))));
   if (packet.stopBleed && char.bleeding) patch.bleeding = null;
-  (packet.fx || []).forEach((f) => fx.push(f));
+  fx = stackFx(fx, packet.fx || []);
+  if (packet.used && packet.used.length) fx = fx.filter((f) => !packet.used.includes(f.id));
 
   fx = pruneFx({ fx }, now).fx;
   patch.fx = fx;
