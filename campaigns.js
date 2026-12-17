@@ -349,7 +349,7 @@ async function initFirebaseBackend(){
   };
 
   campaignsAPI.ensureHermesStock = async (campaignId, now, stock) => runTransaction(db, async (tx) => { const ref=doc(db,"campaigns",campaignId),snap=await tx.get(ref); if(!snap.exists()) return null; const old=snap.data().hermesShop; if(old&&old.nextAt>now) return old; const next={...stock,nextAt:now+18000000}; tx.update(ref,{hermesShop:next}); return next; });
-  campaignsAPI.buyHermesItem = async (campaignId,characterId,key,price) => runTransaction(db,async(tx)=>{const cr=doc(db,"campaigns",campaignId),hr=doc(db,"campaigns",campaignId,"characters",characterId),cs=await tx.get(cr),hs=await tx.get(hr);if(!cs.exists()||!hs.exists())throw new Error("SOLD_OUT");const shop=cs.data().hermesShop,offer=shop?.items?.find(x=>x.key===key);if(!offer||offer.sold||offer.price!==price)throw new Error("SOLD_OUT");const ch=hs.data();if((+ch.drachmas||0)<price)throw new Error("NO_DRACHMAS");const item=buildPercyItem(key);if(!item)throw new Error("ITEM_NOT_FOUND");if(item.unique&&(ch.items||[]).some(x=>x.key===key))throw new Error("UNIQUE_ITEM");tx.update(hr,{drachmas:(+ch.drachmas||0)-price,items:addPercyItem(ch.items||[],item)});tx.update(cr,{hermesShop:{...shop,items:shop.items.map(x=>x.key===key?{...x,sold:true,soldTo:characterId}:x)}});return item.name;});  campaignsAPI.patchCampaign = async (campaignId, patch) => {
+  campaignsAPI.buyHermesItem = async (campaignId,characterId,key,price) => runTransaction(db,async(tx)=>{const cr=doc(db,"campaigns",campaignId),hr=doc(db,"campaigns",campaignId,"characters",characterId),cs=await tx.get(cr),hs=await tx.get(hr);if(!cs.exists()||!hs.exists())throw new Error("SOLD_OUT");const shop=cs.data().hermesShop,offerIndex=shop?.items?.findIndex(x=>x.key===key)??-1,offer=offerIndex>=0?shop.items[offerIndex]:null;if(!offer||offer.sold||offer.price!==price)throw new Error("SOLD_OUT");const ch=hs.data();if((+ch.drachmas||0)<price)throw new Error("NO_DRACHMAS");const item=buildPercyItem(key);if(!item)throw new Error("ITEM_NOT_FOUND");if(item.unique&&(ch.items||[]).some(x=>x.key===key))throw new Error("UNIQUE_ITEM");tx.update(hr,{drachmas:(+ch.drachmas||0)-price,items:addPercyItem(ch.items||[],item)});tx.update(cr,{hermesShop:{...shop,lastSale:{key,characterId,price,offerIndex,soldAt:Date.now()},items:shop.items.map(x=>x.key===key?{...x,sold:true,soldTo:characterId}:x)}});return item.name;});  campaignsAPI.patchCampaign = async (campaignId, patch) => {
     await updateDoc(doc(db, "campaigns", campaignId), patch);
   };
   // reivindica um relógio automático da arena (hgAuto = presentes, hgNeeds = fome e sede): numa transação,
@@ -4111,3 +4111,4 @@ initBestiary({
   log: (icon, text) => logEvent(icon, text),
   describeError,
 });
+

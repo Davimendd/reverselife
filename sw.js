@@ -11,7 +11,7 @@
 // a buscarem os arquivos atualizados em vez de usar o cache antigo.
 // ============================================================
 
-const CACHE_NAME = "reverse-life-v59";
+const CACHE_NAME = "reverse-life-v60";
 const FONT_CACHE = "reverse-life-fonts";      // fontes do Google: ficam guardadas para o app abrir bonito offline
 
 const APP_SHELL = [
@@ -130,3 +130,4 @@ self.addEventListener("notificationclick", (event) => {
     })
   );
 });
+

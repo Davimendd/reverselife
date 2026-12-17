@@ -236,7 +236,7 @@ Nenhuma regra nova do Firestore é necessária: tudo reaproveita os documentos d
 - **Editar campanha** (botão ✎ no cabeçalho): nome, descrição e imagem (dá para trocar ou remover). Disponível ao dono **e aos co-narradores**; cada edição entra no histórico.
 - **Excluir campanha** (botão 🗑 no cabeçalho): só o **dono**. Aparece um aviso com a quantidade de fichas/jogadores que serão apagados; confirmando, o site apaga fichas, histórico, bestiário, arena e presentes e por último a campanha. Quem estava com ela aberta volta pra lista com um aviso.
 - **Excluir ficha** (botão 🗑 ao lado do ✎ na ficha): o **dono da ficha** exclui a própria, e o **narrador** (dono ou co-narrador) exclui qualquer ficha da campanha, inclusive de outros usuários. Também pede confirmação e registra no histórico.
-- **Publique as regras novas abaixo** (apagar campanha/ficha, `/presence` e `/campaignStats`). Sem elas o site continua funcionando, mas excluir dá "acesso negado" e os cartões mostram "–" e ninguém aparece online.
+- Publique o conteúdo completo de `firestore.rules` no Firebase Console. O arquivo inclui regras para campanhas, fichas, histórico, missões divinas e compras no Empório de Hermes.
 
 ### Regras do Firestore (arquivo completo)
 
@@ -298,6 +298,63 @@ service cloud.firestore {
         && after.get('postedAt', 0) <= request.time.toMillis() + 120000
         && after.get('nextAt', 0) == after.get('postedAt', 0) + interval * 60000
         && after.get('completed', true) == false;
+    }
+
+    // A nova leva do Empório só pode ser criada no início ou depois de vencer o relógio.
+    function rotateHermesShop() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let before = resource.data.get('hermesShop', {});
+      let after = request.resource.data.get('hermesShop', {});
+      let nextAt = after.get('nextAt', 0);
+      return changed.hasOnly(['hermesShop'])
+        && (!before.keys().hasAny(['nextAt']) || before.get('nextAt', 0) <= request.time.toMillis())
+        && after.keys().hasOnly(['items', 'nextAt'])
+        && after.get('items', []).size() >= 7 && after.get('items', []).size() <= 10
+        && nextAt >= request.time.toMillis() + 18000000 - 120000
+        && nextAt <= request.time.toMillis() + 18000000 + 120000;
+    }
+
+    // A compra deve esgotar uma única oferta e debitar o preço publicado do personagem do comprador.
+    function buyHermesItem(campaignId) {
+      let before = resource.data.get('hermesShop', {});
+      let after = request.resource.data.get('hermesShop', {});
+      let sale = after.get('lastSale', {});
+      let index = sale.get('offerIndex', -1);
+      let beforeItems = before.get('items', []);
+      let afterItems = after.get('items', []);
+      let oldOffer = beforeItems[index];
+      let newOffer = afterItems[index];
+      let key = sale.get('key', '');
+      let price = sale.get('price', 0);
+      let characterId = sale.get('characterId', '');
+      let characterPath = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId);
+      let characterBefore = get(characterPath).data;
+      let characterAfter = getAfter(characterPath).data;
+      return request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hermesShop'])
+        && after.diff(before).affectedKeys().hasOnly(['items', 'lastSale'])
+        && before.get('nextAt', 0) > request.time.toMillis()
+        && after.get('nextAt', 0) == before.get('nextAt', 0)
+        && beforeItems.size() == afterItems.size()
+        && index is int && index >= 0 && index < beforeItems.size()
+        && key is string && key.size() > 0
+        && sale.keys().hasOnly(['key', 'characterId', 'price', 'offerIndex', 'soldAt'])
+        && price is int && price > 0
+        && sale.get('soldAt', 0) >= request.time.toMillis() - 120000
+        && sale.get('soldAt', 0) <= request.time.toMillis() + 120000
+        && oldOffer.get('key', '') == key
+        && oldOffer.get('sold', false) == false
+        && oldOffer.get('price', 0) == price
+        && newOffer.get('key', '') == key
+        && newOffer.get('sold', false) == true
+        && newOffer.get('soldTo', '') == characterId
+        && newOffer.get('price', 0) == price
+        && newOffer.diff(oldOffer).affectedKeys().hasOnly(['sold', 'soldTo'])
+        && afterItems.toSet() == beforeItems.toSet().difference([oldOffer].toSet()).union([newOffer].toSet())
+        && characterBefore.creatorUid == request.auth.uid
+        && characterBefore.get('drachmas', 0) >= price
+        && characterAfter.diff(characterBefore).affectedKeys().hasOnly(['drachmas', 'items'])
+        && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) - price;
     }
 
     // Missão, crédito de dracmas e marcação de conclusão precisam ocorrer na mesma transação.
@@ -367,6 +424,8 @@ service cloud.firestore {
         || onlyTick(campaignId, 'hgNeeds') || onlyTick(campaignId, 'hgAuto')
         || rotateDivineMission()
         || claimDivineMission(campaignId)
+        || rotateHermesShop()
+        || buyHermesItem(campaignId)
       );
       allow delete: if request.auth != null && request.auth.uid == resource.data.get('creatorUid', '');
 
@@ -684,6 +743,7 @@ A **queda automática de fome e sede** e o **sorteio automático de presentes** 
 - O que as regras impedem a um jogador: virar o relógio **antes da hora** (vale o horário do servidor), adiantá-lo ou congelá-lo (o novo horário tem de ser "agora + intervalo"), mudar o intervalo ou desligar o relógio, criar presente fora da virada da rodada, criar dois presentes da mesma rodada, criar item que não está no sorteio ou escondido.
 - O que **não** dá pra impedir só com regras (precisaria de Cloud Functions, que exigem o plano Blaze): um jogador mal-intencionado, mais rápido que o narrador, virar uma rodada de **fome e sede** que já estava vencida e **não aplicar** a queda (a rodada é pulada). Ele só consegue isso quando a hora realmente chegou. Também continua valendo a regra antiga de que qualquer jogador pode escrever fome/sede/dano nas fichas (isso é necessário para os ataques do Jogos Vorazes).
 - Se você trocar os itens do sorteio (`SPONSOR_POOL` em `hunger-data.js`), atualize a lista de `key` em `autoDropOk`.
+
 
 
 
