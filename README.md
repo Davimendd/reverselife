@@ -11,6 +11,7 @@ Site de apoio a mesas de RPG de terror: campanhas com fichas de personagem, inve
 - `identity.js` — login, criar conta e sessão (Firebase Authentication)
 - `intro.css`, `intro.js` — abertura com som e D20 antes do formulário de login (usa `sound.js` e `dice3d.js`)
 - `rules.js` — regras puras do jogo: atributos, estados do corpo, sangramento, testes de D20 e ervas
+- `firestore.rules` — regras de segurança do Firestore, incluindo resgate e rotação de missões divinas
 - `dice-data.js` — tabelas do D6, compartilhadas entre o dado global e o das campanhas
 - `sound.js` — efeitos sonoros sintetizados (sem arquivos de áudio)
 - `app.js` — lógica do dado, animação e feed em tempo real
@@ -237,18 +238,13 @@ Nenhuma regra nova do Firestore é necessária: tudo reaproveita os documentos d
 - **Excluir ficha** (botão 🗑 ao lado do ✎ na ficha): o **dono da ficha** exclui a própria, e o **narrador** (dono ou co-narrador) exclui qualquer ficha da campanha, inclusive de outros usuários. Também pede confirmação e registra no histórico.
 - **Publique as regras novas abaixo** (apagar campanha/ficha, `/presence` e `/campaignStats`). Sem elas o site continua funcionando, mas excluir dá "acesso negado" e os cartões mostram "–" e ninguém aparece online.
 
-### Regras do Firestore (adicionar às já existentes)
+### Regras do Firestore (arquivo completo)
 
 ```
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // narrador = dono da campanha OU co-narrador (uid em narratorUids)
-    // relógios automáticos da arena (Jogos Vorazes): um jogador só pode virar a rodada de hgNeeds/hgAuto quando
-    //   1) o relógio está ligado e JÁ DEU A HORA (conferido no horário do servidor, não no do aparelho);
-    //   2) o único campo que muda é o nextAt, e ele vira "agora + intervalo" (tolerância de 2 min pro relógio do aparelho);
-    //   3) no caso dos presentes (hgAuto), o paraquedas dessa rodada é criado NA MESMA operação (id auto_<nextAt antigo>).
-    // Então não dá pra adiantar, congelar, pular nem duplicar uma rodada fora da hora.
+    // Relógios da arena: o intervalo e o estado do relógio não podem ser alterados por jogadores.
     function onlyTick(campaignId, field) {
       let k = request.resource.data.diff(resource.data).affectedKeys();
       let b = resource.data[field];
@@ -262,7 +258,7 @@ service cloud.firestore {
         && (field != 'hgAuto'
             || existsAfter(/databases/$(database)/documents/campaigns/$(campaignId)/drops/$('auto_' + string(b.nextAt))));
     }
-    // criação de presente do sorteio automático por um jogador: só junto com a virada da rodada (mesma operação)
+
     function autoDropOk(campaignId, dropId) {
       let c = /databases/$(database)/documents/campaigns/$(campaignId);
       let b = get(c).data.hgAuto;
@@ -278,10 +274,65 @@ service cloud.firestore {
         && d.get('hidden', false) == false && d.get('qty', 0) == 1
         && d.get('key', '') in ['erva_verde', 'erva_vermelha', 'erva_azul', 'erva_preta', 'garrafa', 'garrafa_1l', 'racao', 'barra', 'carne_seca', 'frutas', 'fruta_suculenta', 'biscoito_proteico', 'suco_energetico', 'cha_calmante', 'garrafa_purificada_1l', 'barra_purificada', 'vasilha_improvisada'];
     }
+
+    // Uma missão nova só pode ser publicada no primeiro acesso ou após o horário previsto.
+    // A frequência configurada fica preservada durante as rotações feitas por jogadores.
+    function rotateDivineMission() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let before = resource.data.get('divineMission', {});
+      let after = request.resource.data.get('divineMission', {});
+      let mission = after.get('mission', {});
+      let interval = after.get('intervalMinutes', 0);
+      return changed.hasOnly(['divineMission'])
+        && (!before.keys().hasAny(['mission']) || before.get('nextAt', 0) <= request.time.toMillis())
+        && after.keys().hasOnly(['mission', 'intervalMinutes', 'postedAt', 'nextAt', 'completed'])
+        && mission.keys().hasOnly(['id', 'godId', 'godName', 'icon', 'tier', 'title', 'task', 'guide'])
+        && mission.get('id', '') is string && mission.get('id', '').size() > 0
+        && mission.get('godId', '') is string && mission.get('godName', '') is string
+        && mission.get('icon', '') is string
+        && mission.get('tier', '') in ['comum', 'rara', 'lendaria']
+        && mission.get('title', '') is string && mission.get('task', '') is string && mission.get('guide', '') is string
+        && interval is int && interval >= 1 && interval <= 43200
+        && (!before.keys().hasAny(['mission']) || interval == before.get('intervalMinutes', interval))
+        && after.get('postedAt', 0) >= request.time.toMillis() - 120000
+        && after.get('postedAt', 0) <= request.time.toMillis() + 120000
+        && after.get('nextAt', 0) == after.get('postedAt', 0) + interval * 60000
+        && after.get('completed', true) == false;
+    }
+
+    // Missão, crédito de dracmas e marcação de conclusão precisam ocorrer na mesma transação.
+    function claimDivineMission(campaignId) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let before = resource.data.get('divineMission', {});
+      let after = request.resource.data.get('divineMission', {});
+      let mission = before.get('mission', {});
+      let characterId = after.get('completedByCharacter', '');
+      let characterPath = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId);
+      let characterBefore = get(characterPath).data;
+      let characterAfter = getAfter(characterPath).data;
+      let reward = mission.get('tier', '') == 'comum' ? 10
+        : mission.get('tier', '') == 'rara' ? 30
+        : mission.get('tier', '') == 'lendaria' ? 50 : 0;
+      return request.auth != null
+        && changed.hasOnly(['divineMission'])
+        && before.get('completed', false) == false
+        && after.get('completed', false) == true
+        && after.diff(before).affectedKeys().hasOnly(['completed', 'completedAt', 'completedByCharacter', 'completedByName', 'reward'])
+        && after.get('mission', {}).get('id', '') == mission.get('id', '')
+        && reward > 0 && after.get('reward', 0) == reward
+        && after.get('completedByName', '') is string
+        && after.get('completedAt', 0) >= request.time.toMillis() - 120000
+        && after.get('completedAt', 0) <= request.time.toMillis() + 120000
+        && characterBefore.creatorUid == request.auth.uid
+        && characterAfter.diff(characterBefore).affectedKeys().hasOnly(['drachmas'])
+        && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) + reward;
+    }
+
     function isNarrator(campaignId) {
       let c = get(/databases/$(database)/documents/campaigns/$(campaignId)).data;
       return request.auth != null && (request.auth.uid == c.creatorUid || request.auth.uid in c.get('narratorUids', []));
     }
+
     match /rolls/{roll} {
       allow read: if true;
       allow create: if request.auth != null;
@@ -289,8 +340,7 @@ service cloud.firestore {
     }
     match /usernames/{username} {
       allow read: if true;
-      allow create: if request.auth != null
-                    && !exists(/databases/$(database)/documents/usernames/$(username));
+      allow create: if request.auth != null && !exists(/databases/$(database)/documents/usernames/$(username));
       allow update, delete: if false;
     }
     match /users/{uid} {
@@ -298,111 +348,83 @@ service cloud.firestore {
       allow create: if request.auth != null && request.auth.uid == uid;
       allow update, delete: if false;
     }
+
     match /campaigns/{campaignId} {
       allow read: if true;
       allow create: if request.auth != null;
       allow update: if request.auth != null && (
-        !('creatorUid' in resource.data) ||
-        request.auth.uid == resource.data.creatorUid ||
-        // co-narrador: edita tudo, menos a lista de narradores e o dono
-        (request.auth.uid in resource.data.get('narratorUids', [])
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['narratorUids', 'coNarrators', 'creatorUid', 'creator'])) ||
-        // co-narrador pode sair sozinho da lista
-        (request.auth.uid in resource.data.get('narratorUids', [])
+        !('creatorUid' in resource.data)
+        || request.auth.uid == resource.data.creatorUid
+        // Co-narradores podem editar a campanha, exceto dono e lista de narradores.
+        || (request.auth.uid in resource.data.get('narratorUids', [])
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['narratorUids', 'coNarrators', 'creatorUid', 'creator']))
+        // Co-narrador pode remover apenas a si mesmo da lista.
+        || (request.auth.uid in resource.data.get('narratorUids', [])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['narratorUids', 'coNarrators'])
           && !(request.auth.uid in request.resource.data.narratorUids)
-          && request.resource.data.narratorUids.size() == resource.data.narratorUids.size() - 1) ||
-        // relógios automáticos da arena: qualquer jogador adianta o nextAt
-        onlyTick(campaignId, 'hgNeeds') || onlyTick(campaignId, 'hgAuto')
+          && request.resource.data.narratorUids.size() == resource.data.narratorUids.size() - 1)
+        // Relógios e missões divinas com validações de horário e conteúdo.
+        || onlyTick(campaignId, 'hgNeeds') || onlyTick(campaignId, 'hgAuto')
+        || rotateDivineMission()
+        || claimDivineMission(campaignId)
       );
-      // excluir campanha: só o dono (quem a criou). O site apaga as subcoleções primeiro e o documento da campanha por último.
       allow delete: if request.auth != null && request.auth.uid == resource.data.get('creatorUid', '');
 
       match /characters/{characterId} {
         allow read: if true;
         allow create: if request.auth != null;
         allow update: if request.auth != null && (
-          !('creatorUid' in resource.data) ||
-          request.auth.uid == resource.data.creatorUid ||
-          isNarrator(campaignId) ||
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items'])
-          // Jogos Vorazes: ataques e efeitos aplicados na hora, sem confirmação do alvo
+          !('creatorUid' in resource.data)
+          || request.auth.uid == resource.data.creatorUid
+          || isNarrator(campaignId)
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items'])
+          // Jogos Vorazes: ataques e efeitos aplicados imediatamente.
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst'])
         );
-        // excluir ficha: o dono da ficha ou qualquer narrador da campanha (inclusive fichas de outros jogadores)
-        allow delete: if request.auth != null && (
-          isNarrator(campaignId) ||
-          request.auth.uid == resource.data.get('creatorUid', '')
-        );
+        allow delete: if request.auth != null && (isNarrator(campaignId) || request.auth.uid == resource.data.get('creatorUid', ''));
       }
 
       match /events/{eventId} {
         allow read: if true;
         allow create: if request.auth != null;
         allow update: if false;
-        allow delete: if request.auth != null && isNarrator(campaignId);   // só ao excluir a campanha
+        allow delete: if request.auth != null && isNarrator(campaignId);
       }
-
-      // bestiário: monstros do narrador (só o narrador cria, edita e exclui)
       match /monsters/{monsterId} {
         allow read: if true;
-        allow create, delete: if request.auth != null
-          && isNarrator(campaignId);
-        allow update: if request.auth != null && (
-          isNarrator(campaignId)
-          // Jogos Vorazes: qualquer jogador pode ferir uma Ameaça (só dano e efeitos)
-          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx'])
-        );
+        allow create, delete: if request.auth != null && isNarrator(campaignId);
+        allow update: if request.auth != null && (isNarrator(campaignId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx']));
       }
-
-      // Jogos Vorazes: estoque da Cornucópia (doc "cornucopia") — jogadores só mexem no campo stock
       match /arena/{docId} {
         allow read: if true;
-        allow create, delete: if request.auth != null
-          && isNarrator(campaignId);
-        allow update: if request.auth != null && (
-          isNarrator(campaignId)
-          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
-        );
+        allow create, delete: if request.auth != null && isNarrator(campaignId);
+        allow update: if request.auth != null && (isNarrator(campaignId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
       }
-
-      // Jogos Vorazes: presentes de patrocinadores e banquete — jogadores só baixam a quantidade (qty)
       match /drops/{dropId} {
         allow read: if true;
-        allow delete: if request.auth != null
-          && isNarrator(campaignId);
-        // jogadores só criam o presente do sorteio automático, e só junto com a virada da rodada (ver autoDropOk)
+        allow delete: if request.auth != null && isNarrator(campaignId);
         allow create: if request.auth != null && (isNarrator(campaignId) || autoDropOk(campaignId, dropId));
-        allow update: if request.auth != null && (
-          isNarrator(campaignId)
-          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qty'])
-        );
+        allow update: if request.auth != null && (isNarrator(campaignId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qty']));
       }
-
-      // fila de ataques/efeitos entre fichas (sistema Percy Jackson)
       match /hits/{hitId} {
         allow read: if true;
         allow create: if request.auth != null;
         allow update: if request.auth != null && (
-          isNarrator(campaignId) ||
-          request.auth.uid == get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(resource.data.targetId)).data.creatorUid
+          isNarrator(campaignId)
+          || request.auth.uid == get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(resource.data.targetId)).data.creatorUid
         ) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['applied', 'appliedBy', 'appliedAt']);
-        allow delete: if request.auth != null && isNarrator(campaignId);   // só ao excluir a campanha
+        allow delete: if request.auth != null && isNarrator(campaignId);
       }
     }
 
-    // lista de campanhas: quem está online (cada pessoa escreve só o próprio documento)
     match /presence/{uid} {
       allow read: if true;
       allow create, update: if request.auth != null && request.auth.uid == uid;
       allow delete: if false;
     }
-
-    // lista de campanhas: contagem de fichas/jogadores (atualizada por quem abre a campanha)
     match /campaignStats/{campaignId} {
       allow read: if true;
-      allow create, update: if request.auth != null
-        && request.resource.data.keys().hasOnly(['chars', 'players', 'updatedAt']);
+      allow create, update: if request.auth != null && request.resource.data.keys().hasOnly(['chars', 'players', 'updatedAt']);
       allow delete: if request.auth != null && isNarrator(campaignId);
     }
   }
@@ -662,3 +684,6 @@ A **queda automática de fome e sede** e o **sorteio automático de presentes** 
 - O que as regras impedem a um jogador: virar o relógio **antes da hora** (vale o horário do servidor), adiantá-lo ou congelá-lo (o novo horário tem de ser "agora + intervalo"), mudar o intervalo ou desligar o relógio, criar presente fora da virada da rodada, criar dois presentes da mesma rodada, criar item que não está no sorteio ou escondido.
 - O que **não** dá pra impedir só com regras (precisaria de Cloud Functions, que exigem o plano Blaze): um jogador mal-intencionado, mais rápido que o narrador, virar uma rodada de **fome e sede** que já estava vencida e **não aplicar** a queda (a rodada é pulada). Ele só consegue isso quando a hora realmente chegou. Também continua valendo a regra antiga de que qualquer jogador pode escrever fome/sede/dano nas fichas (isso é necessário para os ataques do Jogos Vorazes).
 - Se você trocar os itens do sorteio (`SPONSOR_POOL` em `hunger-data.js`), atualize a lista de `key` em `autoDropOk`.
+
+
+

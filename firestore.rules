@@ -1,0 +1,188 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Relógios da arena: o intervalo e o estado do relógio não podem ser alterados por jogadores.
+    function onlyTick(campaignId, field) {
+      let k = request.resource.data.diff(resource.data).affectedKeys();
+      let b = resource.data[field];
+      let a = request.resource.data[field];
+      return k.hasOnly([field])
+        && a.diff(b).affectedKeys().hasOnly(['nextAt'])
+        && b.on == true
+        && b.nextAt <= request.time.toMillis()
+        && a.nextAt >= request.time.toMillis() + b.everyMin * 60000 - 120000
+        && a.nextAt <= request.time.toMillis() + b.everyMin * 60000 + 120000
+        && (field != 'hgAuto'
+            || existsAfter(/databases/$(database)/documents/campaigns/$(campaignId)/drops/$('auto_' + string(b.nextAt))));
+    }
+
+    function autoDropOk(campaignId, dropId) {
+      let c = /databases/$(database)/documents/campaigns/$(campaignId);
+      let b = get(c).data.hgAuto;
+      let a = getAfter(c).data.hgAuto;
+      let d = request.resource.data;
+      return b.on == true
+        && dropId == 'auto_' + string(b.nextAt)
+        && b.nextAt <= request.time.toMillis()
+        && a.nextAt >= request.time.toMillis() + b.everyMin * 60000 - 120000
+        && a.nextAt <= request.time.toMillis() + b.everyMin * 60000 + 120000
+        && a.everyMin == b.everyMin && a.on == b.on
+        && d.get('auto', false) == true && d.get('source', '') == 'sponsor' && d.get('kind', '') == 'item'
+        && d.get('hidden', false) == false && d.get('qty', 0) == 1
+        && d.get('key', '') in ['erva_verde', 'erva_vermelha', 'erva_azul', 'erva_preta', 'garrafa', 'garrafa_1l', 'racao', 'barra', 'carne_seca', 'frutas', 'fruta_suculenta', 'biscoito_proteico', 'suco_energetico', 'cha_calmante', 'garrafa_purificada_1l', 'barra_purificada', 'vasilha_improvisada'];
+    }
+
+    // Uma missão nova só pode ser publicada no primeiro acesso ou após o horário previsto.
+    // A frequência configurada fica preservada durante as rotações feitas por jogadores.
+    function rotateDivineMission() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let before = resource.data.get('divineMission', {});
+      let after = request.resource.data.get('divineMission', {});
+      let mission = after.get('mission', {});
+      let interval = after.get('intervalMinutes', 0);
+      return changed.hasOnly(['divineMission'])
+        && (!before.keys().hasAny(['mission']) || before.get('nextAt', 0) <= request.time.toMillis())
+        && after.keys().hasOnly(['mission', 'intervalMinutes', 'postedAt', 'nextAt', 'completed'])
+        && mission.keys().hasOnly(['id', 'godId', 'godName', 'icon', 'tier', 'title', 'task', 'guide'])
+        && mission.get('id', '') is string && mission.get('id', '').size() > 0
+        && mission.get('godId', '') is string && mission.get('godName', '') is string
+        && mission.get('icon', '') is string
+        && mission.get('tier', '') in ['comum', 'rara', 'lendaria']
+        && mission.get('title', '') is string && mission.get('task', '') is string && mission.get('guide', '') is string
+        && interval is int && interval >= 1 && interval <= 43200
+        && (!before.keys().hasAny(['mission']) || interval == before.get('intervalMinutes', interval))
+        && after.get('postedAt', 0) >= request.time.toMillis() - 120000
+        && after.get('postedAt', 0) <= request.time.toMillis() + 120000
+        && after.get('nextAt', 0) == after.get('postedAt', 0) + interval * 60000
+        && after.get('completed', true) == false;
+    }
+
+    // Missão, crédito de dracmas e marcação de conclusão precisam ocorrer na mesma transação.
+    function claimDivineMission(campaignId) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let before = resource.data.get('divineMission', {});
+      let after = request.resource.data.get('divineMission', {});
+      let mission = before.get('mission', {});
+      let characterId = after.get('completedByCharacter', '');
+      let characterPath = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId);
+      let characterBefore = get(characterPath).data;
+      let characterAfter = getAfter(characterPath).data;
+      let reward = mission.get('tier', '') == 'comum' ? 10
+        : mission.get('tier', '') == 'rara' ? 30
+        : mission.get('tier', '') == 'lendaria' ? 50 : 0;
+      return request.auth != null
+        && changed.hasOnly(['divineMission'])
+        && before.get('completed', false) == false
+        && after.get('completed', false) == true
+        && after.diff(before).affectedKeys().hasOnly(['completed', 'completedAt', 'completedByCharacter', 'completedByName', 'reward'])
+        && after.get('mission', {}).get('id', '') == mission.get('id', '')
+        && reward > 0 && after.get('reward', 0) == reward
+        && after.get('completedByName', '') is string
+        && after.get('completedAt', 0) >= request.time.toMillis() - 120000
+        && after.get('completedAt', 0) <= request.time.toMillis() + 120000
+        && characterBefore.creatorUid == request.auth.uid
+        && characterAfter.diff(characterBefore).affectedKeys().hasOnly(['drachmas'])
+        && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) + reward;
+    }
+
+    function isNarrator(campaignId) {
+      let c = get(/databases/$(database)/documents/campaigns/$(campaignId)).data;
+      return request.auth != null && (request.auth.uid == c.creatorUid || request.auth.uid in c.get('narratorUids', []));
+    }
+
+    match /rolls/{roll} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if false;
+    }
+    match /usernames/{username} {
+      allow read: if true;
+      allow create: if request.auth != null && !exists(/databases/$(database)/documents/usernames/$(username));
+      allow update, delete: if false;
+    }
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid;
+      allow update, delete: if false;
+    }
+
+    match /campaigns/{campaignId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null && (
+        !('creatorUid' in resource.data)
+        || request.auth.uid == resource.data.creatorUid
+        // Co-narradores podem editar a campanha, exceto dono e lista de narradores.
+        || (request.auth.uid in resource.data.get('narratorUids', [])
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['narratorUids', 'coNarrators', 'creatorUid', 'creator']))
+        // Co-narrador pode remover apenas a si mesmo da lista.
+        || (request.auth.uid in resource.data.get('narratorUids', [])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['narratorUids', 'coNarrators'])
+          && !(request.auth.uid in request.resource.data.narratorUids)
+          && request.resource.data.narratorUids.size() == resource.data.narratorUids.size() - 1)
+        // Relógios e missões divinas com validações de horário e conteúdo.
+        || onlyTick(campaignId, 'hgNeeds') || onlyTick(campaignId, 'hgAuto')
+        || rotateDivineMission()
+        || claimDivineMission(campaignId)
+      );
+      allow delete: if request.auth != null && request.auth.uid == resource.data.get('creatorUid', '');
+
+      match /characters/{characterId} {
+        allow read: if true;
+        allow create: if request.auth != null;
+        allow update: if request.auth != null && (
+          !('creatorUid' in resource.data)
+          || request.auth.uid == resource.data.creatorUid
+          || isNarrator(campaignId)
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items'])
+          // Jogos Vorazes: ataques e efeitos aplicados imediatamente.
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst'])
+        );
+        allow delete: if request.auth != null && (isNarrator(campaignId) || request.auth.uid == resource.data.get('creatorUid', ''));
+      }
+
+      match /events/{eventId} {
+        allow read: if true;
+        allow create: if request.auth != null;
+        allow update: if false;
+        allow delete: if request.auth != null && isNarrator(campaignId);
+      }
+      match /monsters/{monsterId} {
+        allow read: if true;
+        allow create, delete: if request.auth != null && isNarrator(campaignId);
+        allow update: if request.auth != null && (isNarrator(campaignId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx']));
+      }
+      match /arena/{docId} {
+        allow read: if true;
+        allow create, delete: if request.auth != null && isNarrator(campaignId);
+        allow update: if request.auth != null && (isNarrator(campaignId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
+      }
+      match /drops/{dropId} {
+        allow read: if true;
+        allow delete: if request.auth != null && isNarrator(campaignId);
+        allow create: if request.auth != null && (isNarrator(campaignId) || autoDropOk(campaignId, dropId));
+        allow update: if request.auth != null && (isNarrator(campaignId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qty']));
+      }
+      match /hits/{hitId} {
+        allow read: if true;
+        allow create: if request.auth != null;
+        allow update: if request.auth != null && (
+          isNarrator(campaignId)
+          || request.auth.uid == get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(resource.data.targetId)).data.creatorUid
+        ) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['applied', 'appliedBy', 'appliedAt']);
+        allow delete: if request.auth != null && isNarrator(campaignId);
+      }
+    }
+
+    match /presence/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow delete: if false;
+    }
+    match /campaignStats/{campaignId} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.resource.data.keys().hasOnly(['chars', 'players', 'updatedAt']);
+      allow delete: if request.auth != null && isNarrator(campaignId);
+    }
+  }
+}
