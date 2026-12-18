@@ -18,6 +18,7 @@ Site de apoio a mesas de RPG de terror: campanhas com fichas de personagem, inve
 - `campaigns.js` — lógica de campanhas, personagens, dano, ferimentos, inventário e fome/sede
 - `icons.js` — ícones SVG de traço usados na ficha
 - `olympus-data.js`, `percy-engine.js`, `percy.js` — sistema Percy Jackson (dados dos deuses, regras e interface)
+- `guides.js`, `guides.css` — aba de Guias com tutorial interativo e consulta das 16 linhagens divinas
 - `manifest.json` — metadados do app instalável (PWA): nome, cores, ícones
 - `sw.js` — service worker: cacheia os arquivos do site pra abrir mais rápido e funcionar offline
 - `pwa.js` — registra o service worker
