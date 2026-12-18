@@ -10,6 +10,7 @@ import { GODS, GOD_BY_ID, godEntries, giftKey } from "./olympus-data.js";
 import * as EN from "./percy-engine.js";
 import { icon } from "./icons.js";
 import { giftIcon } from "./gift-icons.js";
+import * as NRG from "./percy-energy.js";
 import { playFx, fxEnabled, setFxEnabled } from "./percy-fx.js";
 import { autoOpt, actWarnings } from "./scene.js";
 import { isHungerCampaign, coatDice, cutSanity, discardItem, isInsane } from "./hunger-engine.js";
@@ -71,14 +72,40 @@ function actSeals(entry, act){
   return out.length ? `<ul class="pz-seals">${out.join("")}</ul>` : "";
 }
 
+function energyBar(character, now){
+  const max = NRG.energyMax(character), cur = NRG.energyNow(character, now), bonus = NRG.itemEnergyBonus(character);
+  const e = character.energy || { used: 0, at: now };
+  return `<div class="pz-energy" data-max="${max}" data-used="${e.used}" data-at="${e.at}">
+    <div class="pz-energy-head"><b>⚡ Energia Divina</b><span><b class="pz-energy-now">${cur}</b> / ${max}</span></div>
+    <div class="pz-energy-track" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${cur}"><i style="width:${max ? cur / max * 100 : 0}%"></i></div>
+    <small>recupera sozinha · cheia em até 5 h${bonus ? ` · +${bonus} de relíquias` : ""}</small>
+  </div>`;
+}
+// enche a barra e libera os botões sem redesenhar a ficha
+if (typeof document !== "undefined") setInterval(() => {
+  document.querySelectorAll(".pz-energy").forEach((el) => {
+    const max = +el.dataset.max, used = Math.max(0, +el.dataset.used - max * (Date.now() - +el.dataset.at) / NRG.ENERGY_REFILL_MS), cur = Math.floor(max - used);
+    el.querySelector(".pz-energy-now").textContent = cur;
+    el.querySelector("i").style.width = `${max ? cur / max * 100 : 0}%`;
+    el.parentElement.parentElement.querySelectorAll("[data-en]").forEach((b) => {
+      const low = +b.dataset.en > cur;
+      b.classList.toggle("no-energy", low);
+      if (!b.dataset.locked) b.disabled = low;
+    });
+  });
+}, 5000);
+
 function entryCard(character, kind, entry, writable, now, god){
   const kindLabel = kind === "ultimate" ? "Ultimate" : kind === "presente" ? "Presente divino" : "Poder comum";
   let anyReady = !entry.acts.length;
   const acts = entry.acts.map((act) => {
     const st = EN.cdState(character, entry, act, now);
     const key = `${character.id}|${entry.id}|${act.id}`;
-    const lock = !writable ? "disabled" : (!st.ready ? "disabled" : "");
+    const cost = NRG.energyCost(kind, entry, act), low = cost > NRG.energyNow(character, now);
+    const blocked = !writable || !st.ready;
+    const lock = `${blocked || low ? "disabled" : ""} data-en="${cost}" ${blocked ? 'data-locked="1"' : ""}`;
     let cls = "", style = "", status = "";
+    const lowCls = cost > NRG.energyNow(character, now) ? "no-energy" : "";
     if (st.ready){
       anyReady = true;
       if (wasCooling.delete(key)) cls = "back";
@@ -94,7 +121,7 @@ function entryCard(character, kind, entry, writable, now, god){
       }
     }
     return `<div class="pz-act-block">${actSeals(entry, act)}<div class="pz-act-row">
-      <button class="pz-act ${cls}" ${style} data-pact="${kind}|${entry.id}|${act.id}" ${lock}><span>${esc(act.l)}</span></button>${status}
+      <button class="pz-act ${cls} ${lowCls}" ${style} data-pact="${kind}|${entry.id}|${act.id}" ${lock}><span>${esc(act.l)}</span> <small class="pz-cost">⚡${cost}</small></button>${status}
     </div></div>`;
   }).join("");
   let pool = "";
@@ -160,6 +187,7 @@ export function percySections(character){
         <div><b class="pz-god-name">${esc(god.n)}</b><small>${esc(god.tit)} · ${esc(god.dom)}</small></div>
       </div>
     </section>
+    <section class="sheet-section pz-section">${energyBar(character, Date.now())}</section>
     <section class="sheet-section pz-section">
       ${sectionTitle("vigor", "poderes")}
       <div class="pz-cards">${god.powers.map((p) => pre("comum", p)).join("")}</div>
@@ -318,6 +346,8 @@ export function itemMeta(item, character){
     }
   }
   if (item.mg) {
+    const en = NRG.energyCost("item", null, null, item);
+    if (en && isPercy(ctx.campaign())) chip("mute", `⚡ ${en} de energia`, "Energia Divina gasta ao usar");
     chip("magic", `✨ ${esc(item.mg.text)}${item.mg.dmg && !String(item.mg.text).includes(item.mg.dmg) ? ` · ${esc(item.mg.dmg)}` : ""}`);
     if (item.broken || (item.mg.charges != null && item.mg.charges <= 0)) chip("bad", "💥 quebrado", "as cargas acabaram");
     else if (item.mg.charges != null) chip("", `🔋 ${item.mg.charges}/${item.mg.chargesMax ?? item.mg.charges}`, "cargas restantes");
@@ -473,6 +503,9 @@ export async function openAction(character, kind, entryId, actId){
   if (act.ammo) lines.push(`🏹 Gasta 1 munição (${r.item.atk.ammo}/${r.item.atk.ammoMax ?? r.item.atk.ammo})`);
   if (autoDodge) lines.push(`Defesa automática: <b>${attrLabel(defenseAttr)}</b>; empate favorece a esquiva. O padrão é Agilidade, salvo atributo definido pelo poder.`);
   else if (act.rs) lines.push(`Resistência do alvo: ${attrLabel(act.rs.a)} ${act.rs.vs === "c" ? "contra o seu teste" : "(Normal 10+)"}`);
+  const nrg = isPercy(ctx.campaign()) && !character.isMonster ? NRG.energyCost(kind, entry, act, r.item) : 0;
+  if (nrg) lines.push(`⚡ Energia Divina: <b>${nrg}</b> (você tem ${NRG.energyNow(fresh(character))})`);
+  if (act.energy) lines.push(act.energy >= 999 ? "Restaura <b>toda</b> a Energia Divina" : `Restaura <b>${act.energy}</b> de Energia Divina`);
   if (act.cost) lines.push(`Custo: <b>${act.cost}%</b> de dano para você`);
   const cd = EN.cdLabel(act); if (cd) lines.push(`Recarga: ${cd}`);
 
@@ -526,6 +559,8 @@ export async function openAction(character, kind, entryId, actId){
     const errEl = m.querySelector("[data-pz-err]");
     const ids = (name) => [...m.querySelectorAll(`input[data-pick="${name}"]:checked`)].map((b) => b.value);
     const foes = ids("foe").map((id) => all.find((c) => c.id === id)).filter(Boolean);
+    if (nrg > NRG.energyNow(fresh(character))) { errEl.textContent = `Energia Divina insuficiente: precisa de ${nrg}.`; return; }
+    if (act.energy && !ids("ally").length) { errEl.textContent = "escolha quem vai receber a energia."; return; }
     const selfOnly = act.healS && !act.heal && !act.ally;
     const allies = selfOnly ? [fresh(character)] : ids("ally").map((id) => chars.find((c) => c.id === id)).filter(Boolean);
     if (act.needFx && foes.some((f) => !EN.liveFx(fresh(f), Date.now()).some((x) => String(x.l).startsWith(act.needFx)))) { errEl.textContent = "o alvo precisa estar marcado pelo Selo do Trovão."; return; }
@@ -568,6 +603,8 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
       return `<div class="pz-line fail">🌀 A insanidade fez você perder <b>${esc(item.name)}</b>. A ação foi interrompida.</div>`;
     }
   }
+  const nrg = isPercy(campaign) && !character.isMonster ? NRG.energyCost(kind, entry, act, (character.items || []).find((i) => `item:${i.id}` === entry.id)) : 0;
+  if (nrg > NRG.energyNow(character, now)) return `<div class="pz-line fail">⚡ Energia Divina insuficiente: precisa de ${nrg}.</div>`;
   const selfAttack = insane && act.dmg && foes.some((f) => f.id !== character.id) && Math.random() < 0.5;
   const actualFoes = selfAttack ? [character] : foes;
   const plan = EN.planAction({ caster: character, foes: actualFoes, allies, entry, act, dcKey, opts, disadv: character.isMonster ? false : ctx.disadv(character), now, sanityOn: !!campaign.sanityEnabled, autoDefense: isPercy(campaign) });
@@ -618,13 +655,20 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   if (selfAttack) logs.push(`🌀 ${who}, INSANO, atacou a si mesmo.`);
   if (plan.failed) logs.push(`🎲 ${who} tentou <b>${esc(entry.n)}</b> (${esc(act.l)}), mas o teste falhou.${narrHtml ? `<br>${narrHtml}` : ""}`);
 
+  // energia restaurada por consumíveis (antes dos alvos)
+  if (act.energy && !plan.failed) for (const ally of allies) {
+    const target = fresh(ally);
+    const got = await deliver(fresh(character), { dmg: 0, heal: 0, stopBleed: false, fx: [], used: [], energy: act.energy, src: plan.src, bleed: 0, pierce: false }, target, entry, act);
+    logs.push(got.log);
+    rows.push(`<div class="pz-line">${esc(target.fullName)}: <b>${act.energy >= 999 ? "energia cheia" : `+${act.energy} de energia`}</b>${got.queued ? " (aguardando aplicação)" : ""}</div>`);
+  }
   // 1) alvos
   for (const t of plan.targets) {
     const target = fresh(t.target);
     const packet = { dmg: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, stopBleed: !!t.stopBleed, fx: t.fx, src: plan.src, bleed: t.bleed || 0, pierce: !!t.pierce,
       magic: ["mágico", "arcano", "luminoso", "radiante"].includes(act.dt),
       used: t.resist && t.resist.opposed && t.resist.attr === "agilidade" ? EN.liveFx(target, now).filter((f) => f.dodge).map((f) => f.id) : [] };
-    const hasEffect = packet.used.length || packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length;
+    const hasEffect = packet.energy > 0 || packet.used.length || packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length;
     const bits = [];
     if (t.resist && t.resist.opposed) bits.push(`defesa ${attrLabel(t.resist.attr)}: 1d20 (${t.resist.die}) + ${t.resist.bonus} = ${t.resist.total} vs ataque ${t.resist.need} → <b>${t.hit ? "atingido" : "esquivou"}</b>`);
     else if (t.resist) bits.push(`resistência ${attrLabel(t.resist.attr)}: ${t.resist.total}${t.resist.contest ? ` contra ${t.resist.need - 1}` : ` (precisa ${t.resist.need}+)`} → <b>${t.resisted ? "resistiu" : "falhou"}</b>`);
@@ -694,6 +738,8 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
       });
     }
 
+    if (nrg) patch.energy = NRG.spendEnergy(data, nrg, t0);
+
     // efeitos com "ações" que esta ação usa são gastos antes de entrarem os efeitos novos (os novos não são gastos na mesma ação)
     spendRes = EN.spendFx(data, spendUsage, t0);
     const kept = foes.length && (act.dmg || act.ap) ? spendRes.fx.filter((f) => !f.breakOnAttack) : spendRes.fx;
@@ -744,7 +790,7 @@ async function deliver(target, packet, caster, entry, act){
   }
   await ctx.api.createHit(cid, {
     targetId: target.id, targetKind: target.isMonster ? "monster" : "character", targetName: target.fullName, byName: caster.fullName, byHandle: ctx.handle(),
-    src: packet.src, packet: { dmg: packet.dmg, heal: packet.heal, stopBleed: packet.stopBleed, fx: packet.fx, src: packet.src, bleed: packet.bleed || 0, pierce: !!packet.pierce, magic: !!packet.magic, used: packet.used || [] },
+    src: packet.src, packet: { dmg: packet.dmg, heal: packet.heal, stopBleed: packet.stopBleed, fx: packet.fx, src: packet.src, bleed: packet.bleed || 0, pierce: !!packet.pierce, magic: !!packet.magic, used: packet.used || [], energy: packet.energy || 0 },
   });
   return { queued: true, log: `⏳ ${tname} vai sofrer/receber os efeitos de <b>${esc(packet.src)}</b> (de <b>${esc(caster.fullName)}</b>) — aguardando aplicação.` };
 }
@@ -754,6 +800,7 @@ function describeApplied(tname, packet, res, via, mon){
   // monstros: sem % nem vida restante (o narrador decide o que o grupo sabe)
   if (packet.dmg > 0) bits.push(mon ? `sofreu <b>${packet.dmg - (res.absorbed || 0)}</b> de dano${res.absorbed ? ` (${res.absorbed} absorvido)` : ""}` : `sofreu <b>${packet.dmg - (res.absorbed || 0)}%</b> de dano${res.absorbed ? ` (${res.absorbed} absorvido)` : ""} — agora em ${res.after}%`);
   if (packet.heal > 0) bits.push(mon ? `se recuperou` : `recuperou <b>${Math.min(packet.heal, res.before)}%</b> de dano — agora em ${res.after}%`);
+  if (packet.energy > 0) bits.push("recuperou Energia Divina");
   if (packet.stopBleed) bits.push("teve o sangramento estancado");
   if (res.bled) bits.push("🩸 começou a sangrar");
   if (res.woke) bits.push("recobrou a consciência");

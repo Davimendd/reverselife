@@ -147,3 +147,18 @@
 .pz-relic svg{display:block;width:86px;height:86px;margin:0 auto -4px;position:relative;z-index:1;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--god,var(--gold)) 70%,transparent))}
 .pz-relic i{display:block;height:8px;margin:0 18px;border-radius:50%/60%;background:#e6dfd0;box-shadow:inset 0 -2px 3px #8f887a}
 .pz-relic::after{width:auto;height:22px;margin:0 24px;background:repeating-linear-gradient(90deg,#b9b1a1 0 8px,#8f887a 8px 11px);clip-path:polygon(4% 0,96% 0,92% 65%,100% 65%,100% 100%,0 100%,0 65%,8% 65%)}
+
+/* energia divina */
+.pz-energy{padding:12px;border:1px solid color-mix(in srgb,var(--gold) 60%,transparent);border-radius:10px;background:rgba(217,179,101,.07)}
+.pz-energy-head{display:flex;justify-content:space-between;gap:8px;color:var(--off)}
+.pz-energy-now{font-size:20px;color:#ffe29a}
+.pz-energy-track{height:14px;margin:8px 0 6px;border-radius:8px;background:rgba(255,255,255,.1);overflow:hidden}
+.pz-energy-track i{display:block;height:100%;background:linear-gradient(90deg,#a9761d,#f2c94c,#fff0b8);box-shadow:0 0 12px #f2c94c;transition:width .6s}
+.pz-energy small{color:var(--muted,#999)}
+.pz-section .pz-cost{margin-left:6px;opacity:.85;font-weight:600}
+.pz-section .pz-act.no-energy{border-style:dashed}
+.pz-section .pz-act.no-energy .pz-cost{color:#ff9c8a;opacity:1}
+.pz-card.kind-ultimate:has(.pz-act.no-energy){animation:none;box-shadow:none;filter:saturate(.5)}
+.hermes-effects{margin:6px 0;padding:7px 8px;list-style:none;text-align:left;border-radius:7px;background:rgba(217,179,101,.1);border-left:3px solid #d9ad52;color:#f3e6c4;font-size:11px;line-height:1.35}
+.hermes-effects li+li{margin-top:3px}
+.hermes-card.is-sold .hermes-effects{visibility:hidden}

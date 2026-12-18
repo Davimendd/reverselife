@@ -227,6 +227,21 @@ export const PERCY_CATALOG = [
     desc: "Pergaminho com trilhas, chalés e áreas proibidas." },
 ];
 
+// ───────────── energia divina ─────────────
+const potion = (key, tier, price, name, energy, desc, extra = {}) => ({ key, group: "consumivel", tier, price, name, category: "magico",
+  mg: { text: energy >= 999 ? "restaura toda a Energia Divina" : `+${energy} de Energia Divina`, energy, consume: true, ...extra }, desc });
+const relic = (key, tier, price, name, energyMax, desc) => ({ key, group: "magico", tier, price, name, category: "magico", energyMax,
+  desc: `${desc} +${energyMax} de Energia Divina máxima enquanto estiver no inventário (não acumula com outra igual).` });
+PERCY_CATALOG.push(
+  potion("bolo_hestia", 1, 8, "Bolo de Mel de Héstia", 20, "Um pedaço morno que lembra o fogo do chalé."),
+  potion("infusao_louro", 2, 20, "Infusão de Louro", 45, "Chá amargo de folhas colhidas em Delfos."),
+  potion("uvas_olimpo", 2, 35, "Cacho de Uvas do Olimpo", 25, "Um cacho para dividir: atende até 3 semideuses.", { allies: 3 }),
+  potion("chama_hestia", 3, 75, "Chama de Héstia Engarrafada", 999, "Uma brasa que nunca apagou."),
+  relic("contas_energia", 1, 30, "Pulseira de Contas Energizada", 10, "Contas de argila marcadas com runas gregas."),
+  relic("anel_oraculo", 2, 90, "Anel do Oráculo", 25, "Uma névoa verde gira dentro da pedra."),
+  relic("coroa_olimpo", 3, 220, "Coroa de Louros do Olimpo", 50, "Folhas de ouro abençoadas pelos doze."),
+);
+
 export const PERCY_BY_KEY = Object.fromEntries(PERCY_CATALOG.map((c) => [c.key, c]));
 const iid = () => `i_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -245,6 +260,7 @@ export function buildPercyItem(key, quantity = 1){
   if (c.def) it.def = { absorb: c.def.absorb, hp: c.def.hp, hpMax: c.def.hp, equipped: false, broken: false };
   if (c.mg) it.mg = clone(c.mg);
   if (c.healPct) it.healPct = c.healPct;
+  if (c.energyMax) it.energyMax = c.energyMax;
   if (c.unique) it.unique = true;
   if (c.noSlot) it.noSlot = true;
   if (c.capBonus) it.capBonus = c.capBonus;
@@ -268,4 +284,22 @@ export function percyPresetOptions(){
     const rows = PERCY_CATALOG.filter((c) => c.group === g.id).sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name, "pt-BR"));
     return rows.length ? `<optgroup label="${g.label}">${rows.map((c) => `<option value="pj:${c.key}">${TIER_ICON[c.tier]} ${c.name}</option>`).join("")}</optgroup>` : "";
   }).join("");
+}
+
+// "O que faz": os efeitos de um item em linhas curtas, para a loja
+export function itemEffects(it){
+  const out = [], uses = (n) => `${n} ${n > 1 ? "usos" : "uso"}, depois quebra`;
+  const attr = { forca: "Força", agilidade: "Agilidade", intelecto: "Intelecto", carisma: "Carisma" };
+  if (it.atk) out.push(`Arma: ${it.atk.dmg} de dano, teste de ${attr[it.atk.attr] || it.atk.attr}${it.atk.range === "ranged" ? ", à distância" : ", corpo a corpo"}${it.atk.ammo != null ? `, ${it.atk.ammo} munições` : ""}`);
+  if (it.def) out.push(`Equipado: reduz ${it.def.absorb} de dano por golpe (durabilidade ${it.def.hp})`);
+  if (it.healPct) out.push(`Cura ${it.healPct}% de dano${/estanca/i.test(it.desc || "") ? " e estanca sangramento" : ""} (1 uso)`);
+  if (it.mg) {
+    out.push(it.mg.text.charAt(0).toUpperCase() + it.mg.text.slice(1));
+    if (it.mg.allies && it.mg.energy) out.push(`Divide entre até ${it.mg.allies} semideuses`);
+    out.push(it.mg.consume ? "Consumível: 1 uso" : it.mg.charges != null ? uses(it.mg.charges) : "Uso repetível");
+    if (!it.mg.consume) out.push(`Gasta ${({ 1: 10, 2: 20, 3: 30 })[it.tier]} de Energia Divina por uso`);
+  }
+  if (it.capBonus) out.push(`Vestida: +${it.capBonus} de capacidade de carga e não ocupa espaço`);
+  if (it.energyMax) out.push(`+${it.energyMax} de Energia Divina máxima enquanto estiver no inventário`);
+  return out.length ? out : ["Sem bônus na ficha: uso narrativo, o narrador decide o efeito"];
 }

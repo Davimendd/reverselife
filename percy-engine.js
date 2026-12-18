@@ -6,6 +6,7 @@
 
 import { ATTRS, attrValue, activeAttrEffectBonus, D20_TESTS, rollD20, maxDamageOf, passiveOf } from "./rules.js";
 import { BLEED_CHANCE_CRIT_BONUS } from "./hunger-data.js";
+import { gainEnergy } from "./percy-energy.js";
 
 export const PUNCH = { id: "punch", l: "Soco", t: "forca", melee: true, foe: 1, dmg: "1d4" };
 
@@ -301,6 +302,7 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
   let items = char.items;
   const steps = [];
   const patch = {};
+  if (packet.energy > 0) patch.energy = gainEnergy(char, packet.energy, now);
 
   if (packet.dmg > 0) {
     const r = packet.pierce
@@ -437,11 +439,12 @@ export function magicAct(it){
   if (mg.dmg) { act.dmg = mg.dmg; act.foe = mg.foes || 1; }
   if (mg.foe && mg.foe.length) { act.foe = mg.foes || 1; act.ap = mg.foe; }
   if (mg.heal || (mg.ally && mg.ally.length)) { act.ally = mg.allies || 1; act.self = 1; }
+  if (mg.energy) { act.energy = mg.energy; act.ally = mg.allies || 1; act.self = 1; }
   if (mg.heal) act.heal = mg.heal;
   if (mg.ally && mg.ally.length) act.apAlly = mg.ally;
   if (mg.self && mg.self.length) act.apSelf = mg.self;
   if (mg.consume) act.consumeItem = true;
-  act.note = !(act.dmg || act.heal || act.foe || act.ally || act.apSelf);
+  act.note = !(act.energy || act.dmg || act.heal || act.foe || act.ally || act.apSelf);
   return act;
 }
 
