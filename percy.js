@@ -618,7 +618,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
       entry.n,
       act.l && act.l !== entry.n ? act.l : "",
       tr.success === true ? "sucesso" : (tr.success === false ? "falha" : ""),
-      tr.disadvantage ? "desvantagem" : ""
+      tr.advantage ? "vantagem" : tr.disadvantage ? "desvantagem" : ""
     ].filter(Boolean).join(" · ");
     try {
       await rollOverlay({ sides: 20, values: tr.rolls, keep: tr.rolls.length > 1 ? tr.rolls.indexOf(tr.die) : null, tone, big: tr.total, caption, hold: 1100, waitClose: true });

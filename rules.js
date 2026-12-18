@@ -125,19 +125,20 @@ export const D20_TESTS = {
 
 // attrKey = null → d20 puro; testKey = null → sem teste (só o resultado)
 // disadvantage (true ou o motivo, ex.: "Mancando") → rola 2d20 e fica com o menor
-export function rollD20(attrKey, attrBonus, testKey, rng = Math.random, disadvantage = false){
+export function rollD20(attrKey, attrBonus, testKey, rng = Math.random, disadvantage = false, advantage = false){
   const roll = () => 1 + Math.floor(rng() * 20);
-  const rolls = disadvantage ? [roll(), roll()] : [roll()];
-  const die = Math.min(...rolls);
+  if (advantage && disadvantage) advantage = disadvantage = false;   // uma anula a outra
+  const rolls = disadvantage || advantage ? [roll(), roll()] : [roll()];
+  const die = advantage ? Math.max(...rolls) : Math.min(...rolls);
   const bonus = attrKey ? attrBonus : 0;
   const total = die + bonus;
   const test = testKey && D20_TESTS[testKey] ? D20_TESTS[testKey] : null;
-  return { die, rolls, disadvantage: !!disadvantage, disadvantageReason: typeof disadvantage === "string" ? disadvantage : "", bonus, total, attrKey, test, success: test ? total >= test.min : null };
+  return { die, rolls, disadvantage: !!disadvantage, advantage: !!advantage, disadvantageReason: typeof disadvantage === "string" ? disadvantage : "", bonus, total, attrKey, test, success: test ? total >= test.min : null };
 }
 
 export function d20Message(r){
   const attr = r.attrKey ? ATTRS.find((a) => a.key === r.attrKey) : null;
-  const dice = r.disadvantage ? `2d20 (${r.rolls.join(" e ")} → vale o menor: ${r.die})` : `1d20 (${r.die})`;
+  const dice = r.advantage ? `2d20 com vantagem (${r.rolls.join(" e ")} → vale o maior: ${r.die})` : r.disadvantage ? `2d20 (${r.rolls.join(" e ")} → vale o menor: ${r.die})` : `1d20 (${r.die})`;
   const calc = attr ? `${dice} + ${attr.label} (${r.bonus}) = ${r.total}` : (r.disadvantage ? `${dice} = ${r.total}` : `1d20 = ${r.die}`);
   const dis = r.disadvantage ? ` — com desvantagem${r.disadvantageReason ? ` (${r.disadvantageReason})` : ""}` : "";
   if (!r.test) return calc + dis;
@@ -192,4 +193,9 @@ export function herbEffectText(types, healPct){
   if (e.sanity) parts.push(`restaura ${e.sanity}% de sanidade`);
   if (types.length === 1 && types[0] === "erva_verde") parts.push("não impede o sangramento");
   return parts.join(", ");
+}
+
+// vantagem/desvantagem vinda de efeitos ativos: kind = "adv" | "dis"
+export function fxRollFlag(ch, kind, keys, now = Date.now()){
+  return ((ch && ch.fx) || []).some((f) => !(f.until && f.until <= now) && (f[kind] || []).some((k) => keys.includes(k)));
 }

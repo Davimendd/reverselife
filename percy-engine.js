@@ -4,7 +4,7 @@
 // Convenção: 1 ponto de dano = 1% de dano na ficha.
 // ============================================================
 
-import { ATTRS, attrValue, activeAttrEffectBonus, D20_TESTS, rollD20, maxDamageOf, passiveOf } from "./rules.js";
+import { ATTRS, attrValue, activeAttrEffectBonus, D20_TESTS, rollD20, fxRollFlag, maxDamageOf, passiveOf } from "./rules.js";
 import { BLEED_CHANCE_CRIT_BONUS } from "./hunger-data.js";
 import { gainEnergy } from "./percy-energy.js";
 
@@ -79,7 +79,7 @@ export function usageOf(act){
   return { attrs, attack: !!(act && act.t && (act.dmg || act.melee || act.ranged)) };
 }
 
-const spendKeys = (f) => (f.m ? Object.keys(f.m).filter((k) => f.m[k]) : []);
+const spendKeys = (f) => [...new Set([...Object.keys(f.m || {}).filter((k) => f.m[k]), ...(f.adv || []), ...(f.dis || [])])].filter((k) => k !== "defesa");
 const autoSpendable = (f) => f.acts != null && !f.dodge && !f.tag && !(f.sched && f.sched.length);
 
 // Compatibilidade: fichas com o efeito já ativo antes deste campo existir.
@@ -146,7 +146,7 @@ export function makeFx(def, src, now = Date.now()){
   if (def.dmgBonus) f.dmgBonus = { ...def.dmgBonus };
   if (def.end) f.end = { ...def.end };
   if (def.blockAction) f.blockAction = true;
-  for (const k of ["retaliate", "only", "dodge", "breakOnAttack"]) if (def[k]) f[k] = def[k];
+  for (const k of ["adv", "dis", "retaliate", "only", "dodge", "breakOnAttack"]) if (def[k]) f[k] = def[k];
   if (def.bad) f.bad = 1;
   return f;
 }
@@ -357,7 +357,9 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
   // teste do conjurador: contra dificuldade em ações sem alvo; ataque em ações hostis
   if (act.t || opposed) {
     const atkBonus = (act.dmg || act.melee || act.ranged || opposed) ? fxMod(caster, "ataque", now) : 0;
-    const r = rollD20(opposed ? attackAttr : act.t, testAttr(caster, opposed ? attackAttr : act.t) + (act.tb || 0) + atkBonus, opposed ? null : dcKey, rng, disadv);
+    const r = rollD20(opposed ? attackAttr : act.t, testAttr(caster, opposed ? attackAttr : act.t) + (act.tb || 0) + atkBonus, opposed ? null : dcKey, rng,
+      disadv || fxRollFlag(caster, "dis", opposed ? ["ataque", attackAttr] : [act.t], now),
+      fxRollFlag(caster, "adv", opposed ? ["ataque", attackAttr] : [act.t], now));
     out.test = r;
     out.attackAttr = opposed ? attackAttr : null;
     out.failed = !opposed && r.success === false;
@@ -389,7 +391,8 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     if (opposed) {
       const defenseAttr = act.def || (act.rs && act.rs.a) || "agilidade";
       const defenseBonus = testAttr(foe, defenseAttr) + rsPen;
-      const r = rollD20(defenseAttr, defenseBonus, null, rng, false);
+      const r = rollD20(defenseAttr, defenseBonus, null, rng,
+        fxRollFlag(foe, "dis", ["defesa", defenseAttr], now), fxRollFlag(foe, "adv", ["defesa", defenseAttr], now));
       t.hit = out.crit || r.total < out.test.total;
       t.resisted = !t.hit;
       t.resist = { total: r.total, die: r.die, bonus: r.bonus, need: out.test.total, attr: defenseAttr, contest: true, opposed: true };

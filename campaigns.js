@@ -2,7 +2,7 @@ import { isConfigured, getDb, getFirestoreFns } from "./firebase-core.js";
 import { getCurrentHandle, getCurrentUid, ensureHandle } from "./identity.js";
 import {
   ATTRS, ATTR_POINTS_TOTAL, ATTR_MAX, attrValue, validateAttrs, maxDamageOf, bodyState,
-  bleedProgress, computeBleedTicks, BLEED_TICKS, D20_TESTS, rollD20, d20Message,
+  bleedProgress, computeBleedTicks, BLEED_TICKS, D20_TESTS, rollD20, fxRollFlag, d20Message,
   HERBS, HERB_MIX_BONUS, HERB_SANITY_RESTORE, herbEffect, herbEffectText, INSANE_DESC, carryCapacity, itemsCarried
 } from "./rules.js";
 import { DICE_TABLES, DEFAULT_MODE } from "./dice-data.js";
@@ -3886,7 +3886,7 @@ async function rollAttributeFromSheet(character, attrKey, testKey, cardEl){
   const handle = await ensureHandle();
   if (!handle) return;
   const insaneTest = !!currentCampaign.sanityEnabled && Math.round(fresh.sanity || 0) >= 100;
-  const final = rollD20(attrKey, insaneTest ? 0 : attrValue(fresh, attrKey) + attrBonusOf(fresh, attrKey), testKey, Math.random, disadvantageFor(fresh));
+  const final = rollD20(attrKey, insaneTest ? 0 : attrValue(fresh, attrKey) + attrBonusOf(fresh, attrKey), testKey, Math.random, disadvantageFor(fresh) || fxRollFlag(fresh, "dis", [attrKey]), fxRollFlag(fresh, "adv", [attrKey]));
   let frustrationLoss = 0, becameInsane = false;
   if (isHunger(currentCampaign) && final.success === false) {
     const before = Math.max(0, Math.min(100, Math.round(fresh.sanity || 0)));
@@ -3905,7 +3905,7 @@ async function rollAttributeFromSheet(character, attrKey, testKey, cardEl){
   const caption = [
     attrDef ? attrDef.label : "d20",
     final.test ? `${final.test.label} — ${final.success ? "sucesso" : "falha"}` : "",
-    final.disadvantage ? "desvantagem" : ""
+    final.advantage ? "vantagem" : final.disadvantage ? "desvantagem" : ""
   ].filter(Boolean).join(" · ");
   try {
     await rollOverlay({
