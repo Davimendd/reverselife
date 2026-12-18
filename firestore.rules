@@ -57,61 +57,60 @@ service cloud.firestore {
         && after.get('completed', true) == false;
     }
 
-    // A nova leva do Empório só pode ser criada no início ou depois de vencer o relógio.
+    // A nova leva do Empório só pode ser criada no início ou depois de vencer o relógio, com a duração (hermesInterval, em minutos; padrão 300) definida pelo narrador.
     function rotateHermesShop() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       let before = resource.data.get('hermesShop', {});
       let after = request.resource.data.get('hermesShop', {});
       let nextAt = after.get('nextAt', 0);
+      let interval = resource.data.get('hermesInterval', 300);
+      let ms = interval * 60000;
       return changed.hasOnly(['hermesShop'])
+        && interval is int && interval >= 1 && interval <= 43200
         && (!before.keys().hasAny(['nextAt']) || before.get('nextAt', 0) <= request.time.toMillis())
         && after.keys().hasOnly(['items', 'nextAt'])
         && after.get('items', []).size() >= 7 && after.get('items', []).size() <= 10
-        && nextAt >= request.time.toMillis() + 18000000 - 120000
-        && nextAt <= request.time.toMillis() + 18000000 + 120000;
+        && nextAt >= request.time.toMillis() + ms - 120000
+        && nextAt <= request.time.toMillis() + ms + 120000;
     }
 
     // A compra deve esgotar uma única oferta e debitar o preço publicado do personagem do comprador.
     function buyHermesItem(campaignId) {
-      let before = resource.data.get('hermesShop', {});
       let after = request.resource.data.get('hermesShop', {});
       let sale = after.get('lastSale', {});
       let index = sale.get('offerIndex', -1);
-      let beforeItems = before.get('items', []);
+      let beforeItems = resource.data.get('hermesShop', {}).get('items', []);
       let afterItems = after.get('items', []);
       let oldOffer = beforeItems[index];
       let newOffer = afterItems[index];
-      let key = sale.get('key', '');
-      let price = sale.get('price', 0);
-      let characterId = sale.get('characterId', '');
-      let characterPath = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId);
-      let characterBefore = get(characterPath).data;
-      let characterAfter = getAfter(characterPath).data;
+      // O Firestore aceita no máximo 10 variáveis por função (contando os parâmetros); por isso chave, preço e id da ficha são lidos direto de "sale".
+      let characterBefore = get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(sale.get('characterId', ''))).data;
+      let characterAfter = getAfter(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(sale.get('characterId', ''))).data;
       return request.auth != null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hermesShop'])
-        && after.diff(before).affectedKeys().hasOnly(['items', 'lastSale'])
-        && before.get('nextAt', 0) > request.time.toMillis()
-        && after.get('nextAt', 0) == before.get('nextAt', 0)
+        && after.diff(resource.data.get('hermesShop', {})).affectedKeys().hasOnly(['items', 'lastSale'])
+        && resource.data.get('hermesShop', {}).get('nextAt', 0) > request.time.toMillis()
+        && after.get('nextAt', 0) == resource.data.get('hermesShop', {}).get('nextAt', 0)
         && beforeItems.size() == afterItems.size()
         && index is int && index >= 0 && index < beforeItems.size()
-        && key is string && key.size() > 0
+        && sale.get('key', '') is string && sale.get('key', '').size() > 0
         && sale.keys().hasOnly(['key', 'characterId', 'price', 'offerIndex', 'soldAt'])
-        && price is int && price > 0
+        && sale.get('price', 0) is int && sale.get('price', 0) > 0
         && sale.get('soldAt', 0) >= request.time.toMillis() - 120000
         && sale.get('soldAt', 0) <= request.time.toMillis() + 120000
-        && oldOffer.get('key', '') == key
+        && oldOffer.get('key', '') == sale.get('key', '')
         && oldOffer.get('sold', false) == false
-        && oldOffer.get('price', 0) == price
-        && newOffer.get('key', '') == key
+        && oldOffer.get('price', 0) == sale.get('price', 0)
+        && newOffer.get('key', '') == sale.get('key', '')
         && newOffer.get('sold', false) == true
-        && newOffer.get('soldTo', '') == characterId
-        && newOffer.get('price', 0) == price
+        && newOffer.get('soldTo', '') == sale.get('characterId', '')
+        && newOffer.get('price', 0) == sale.get('price', 0)
         && newOffer.diff(oldOffer).affectedKeys().hasOnly(['sold', 'soldTo'])
         && afterItems.toSet() == beforeItems.toSet().difference([oldOffer].toSet()).union([newOffer].toSet())
         && characterBefore.creatorUid == request.auth.uid
-        && characterBefore.get('drachmas', 0) >= price
+        && characterBefore.get('drachmas', 0) >= sale.get('price', 0)
         && characterAfter.diff(characterBefore).affectedKeys().hasOnly(['drachmas', 'items'])
-        && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) - price;
+        && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) - sale.get('price', 0);
     }
 
     // Missão, crédito de dracmas e marcação de conclusão precisam ocorrer na mesma transação.

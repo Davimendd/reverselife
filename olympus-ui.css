@@ -162,3 +162,9 @@
 .hermes-effects{margin:6px 0;padding:7px 8px;list-style:none;text-align:left;border-radius:7px;background:rgba(217,179,101,.1);border-left:3px solid #d9ad52;color:#f3e6c4;font-size:11px;line-height:1.35}
 .hermes-effects li+li{margin-top:3px}
 .hermes-card.is-sold .hermes-effects{visibility:hidden}
+
+/* Empório: comprar/vender e tempo da leva */
+.hermes-modes{display:flex;margin:0 0 14px;border-bottom:1px solid rgba(213,169,84,.28)}.hermes-modes button{padding:10px 18px;border:0;border-bottom:2px solid transparent;background:none;color:#b5aa99;font:600 13px var(--font-read);cursor:pointer}.hermes-modes button small{margin-left:6px;font-weight:400;color:#8d8576}.hermes-modes button.on{border-bottom-color:#e1bb75;color:#f4d99e}
+.hermes-box[data-mode=sell] .hermes-filters{display:none}.hermes-sell-btns{display:flex;flex-wrap:wrap;gap:6px}
+.hermes-admin{margin:0 0 14px;padding:10px 12px;border:1px dashed rgba(213,169,84,.35);border-radius:8px}.hermes-admin summary{cursor:pointer;color:#d7c39d;font-size:12px}.hermes-admin-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:10px 0 6px}.hermes-admin-row label{display:flex;flex-direction:column;gap:4px;color:#b5aa99;font-size:11px}.hermes-admin-row input{width:84px;padding:8px;border:1px solid rgba(213,169,84,.38);border-radius:7px;background:#111416;color:#f1e9da;font:inherit}.hermes-admin-row button{padding:9px 12px;border:1px solid rgba(220,181,104,.54);border-radius:7px;background:rgba(179,130,48,.15);color:#f3d99f;font-size:11px;cursor:pointer}.hermes-admin small{color:#918b80;font-size:11px}
+@media(max-width:640px){.hermes-modes button{flex:1;padding:10px 6px}.hermes-modes button small{display:none}.hermes-admin-row button{flex:1}}

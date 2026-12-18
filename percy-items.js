@@ -246,6 +246,12 @@ export const PERCY_BY_KEY = Object.fromEntries(PERCY_CATALOG.map((c) => [c.key, 
 const iid = () => `i_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
+// Hermes compra por metade do preço original do catálogo (itens sem preço, como itens de missão ou personalizados, não são comprados)
+export function sellValue(it){
+  const c = PERCY_BY_KEY[it && it.key];
+  return c && c.price > 0 ? Math.max(1, Math.floor(c.price / 2)) : 0;
+}
+
 export function percyItemInfo(key){
   const c = PERCY_BY_KEY[key];
   return c ? { name: c.name, desc: c.desc, category: c.category, tier: c.tier, price: c.price } : { name: "", desc: "", category: "equipamento", tier: 1, price: 0 };

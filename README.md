@@ -748,3 +748,9 @@ A **queda automática de fome e sede** e o **sorteio automático de presentes** 
 
 
 
+
+
+## Empório de Hermes: tempo da leva e venda de itens
+
+- **Tempo exato de cada leva:** o narrador (dono ou co-narrador) abre "Tempo de cada leva" dentro do Empório e define horas e minutos (1 minuto a 30 dias; padrão 5 h). **Salvar** vale para as próximas levas; **salvar e reiniciar o relógio** também recomeça a contagem da leva atual com esse tempo. O valor fica em `hermesInterval` (minutos) na campanha, e a regra `rotateHermesShop` do `firestore.rules` passou a usá-lo. **Publique o `firestore.rules` de novo no Firebase Console.**
+- **Vender itens:** na aba "Vender" do Empório, a ficha escolhida lista seus itens de catálogo. Hermes paga **metade do preço original** (arredondada para baixo, mínimo 1 dracma), de 1 unidade ou de todas. Itens equipados, itens sem preço de catálogo e itens personalizados não são comprados. O item some da ficha e não volta às prateleiras; a venda aparece no histórico da campanha.
