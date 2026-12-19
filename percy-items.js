@@ -133,7 +133,7 @@ export const PERCY_CATALOG = [
 
   // ───────────── consumíveis de combate ─────────────
   { key: "fogo_grego", group: "consumivel", tier: 2, price: 25, name: "Fogo Grego (frasco)", category: "magico",
-    mg: { text: "arremesse: 3d8 de fogo em até 3 alvos e deixa em chamas", attr: "agilidade", dmg: "3d8", foes: 3, consume: true,
+    mg: { text: "arremesse: 3d8 de fogo em até 3 alvos e deixa em chamas", attr: "agilidade", dmg: "3d8", dt: "fogo", foes: 3, consume: true,
       foe: [E("Em chamas (fim: -5 de dano)", { min: 3, bad: 1, end: { dmg: 5 } })] },
     desc: "Chama verde que não apaga com água. Consome o frasco." },
   { key: "bomba_fumaca", group: "consumivel", tier: 1, price: 6, name: "Bomba de Fumaça de Hécate", category: "magico",

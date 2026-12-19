@@ -432,15 +432,23 @@ function ensureModal(){
 const closeModal = () => { if (modalEl) { modalEl.classList.add("hidden"); modalEl.innerHTML = ""; } };
 
 export function monsterAct(atk){
-  const act = { id: atk.id, l: atk.name, t: atk.attr || "forca", foe: atk.targets || 1 };
+  const targets = atk.targets === 0 ? 0 : (atk.targets || 1);
+  const act = { id: atk.id, l: atk.name };
+  if (targets > 0) { act.t = atk.attr || "forca"; act.foe = targets; }
   if (atk.dmg) { act.dmg = atk.dmg; act[atk.range === "ranged" ? "ranged" : "melee"] = true; }
+  if (atk.dt) act.dt = atk.dt;
   if (atk.bleed) act.bleed = atk.bleed;
+  if (atk.pierce) act.pierce = true;
+  if (atk.once) act.cd = "c";
   if (atk.rs) act.rs = { a: atk.rs, vs: "dc" };
-  if (atk.fx && atk.fx.l) {
-    const f = atk.fx;
-    act.ap = [{ l: f.l, bad: 1, ...(f.min ? { min: f.min } : {}), ...(f.acts ? { acts: f.acts } : {}), ...(f.m ? { m: f.m } : {}), ...(f.blockAction ? { blockAction: true } : {}) }];
-  }
-  if (!atk.dmg && !(atk.fx && atk.fx.l)) act.note = true;
+  const fxDef = (f, bad) => ({ l: f.l, ...(bad ? { bad: 1 } : {}),
+    ...(f.min ? { min: f.min } : {}), ...(f.acts ? { acts: f.acts } : {}), ...(f.m ? { m: f.m } : {}), ...(f.blockAction ? { blockAction: true } : {}),
+    ...(f.end ? { end: f.end } : {}), ...(f.dis ? { dis: f.dis } : {}), ...(f.adv ? { adv: f.adv } : {}),
+    ...(f.dr ? { dr: f.dr } : {}), ...(f.absorb ? { absorb: f.absorb } : {}), ...(f.dmgBonus ? { dmgBonus: f.dmgBonus } : {}) });
+  if (atk.fx && atk.fx.l) act.ap = [fxDef(atk.fx, true)];
+  if (atk.selfFx && atk.selfFx.l) act.apSelf = [fxDef(atk.selfFx, false)];
+  if (atk.heal) act.healS = atk.heal;
+  if (!atk.dmg && !(atk.fx && atk.fx.l) && !(atk.selfFx && atk.selfFx.l) && !atk.heal) act.note = true;
   return act;
 }
 
@@ -534,7 +542,7 @@ export async function openAction(character, kind, entryId, actId){
         <label class="pz-opt pz-fxopt"><input type="checkbox" data-pz-fx ${fxEnabled() ? "checked" : ""}> efeitos de tela e som</label>
         <p class="modal-error" data-pz-err></p>
         <div class="pz-result" data-pz-result></div>
-        <button class="roll-btn" data-pz-go><span class="roll-btn-text">${act.note ? "USAR" : "ROLAR"}</span></button>
+        <button class="roll-btn" data-pz-go><span class="roll-btn-text">${act.note || (!act.t && !act.foe) ? "USAR" : "ROLAR"}</span></button>
       </div>
     </div>`;
   const m = ensureModal();
@@ -665,7 +673,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   // 1) alvos
   for (const t of plan.targets) {
     const target = fresh(t.target);
-    const packet = { dmg: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, stopBleed: !!t.stopBleed, fx: t.fx, src: plan.src, bleed: t.bleed || 0, pierce: !!t.pierce,
+    const packet = { dt: act.dt || "", dmg: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, stopBleed: !!t.stopBleed, fx: t.fx, src: plan.src, bleed: t.bleed || 0, pierce: !!t.pierce,
       magic: ["mágico", "arcano", "luminoso", "radiante"].includes(act.dt),
       used: t.resist && t.resist.opposed && t.resist.attr === "agilidade" ? EN.liveFx(target, now).filter((f) => f.dodge).map((f) => f.id) : [] };
     const hasEffect = packet.energy > 0 || packet.used.length || packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length;
@@ -710,7 +718,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   await mutateT(character, (data) => {
     const t0 = Date.now();
     const patch = { cds: EN.startCd(data.cds, entry, act, t0) };
-    if (entry.id === "punch" || String(entry.id).startsWith("item:") || String(entry.id).startsWith("mon:")) delete patch.cds;
+    if (entry.id === "punch" || String(entry.id).startsWith("item:") || (String(entry.id).startsWith("mon:") && !act.cd)) delete patch.cds;
     if (plan.failed && isHunger(ctx.campaign()) && !character.isMonster && (act.dmg || act.melee || act.ranged)) {
       const before = Math.max(0, Math.min(100, Math.round(data.sanity || 0)));
       const after = Math.min(100, before + cutSanity(data, 5));
@@ -790,7 +798,7 @@ async function deliver(target, packet, caster, entry, act){
   }
   await ctx.api.createHit(cid, {
     targetId: target.id, targetKind: target.isMonster ? "monster" : "character", targetName: target.fullName, byName: caster.fullName, byHandle: ctx.handle(),
-    src: packet.src, packet: { dmg: packet.dmg, heal: packet.heal, stopBleed: packet.stopBleed, fx: packet.fx, src: packet.src, bleed: packet.bleed || 0, pierce: !!packet.pierce, magic: !!packet.magic, used: packet.used || [], energy: packet.energy || 0 },
+    src: packet.src, packet: { dt: packet.dt || "", dmg: packet.dmg, heal: packet.heal, stopBleed: packet.stopBleed, fx: packet.fx, src: packet.src, bleed: packet.bleed || 0, pierce: !!packet.pierce, magic: !!packet.magic, used: packet.used || [], energy: packet.energy || 0 },
   });
   return { queued: true, log: `⏳ ${tname} vai sofrer/receber os efeitos de <b>${esc(packet.src)}</b> (de <b>${esc(caster.fullName)}</b>) — aguardando aplicação.` };
 }
@@ -804,6 +812,7 @@ function describeApplied(tname, packet, res, via, mon){
   if (packet.stopBleed) bits.push("teve o sangramento estancado");
   if (res.bled) bits.push("🩸 começou a sangrar");
   if (res.woke) bits.push("recobrou a consciência");
+  if (res.phase) bits.push(`😈 entrou na <b>Fase 2</b>: ${esc(res.phase)}`);
   if (packet.fx && packet.fx.length) bits.push(`recebeu: ${packet.fx.map((f) => esc(f.l)).join("; ")}`);
   const dead = res.after >= res.max && res.before < res.max ? (mon ? " ☠️ foi derrotado!" : " ☠️ morreu.") : "";
   return `${packet.dmg > 0 ? "🩸" : "💚"} ${tname}: ${bits.join(", ")}${via ? ` <small>(${via})</small>` : ""}${dead}`;

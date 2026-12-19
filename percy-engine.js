@@ -247,7 +247,10 @@ export function setDefenseEquipped(items = [], itemId, equipped){
 }
 
 // ---------- dano recebido: reduções, barreiras e armaduras ----------
-export function resolveIncoming(char, amount, now = Date.now(), rng = Math.random, magic = false){
+const DT_ALIAS = { radiante: "luminoso", arcano: "mágico", energia: "mágico" };
+export const dtKey = (dt, magic) => { const k = String(dt || "").toLowerCase(); return DT_ALIAS[k] || k || (magic ? "mágico" : "físico"); };
+
+export function resolveIncoming(char, amount, now = Date.now(), rng = Math.random, magic = false, dt = ""){
   const steps = [];
   let left = Math.max(0, Math.round(amount));
   let fx = (char.fx || []).map((f) => ({ ...f }));
@@ -255,6 +258,14 @@ export function resolveIncoming(char, amount, now = Date.now(), rng = Math.rando
   if (left <= 0) return { final: 0, fx, items, steps };
   const live = (f) => !(f.until && f.until <= now);
 
+  // -1) resistências do monstro por tipo de dano (0 = imune, <1 resiste, >1 vulnerável)
+  if (char.resist && left > 0) {
+    const key = dtKey(dt, magic), mult = char.resist[key];
+    if (mult != null && mult !== 1) {
+      left = Math.max(0, Math.round(left * mult));
+      steps.push(mult === 0 ? `imune a ${key}` : mult < 1 ? `resiste a ${key} (×${mult})` : `vulnerável a ${key} (×${mult})`);
+    }
+  }
   // 0) couraça natural (monstros): reduz um valor fixo de cada golpe
   if (char.armor > 0 && left > 0) {
     const cut = Math.min(left, char.armor);
@@ -307,7 +318,7 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
   if (packet.dmg > 0) {
     const r = packet.pierce
       ? { final: Math.round(packet.dmg), fx, items: char.items, steps: ["ignora armadura"] }       // ex.: erva preta engolida
-      : resolveIncoming({ ...char, fx }, packet.dmg, now, rng, !!packet.magic);
+      : resolveIncoming({ ...char, fx }, packet.dmg, now, rng, !!packet.magic, packet.dt);
     fx = r.fx;
     items = r.items;
     steps.push(...r.steps);
@@ -322,6 +333,22 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
     }
   }
   if (packet.heal > 0) damage = Math.max(0, damage - packet.heal);
+  // monstros: dano do tipo certo suspende a regeneração (ex.: fogo cauteriza a Hidra)
+  if (char.regen > 0 && (char.regenStop || []).length && packet.dmg > 0 && damage > before && char.regenStop.includes(dtKey(packet.dt, packet.magic)) && !fx.some((f) => f.noRegen)) {
+    fx.push({ ...makeFx({ l: "Regeneração suspensa", bad: 1 }, "Regeneração", now), noRegen: true });
+    steps.push("regeneração suspensa");
+  }
+  // monstros: Fase 2 automática ao cruzar o limite de vida
+  let phase = null;
+  if (char.enrage && char.hpMax > 0 && damage > before && damage < max && !fx.some((f) => f.phase)) {
+    const thr = Math.ceil(max * (1 - (char.enrage.at || 50) / 100));
+    if (before < thr && damage >= thr) {
+      const e = char.enrage;
+      fx.push({ ...makeFx({ l: e.l || "Fase 2: Fúria", m: e.m, dmgBonus: e.dmgBonus }, "Fase 2", now), phase: true });
+      phase = e.l || "Fase 2: Fúria";
+      steps.push(`😈 entrou na Fase 2: ${phase}`);
+    }
+  }
   const woke = packet.heal > 0 && fx.some((f) => blocksAction(f) && /^inconsciente\b/i.test(String(f.l || "")));
   if (woke) fx = fx.filter((f) => !(blocksAction(f) && /^inconsciente\b/i.test(String(f.l || ""))));
   if (packet.stopBleed && char.bleeding) patch.bleeding = null;
@@ -331,7 +358,20 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
   fx = pruneFx({ fx }, now).fx;
   patch.fx = fx;
   if (damage !== before) patch.damage = damage;
-  return { patch, before, after: damage, max, steps, absorbed: packet.absorbed || 0, bled: !!packet.bled, woke };
+  return { patch, before, after: damage, max, steps, absorbed: packet.absorbed || 0, bled: !!packet.bled, woke, phase };
+}
+
+// nova rodada do monstro: aplica a regeneração (a menos que esteja suspensa) e devolve o patch
+export function monsterRound(char, now = Date.now()){
+  const dmg = Math.max(0, char.damage || 0);
+  if (!(char.regen > 0) || dmg >= maxDamageOf(char)) return { patch: null, healed: 0, blocked: false };
+  const stop = (char.fx || []).find((f) => f.noRegen);
+  if (stop) {
+    const fx = (char.fx || []).filter((f) => f !== stop);
+    return { patch: { fx }, healed: 0, blocked: true };
+  }
+  const healed = Math.min(char.regen, dmg);
+  return { patch: healed ? { damage: dmg - healed } : null, healed, blocked: false };
 }
 
 // ---------- planejamento de uma ação (poder, presente, soco, arma, objeto mágico) ----------
@@ -439,7 +479,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
 export function magicAct(it){
   const mg = it.mg || {};
   const act = { id: "use", l: `Usar ${it.name}`, t: mg.attr || undefined };
-  if (mg.dmg) { act.dmg = mg.dmg; act.foe = mg.foes || 1; }
+  if (mg.dmg) { act.dmg = mg.dmg; act.foe = mg.foes || 1; if (mg.dt) act.dt = mg.dt; }
   if (mg.foe && mg.foe.length) { act.foe = mg.foes || 1; act.ap = mg.foe; }
   if (mg.heal || (mg.ally && mg.ally.length)) { act.ally = mg.allies || 1; act.self = 1; }
   if (mg.energy) { act.energy = mg.energy; act.ally = mg.allies || 1; act.self = 1; }

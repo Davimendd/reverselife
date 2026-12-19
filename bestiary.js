@@ -8,7 +8,8 @@
 import { ATTRS, maxDamageOf } from "./rules.js";
 import { combatOn, isHunger, fxChips, openAction, esc } from "./percy.js";
 import { THREAT_TEMPLATES } from "./hunger-data.js";
-import { MONSTER_TEMPLATES, TEMPLATE_BY_ID } from "./bestiary-data.js";
+import { MONSTER_TEMPLATES, TEMPLATE_BY_ID, TIERS, RESIST_TYPES, DAMAGE_TYPES } from "./bestiary-data.js";
+import * as EN from "./percy-engine.js";
 
 let ctx = null;
 export function initBestiary(c){ ctx = c; }
@@ -31,33 +32,92 @@ function statusWord(m){
   return ["ileso", "ok"];
 }
 
+const FIELDS = ["fullName", "kind", "ico", "attrs", "hpMax", "armor", "attacks", "tier", "color", "desc", "tactics", "actions", "resist", "regen", "regenStop", "enrage", "traits", "tpl", "v"];
+const snapshot = (m) => JSON.parse(JSON.stringify(Object.fromEntries(FIELDS.filter((k) => m[k] !== undefined).map((k) => [k, m[k]]))));
+const withIds = (attacks) => (attacks || []).map((a, i) => ({ ...a, id: a.id || `at_${Date.now().toString(36)}${i}` }));
+const tplOf = (m) => (m.tpl && TEMPLATE_BY_ID[m.tpl]) || (!hg() && MONSTER_TEMPLATES.find((t) => t.fullName === m.fullName)) || null;
+const outdated = (m) => { const t = !hg() && tplOf(m); return !!(t && t.v && (m.v || 0) < t.v); };
+const phaseThreshold = (m) => (m.enrage ? Math.ceil(maxDamageOf(m) * (1 - (m.enrage.at || 50) / 100)) : null);
+const inPhase2 = (m) => { const t = phaseThreshold(m); return t != null && (m.damage || 0) >= t; };
+const fmtMult = (n) => String(n).replace(".", ",");
+
+function resistChips(m){
+  const r = m.resist || {};
+  const out = Object.keys(r).filter((k) => r[k] !== 1).map((k) => {
+    const t = RESIST_TYPES.find((x) => x.k === k) || { ico: "✦", k };
+    const v = r[k];
+    const cls = v === 0 ? "imm" : v < 1 ? "res" : "vul";
+    const txt = v === 0 ? "imune" : v < 1 ? "resiste" : `vulnerável ×${fmtMult(v)}`;
+    return `<span class="mon-res ${cls}" title="${esc(t.k)}: dano ×${fmtMult(v)}">${t.ico} <b>${esc(t.k)}</b> ${txt}</span>`;
+  });
+  return out.length ? `<div class="mon-resists">${out.join("")}</div>` : "";
+}
+
+function attackBtn(m, a, locked, dead){
+  const used = (m.cds || {})[EN.cdKey(`mon:${m.id}`, a.id)] === "u";
+  const dt = DAMAGE_TYPES.find((d) => d.k === (a.dt || ""));
+  const tags = [
+    a.dmg ? esc(a.dmg) : (a.heal ? `cura ${esc(a.heal)}` : "efeito"),
+    a.targets === 0 ? "em si" : (a.targets > 1 ? `${a.targets} alvos` : ""),
+    a.dt ? esc(dt ? dt.l : a.dt) : "",
+    a.pierce ? "ignora armadura" : "",
+    a.once ? "1x" : "",
+  ].filter(Boolean).join(" · ");
+  return `<span class="mon-atk-wrap">
+    <button type="button" class="pz-act mon-atk ${a.phase === 2 ? "is-p2" : ""} ${locked ? "is-locked" : ""} ${used ? "is-used" : ""}" data-mon-atk="${m.id}|${a.id}" ${dead || locked || used ? "disabled" : ""} title="${esc(a.fx && a.fx.l ? a.fx.l : a.name)}">
+      <span class="mon-atk-n">${locked ? "🔒 " : ""}${esc(a.name)}</span><small>${locked ? `libera na Fase 2` : (used ? "usado neste combate" : tags)}</small>
+    </button>${used ? `<button type="button" class="btn-mini mon-rearm" data-mon-rearm="${m.id}|${a.id}" title="liberar de novo">↺</button>` : ""}
+  </span>`;
+}
+
 function cardHtml(m, narr, now){
   const max = maxDamageOf(m), dmg = m.damage || 0, hp = Math.max(0, max - dmg);
   const pct = Math.min(100, Math.round((dmg / max) * 100));
   const [word, cls] = statusWord(m);
   const dead = dmg >= max;
+  const tier = TIERS[m.tier];
+  const color = m.color || "#d81e1e";
+  const p2 = !dead && inPhase2(m);
   const attrs = ATTRS.map((a) => `<span class="mon-attr"><small>${a.label.slice(0, 3).toUpperCase()}</small><b>${(m.attrs && m.attrs[a.key]) || 0}</b></span>`).join("");
-  const attacks = (m.attacks || []).map((a) => `<button type="button" class="pz-act" data-mon-atk="${m.id}|${a.id}" ${dead ? "disabled" : ""}>${esc(a.name)}<small>${a.dmg ? esc(a.dmg) : "efeito"}${a.targets > 1 ? ` · ${a.targets} alvos` : ""}</small></button>`).join("");
-  return `<article class="mon-card ${dead ? "is-dead" : ""} ${m.revealed ? "" : "is-hidden"}" data-mon="${m.id}">
+  const atks = m.attacks || [];
+  const attacks = atks.map((a) => attackBtn(m, a, a.phase === 2 && !p2, dead)).join("");
+  const tick = m.enrage ? `<i class="mon-tick" style="left:${Math.max(2, Math.min(98, m.enrage.at || 50))}%" title="Fase 2 abaixo de ${m.enrage.at || 50}% de vida"></i>` : "";
+  const stats = [
+    m.armor ? `<span class="mon-chip armor" title="reduz cada golpe sofrido">🛡 couraça <b>-${m.armor}</b></span>` : "",
+    m.actions > 1 ? `<span class="mon-chip act" title="quantas vezes age por rodada">⚡ <b>${m.actions}</b> ações/rodada</span>` : "",
+    m.regen ? `<span class="mon-chip regen" title="recupera vida a cada nova rodada">💚 regenera <b>${m.regen}</b>/rodada</span>` : "",
+    m.enrage ? `<span class="mon-chip p2 ${p2 ? "on" : ""}" title="${esc(m.enrage.l || "Fase 2")}">😈 Fase 2 ${p2 ? "ativa" : `abaixo de ${m.enrage.at || 50}%`}</span>` : "",
+  ].join("");
+  const traits = narr && (m.desc || m.tactics || (m.traits && m.traits.length)) ? `<details class="mon-lore"><summary>traços e tática</summary>
+      ${m.desc ? `<p class="mon-desc">${esc(m.desc)}</p>` : ""}
+      ${m.tactics ? `<p class="mon-tactics"><b>Tática:</b> ${esc(m.tactics)}</p>` : ""}
+      ${(m.traits || []).length ? `<ul class="mon-traits">${m.traits.map((t) => `<li><b>${esc(t.n)}.</b> ${esc(t.d || "")}</li>`).join("")}</ul>` : ""}
+    </details>` : "";
+  return `<article class="mon-card ${dead ? "is-dead" : ""} ${m.revealed ? "" : "is-hidden"} ${p2 ? "is-enraged" : ""} tier-${m.tier || "none"}" data-mon="${m.id}" style="--mc:${esc(color)}">
+    ${narr && tier ? `<span class="mon-tier" style="--tc:${tier.color}">${tier.label}</span>` : ""}
     <header>
       <span class="mon-ico">${esc(m.ico || "👹")}</span>
       <div class="mon-title"><b class="mon-name">${esc(m.fullName)}</b><small>${esc(m.kind || "Monstro")}</small></div>
       ${narr ? `<button type="button" class="btn-mini mon-vis ${m.revealed ? "on" : ""}" data-mon-reveal="${m.id}" title="${m.revealed ? "esconder dos jogadores" : "revelar aos jogadores"}">${m.revealed ? "👁 revelado" : "🙈 oculto"}</button>` : ""}
     </header>
+    ${p2 && !narr ? `<div class="mon-rage">😈 enfurecido!</div>` : ""}
     <div class="mon-hp ${cls}">
-      <div class="mon-bar"><div class="mon-bar-fill" style="width:${100 - pct}%"></div></div>
+      <div class="mon-bar"><div class="mon-bar-fill" style="width:${100 - pct}%"></div>${narr ? tick : ""}</div>
       <span class="mon-hp-text">${narr ? `vida <b>${hp}</b> / ${max}` : ""}${narr ? " · " : ""}${word}</span>
     </div>
-    ${narr ? `<div class="mon-attrs">${attrs}${m.armor ? `<span class="mon-armor">🛡 couraça -${m.armor} por golpe</span>` : ""}</div>` : ""}
+    ${narr ? `<div class="mon-attrs">${attrs}</div><div class="mon-stats">${stats}</div>${resistChips(m)}` : ""}
+    ${outdated(m) && narr ? `<button type="button" class="mon-upgrade" data-mon-upgrade="${m.id}">⬆ há uma versão mais forte deste modelo — atualizar ficha</button>` : ""}
     ${fxChips(m, narr, now)}
     ${narr ? `<div class="mon-attacks">${attacks || `<em class="pz-hint">sem ataques cadastrados</em>`}</div>
+      ${traits}
       <div class="mon-tools">
         <span class="mon-tools-label">vida</span>
         <button type="button" class="btn-mini" data-mon-dmg="${m.id}|10">-10</button>
         <button type="button" class="btn-mini" data-mon-dmg="${m.id}|5">-5</button>
         <button type="button" class="btn-mini" data-mon-dmg="${m.id}|-5">+5</button>
         <button type="button" class="btn-mini" data-mon-dmg="${m.id}|-10">+10</button>
-        <button type="button" class="btn-mini" data-mon-restore="${m.id}" title="vida cheia e sem efeitos">↺ restaurar</button>
+        ${m.regen ? `<button type="button" class="btn-mini" data-mon-round="${m.id}" title="aplica a regeneração (suspensa se levou dano que cauteriza)">⏱ nova rodada</button>` : ""}
+        <button type="button" class="btn-mini" data-mon-restore="${m.id}" title="vida cheia, sem efeitos e ataques liberados">↺ restaurar</button>
         <button type="button" class="btn-mini" data-mon-edit="${m.id}">✎</button>
         <button type="button" class="btn-mini" data-mon-dup="${m.id}" title="duplicar">⧉</button>
         <button type="button" class="btn-mini" data-mon-del="${m.id}" title="excluir">🗑️</button>
@@ -115,8 +175,27 @@ function bind(host, monsters){
   host.querySelectorAll("[data-mon-edit]").forEach((b) => b.addEventListener("click", () => openEditor(find(b.dataset.monEdit))));
   host.querySelectorAll("[data-mon-dup]").forEach((b) => b.addEventListener("click", async () => {
     const m = find(b.dataset.monDup); if (!m) return;
-    const copy = JSON.parse(JSON.stringify({ fullName: `${m.fullName} (cópia)`, kind: m.kind, ico: m.ico, attrs: m.attrs, hpMax: m.hpMax, armor: m.armor, attacks: m.attacks }));
+    const copy = { ...snapshot(m), fullName: `${m.fullName} (cópia)` };
     await ctx.api.createMonster(cid, copy).catch((e) => console.error(e));
+  }));
+  host.querySelectorAll("[data-mon-rearm]").forEach((b) => b.addEventListener("click", () => {
+    const [id, atkId] = b.dataset.monRearm.split("|");
+    mut(id, (d) => { const cds = { ...(d.cds || {}) }; delete cds[EN.cdKey(`mon:${id}`, atkId)]; return { cds }; });
+  }));
+  host.querySelectorAll("[data-mon-round]").forEach((b) => b.addEventListener("click", () => {
+    const m = find(b.dataset.monRound); if (!m) return;
+    let r = null;
+    mut(m.id, (d) => { r = EN.monsterRound(d); return r.patch; }).then(() => {
+      if (!r) return;
+      if (r.blocked) ctx.log("🔥", `<b>${esc(m.ico || "")} ${esc(m.fullName)}</b> estava cauterizado(a) e <b>não regenerou</b> nesta rodada.`);
+      else if (r.healed) ctx.log("💚", `<b>${esc(m.ico || "")} ${esc(m.fullName)}</b> regenerou suas feridas.`);
+    });
+  }));
+  host.querySelectorAll("[data-mon-upgrade]").forEach((b) => b.addEventListener("click", async () => {
+    const m = find(b.dataset.monUpgrade); const t = m && tplOf(m); if (!t) return;
+    if (!confirm(`Atualizar "${m.fullName}" para o modelo atual? Vida máxima, atributos, resistências, fase 2 e ataques serão substituídos (o dano sofrido é mantido).`)) return;
+    const data = snapshot({ ...t, tpl: t.id, v: t.v, attacks: withIds(t.attacks) });
+    await ctx.api.updateMonster(cid, m.id, { ...data, cds: {} }).catch((e) => console.error(e));
   }));
   host.querySelectorAll("[data-mon-del]").forEach((b) => b.addEventListener("click", async () => {
     const m = find(b.dataset.monDel); if (!m) return;
@@ -135,9 +214,13 @@ function bind(host, monsters){
 }
 
 // ---------- editor ----------
+const DT_OPTS = (cur) => DAMAGE_TYPES.map((d) => `<option value="${d.k}" ${d.k === (cur || "") ? "selected" : ""}>${d.l}</option>`).join("");
+
 function attackRow(a = {}){
-  const fx = a.fx || {};
+  const fx = a.fx || {}, sf = a.selfFx || {};
   const modKey = fx.m ? Object.keys(fx.m)[0] : "";
+  const sKey = sf.m ? Object.keys(sf.m)[0] : "";
+  const modOpts = (cur) => MOD_KEYS.map(([k, l]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${l}</option>`).join("");
   return `<div class="mon-atk-row">
     <div class="mon-atk-top">
       <input type="text" class="modal-input" data-f="name" maxlength="40" placeholder="nome do ataque" value="${esc(a.name || "")}">
@@ -146,28 +229,52 @@ function attackRow(a = {}){
     <div class="mon-atk-grid">
       <label>teste<select class="modal-select" data-f="attr">${ATTR_OPTS.replace(`value="${a.attr || "forca"}"`, `value="${a.attr || "forca"}" selected`)}</select></label>
       <label>dano (ex.: 2d6)<input type="text" class="modal-input" data-f="dmg" maxlength="20" placeholder="vazio = só efeito" value="${esc(a.dmg || "")}"></label>
-      <label>tipo<select class="modal-select" data-f="range"><option value="melee" ${a.range !== "ranged" ? "selected" : ""}>corpo a corpo</option><option value="ranged" ${a.range === "ranged" ? "selected" : ""}>à distância</option></select></label>
-      <label>alvos<input type="number" class="modal-input" data-f="targets" min="1" max="8" value="${a.targets || 1}"></label>
+      <label>tipo de dano<select class="modal-select" data-f="dt">${DT_OPTS(a.dt)}</select></label>
+      <label>alcance<select class="modal-select" data-f="range"><option value="melee" ${a.range !== "ranged" ? "selected" : ""}>corpo a corpo</option><option value="ranged" ${a.range === "ranged" ? "selected" : ""}>à distância</option></select></label>
+      <label>alvos (0 = só em si)<input type="number" class="modal-input" data-f="targets" min="0" max="8" value="${a.targets === 0 ? 0 : (a.targets || 1)}"></label>
       <label>% sangramento<input type="number" class="modal-input" data-f="bleed" min="0" max="95" value="${a.bleed || 0}"></label>
-      <label>resistência<select class="modal-select" data-f="rs"><option value="">nenhuma</option>${ATTR_OPTS.replace(`value="${a.rs || ""}"`, `value="${a.rs}" selected`)}</select></label>
+      <label>defesa do alvo<select class="modal-select" data-f="rs"><option value="">padrão</option>${ATTR_OPTS.replace(`value="${a.rs || ""}"`, `value="${a.rs}" selected`)}</select></label>
+      <label>cura em si (ex.: 3d10)<input type="text" class="modal-input" data-f="heal" maxlength="20" value="${esc(a.heal || "")}"></label>
+    </div>
+    <div class="mon-checks">
+      <label><input type="checkbox" data-f="once" ${a.once ? "checked" : ""}> 1x por combate</label>
+      <label><input type="checkbox" data-f="phase2" ${a.phase === 2 ? "checked" : ""}> só na Fase 2</label>
+      <label><input type="checkbox" data-f="pierce" ${a.pierce ? "checked" : ""}> ignora couraça/armadura</label>
     </div>
     <div class="mon-atk-fx">
-      <span class="modal-label">efeito em quem falhar (opcional)</span>
-      <input type="text" class="modal-input" data-f="fxl" maxlength="60" placeholder="ex.: Veneno (-2 Vigor)" value="${esc(fx.l || "")}">
+      <span class="modal-label">efeito em quem for atingido (opcional)</span>
+      <input type="text" class="modal-input" data-f="fxl" maxlength="70" placeholder="ex.: Veneno (-2 Vigor)" value="${esc(fx.l || "")}">
       <div class="mon-atk-grid">
-        <label>modificador<select class="modal-select" data-f="fxk">${MOD_KEYS.map(([k, l]) => `<option value="${k}" ${k === modKey ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label>modificador<select class="modal-select" data-f="fxk">${modOpts(modKey)}</select></label>
         <label>valor<input type="number" class="modal-input" data-f="fxv" value="${modKey ? fx.m[modKey] : -2}"></label>
         <label>duração<select class="modal-select" data-f="fxd"><option value="min" ${!fx.acts ? "selected" : ""}>minutos</option><option value="acts" ${fx.acts ? "selected" : ""}>ações</option></select></label>
         <label>quantidade<input type="number" class="modal-input" data-f="fxn" min="1" value="${fx.acts || fx.min || 5}"></label>
+        <label>dano ao fim<input type="number" class="modal-input" data-f="fxend" min="0" value="${(fx.end && fx.end.dmg) || 0}"></label>
       </div>
-      <label><input type="checkbox" data-f="fxblock" ${fx.blockAction ? "checked" : ""}> este efeito bloqueia a próxima ação</label>
+      <label class="mon-inl"><input type="checkbox" data-f="fxblock" ${fx.blockAction ? "checked" : ""}> este efeito bloqueia a próxima ação</label>
+    </div>
+    <div class="mon-atk-fx">
+      <span class="modal-label">efeito no próprio monstro (opcional)</span>
+      <input type="text" class="modal-input" data-f="sfl" maxlength="70" placeholder="ex.: Escudo de ossos (-5 por golpe)" value="${esc(sf.l || "")}">
+      <div class="mon-atk-grid">
+        <label>modificador<select class="modal-select" data-f="sfk">${modOpts(sKey)}</select></label>
+        <label>valor<input type="number" class="modal-input" data-f="sfv" value="${sKey ? sf.m[sKey] : 2}"></label>
+        <label>redução por golpe<input type="number" class="modal-input" data-f="sfdr" min="0" value="${sf.dr || 0}"></label>
+        <label>duração (min)<input type="number" class="modal-input" data-f="sfmin" min="1" value="${sf.min || 5}"></label>
+      </div>
     </div>
   </div>`;
 }
 
+const traitRow = (t = {}) => `<div class="mon-trait-row">
+  <input type="text" class="modal-input" data-t="n" maxlength="40" placeholder="traço" value="${esc(t.n || "")}">
+  <input type="text" class="modal-input" data-t="d" maxlength="220" placeholder="o que ele faz" value="${esc(t.d || "")}">
+  <button type="button" class="btn-mini" data-rm-trait title="remover">✕</button></div>`;
+
 function openEditor(monster){
   const editing = !!monster;
-  const base = monster || { fullName: "", kind: "", ico: "👹", attrs: { forca: 3, agilidade: 3, vigor: 3, carisma: 1, intelecto: 1 }, hpMax: 40, armor: 0, attacks: [{ name: "Ataque", attr: "forca", dmg: "1d8", range: "melee", targets: 1 }] };
+  const base = monster || { fullName: "", kind: "", ico: "👹", tier: "", color: "#d81e1e", attrs: { forca: 3, agilidade: 3, vigor: 3, carisma: 1, intelecto: 1 }, hpMax: 120, armor: 2, attacks: [{ name: "Ataque", attr: "forca", dmg: "2d8", range: "melee", targets: 1 }] };
+  let tplRef = monster ? { tpl: monster.tpl, v: monster.v } : {};
   let host = document.getElementById("monsterModal");
   if (!host) { host = document.createElement("div"); host.id = "monsterModal"; host.className = "modal-overlay hidden"; document.body.appendChild(host); host.addEventListener("click", (e) => { if (e.target === host) host.classList.add("hidden"); }); }
   host.innerHTML = `
@@ -176,7 +283,7 @@ function openEditor(monster){
         <span class="terminal-title">/bin/${editing ? "editar" : "novo"}_monstro</span><button class="modal-close" data-mm-close aria-label="Fechar">✕</button></div>
       <div class="modal-body">
         ${editing ? "" : `<label class="modal-label">começar de um modelo</label>
-        <select class="modal-select" data-mm-tpl><option value="">em branco</option>${templates().map((t) => `<option value="${t.id}">${t.ico} ${esc(t.fullName)} — ${esc(t.kind)}</option>`).join("")}</select>`}
+        <select class="modal-select" data-mm-tpl><option value="">em branco</option>${templates().map((t) => `<option value="${t.id}">${t.ico} ${esc(t.fullName)} — ${esc(t.kind)}${t.tier ? ` · ${TIERS[t.tier].label}` : ""}</option>`).join("")}</select>`}
         <div class="mon-form" data-mm-form></div>
         <p class="modal-error" data-mm-err></p>
         <button class="roll-btn" data-mm-save><span class="roll-btn-text">${editing ? "SALVAR" : "ADICIONAR AO BESTIÁRIO"}</span></button>
@@ -185,6 +292,8 @@ function openEditor(monster){
   host.classList.remove("hidden");
   const q = (s) => host.querySelector(s);
   const fill = (d) => {
+    const en = d.enrage || {}, em = en.m || {};
+    const rs = d.resist || {};
     q("[data-mm-form]").innerHTML = `
       <div class="mon-top-grid">
         <label>ícone<input type="text" class="modal-input" data-m="ico" maxlength="4" value="${esc(d.ico || "👹")}"></label>
@@ -193,11 +302,38 @@ function openEditor(monster){
       <label class="modal-label">tipo</label>
       <div class="modal-input-row"><span class="prompt">&gt;</span><input type="text" class="modal-input" data-m="kind" maxlength="50" placeholder="ex.: Besta do labirinto" value="${esc(d.kind || "")}"></div>
       <div class="mon-top-grid">
-        <label>vida (pontos)<input type="number" class="modal-input" data-m="hpMax" min="1" value="${d.hpMax || 40}"></label>
-        <label>couraça (reduz cada golpe)<input type="number" class="modal-input" data-m="armor" min="0" value="${d.armor || 0}"></label>
+        <label>nível de ameaça<select class="modal-select" data-m="tier"><option value="">nenhum</option>${Object.entries(TIERS).map(([k, t]) => `<option value="${k}" ${k === d.tier ? "selected" : ""}>${t.label}</option>`).join("")}</select></label>
+        <label>cor do monstro<input type="color" class="modal-input mon-color" data-m="color" value="${esc(d.color || "#d81e1e")}"></label>
       </div>
+      <div class="mon-top-grid">
+        <label>vida (pontos)<input type="number" class="modal-input" data-m="hpMax" min="1" value="${d.hpMax || 120}"></label>
+        <label>couraça (reduz cada golpe)<input type="number" class="modal-input" data-m="armor" min="0" value="${d.armor || 0}"></label>
+        <label>ações por rodada (lembrete)<input type="number" class="modal-input" data-m="actions" min="1" max="6" value="${d.actions || 1}"></label>
+        <label>regeneração por rodada<input type="number" class="modal-input" data-m="regen" min="0" value="${d.regen || 0}"></label>
+      </div>
+      <span class="modal-label">dano que suspende a regeneração</span>
+      <div class="mon-checks">${RESIST_TYPES.map((t) => `<label><input type="checkbox" data-stop="${t.k}" ${(d.regenStop || []).includes(t.k) ? "checked" : ""}> ${t.ico} ${esc(t.k)}</label>`).join("")}</div>
       <span class="modal-label">atributos (sem limite de pontos)</span>
       <div class="mon-attr-grid">${ATTRS.map((a) => `<label>${a.label}<input type="number" class="modal-input" data-attr="${a.key}" min="0" max="15" value="${(d.attrs && d.attrs[a.key]) ?? 1}"></label>`).join("")}</div>
+      <span class="modal-label">resistências e fraquezas por tipo de dano</span>
+      <div class="mon-res-grid">${RESIST_TYPES.map((t) => { const v = rs[t.k] == null ? 1 : rs[t.k]; const o = (val, l) => `<option value="${val}" ${val === v ? "selected" : ""}>${l}</option>`; return `<label>${t.ico} ${esc(t.k)}<select class="modal-select" data-res="${t.k}">${o(1, "normal")}${o(0, "imune")}${o(0.5, "resiste (×0,5)")}${o(1.5, "vulnerável (×1,5)")}${o(2, "muito vulnerável (×2)")}</select></label>`; }).join("")}</div>
+      <div class="mon-p2-box">
+        <label class="mon-inl"><input type="checkbox" data-en="on" ${d.enrage ? "checked" : ""}> 😈 Fase 2 automática (o monstro fica mais forte ao perder vida)</label>
+        <div class="mon-atk-grid">
+          <label>entra com vida abaixo de (%)<input type="number" class="modal-input" data-en="at" min="5" max="95" value="${en.at || 50}"></label>
+          <label>nome da fase<input type="text" class="modal-input" data-en="l" maxlength="40" value="${esc(en.l || "Fúria")}"></label>
+          <label>dado extra de dano<input type="text" class="modal-input" data-en="dmg" maxlength="12" placeholder="ex.: 1d6" value="${esc((en.dmgBonus && (en.dmgBonus.all || en.dmgBonus.melee)) || "")}"></label>
+          <label>extra só corpo a corpo?<select class="modal-select" data-en="melee"><option value="all">todo dano</option><option value="melee" ${en.dmgBonus && en.dmgBonus.melee && !en.dmgBonus.all ? "selected" : ""}>só corpo a corpo</option></select></label>
+        </div>
+        <div class="mon-attr-grid six">${[...ATTRS.map((a) => [a.key, a.label]), ["ataque", "Ataques"]].map(([k, l]) => `<label>+${l}<input type="number" class="modal-input" data-enm="${k}" value="${em[k] || 0}"></label>`).join("")}</div>
+      </div>
+      <span class="modal-label">traços (lembretes narrativos)</span>
+      <div data-mm-traits>${(d.traits || []).map(traitRow).join("")}</div>
+      <button type="button" class="btn-mini" data-mm-addtrait>+ traço</button>
+      <label class="modal-label">descrição</label>
+      <textarea class="modal-input mon-text" data-m="desc" maxlength="300" rows="2">${esc(d.desc || "")}</textarea>
+      <label class="modal-label">tática / fraquezas (só o narrador vê)</label>
+      <textarea class="modal-input mon-text" data-m="tactics" maxlength="300" rows="2">${esc(d.tactics || "")}</textarea>
       <span class="modal-label">ataques e habilidades</span>
       <div data-mm-atks>${(d.attacks || []).map(attackRow).join("")}</div>
       <button type="button" class="btn-mini" data-mm-addatk>+ ataque</button>`;
@@ -205,13 +341,18 @@ function openEditor(monster){
   };
   const wireRows = () => {
     host.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => b.closest(".mon-atk-row").remove());
-    const add = q("[data-mm-addatk]");
-    add.onclick = () => { q("[data-mm-atks]").insertAdjacentHTML("beforeend", attackRow({})); wireRows(); };
+    host.querySelectorAll("[data-rm-trait]").forEach((b) => b.onclick = () => b.closest(".mon-trait-row").remove());
+    q("[data-mm-addatk]").onclick = () => { q("[data-mm-atks]").insertAdjacentHTML("beforeend", attackRow({})); wireRows(); };
+    q("[data-mm-addtrait]").onclick = () => { q("[data-mm-traits]").insertAdjacentHTML("beforeend", traitRow({})); wireRows(); };
   };
   fill(base);
   q("[data-mm-close]").onclick = () => host.classList.add("hidden");
   const tpl = q("[data-mm-tpl]");
-  if (tpl) tpl.onchange = () => { const t = tplById(tpl.value); fill(t || { ...base, fullName: "", kind: "" }); };
+  if (tpl) tpl.onchange = () => {
+    const t = tplById(tpl.value);
+    tplRef = t && t.v ? { tpl: t.id, v: t.v } : {};
+    fill(t || { ...base, fullName: "", kind: "" });
+  };
 
   q("[data-mm-save]").onclick = async () => {
     const err = q("[data-mm-err]"); err.textContent = "";
@@ -224,19 +365,45 @@ function openEditor(monster){
     const attacks = [];
     for (const row of host.querySelectorAll(".mon-atk-row")) {
       const g = (k) => row.querySelector(`[data-f="${k}"]`).value.trim();
+      const chk = (k) => row.querySelector(`[data-f="${k}"]`).checked;
       const name = g("name");
       if (!name) { err.textContent = "todo ataque precisa de um nome."; return; }
       if (!okDice(g("dmg"))) { err.textContent = `dado de dano inválido em "${name}" (ex.: 2d6).`; return; }
-      const atk = { id: `at_${Date.now().toString(36)}${attacks.length}`, name, attr: g("attr"), dmg: g("dmg"), range: g("range"), targets: Math.min(8, Math.max(1, parseInt(g("targets"), 10) || 1)) };
+      if (!okDice(g("heal"))) { err.textContent = `dado de cura inválido em "${name}" (ex.: 3d10).`; return; }
+      const tg = parseInt(g("targets"), 10);
+      const atk = { id: `at_${Date.now().toString(36)}${attacks.length}`, name, attr: g("attr"), dmg: g("dmg"), range: g("range"), targets: Number.isNaN(tg) ? 1 : Math.min(8, Math.max(0, tg)) };
+      if (g("dt")) atk.dt = g("dt");
       if (g("rs")) atk.rs = g("rs");
+      if (g("heal")) atk.heal = g("heal");
       if (parseInt(g("bleed"), 10) > 0) atk.bleed = Math.min(95, parseInt(g("bleed"), 10));
+      if (chk("once")) atk.once = true;
+      if (chk("phase2")) atk.phase = 2;
+      if (chk("pierce")) atk.pierce = true;
       if (g("fxl")) {
-        const n = Math.max(1, parseInt(g("fxn"), 10) || 1), k = g("fxk"), v = parseInt(g("fxv"), 10) || 0;
-        atk.fx = { l: g("fxl"), ...(g("fxd") === "acts" ? { acts: n } : { min: n }), ...(k && v ? { m: { [k]: v } } : {}), ...(row.querySelector('[data-f="fxblock"]').checked ? { blockAction: true } : {}) };
+        const n = Math.max(1, parseInt(g("fxn"), 10) || 1), k = g("fxk"), v = parseInt(g("fxv"), 10) || 0, end = parseInt(g("fxend"), 10) || 0;
+        atk.fx = { l: g("fxl"), ...(g("fxd") === "acts" ? { acts: n } : { min: n }), ...(k && v ? { m: { [k]: v } } : {}), ...(chk("fxblock") ? { blockAction: true } : {}), ...(end > 0 ? { end: { dmg: end } } : {}) };
+      }
+      if (g("sfl")) {
+        const k = g("sfk"), v = parseInt(g("sfv"), 10) || 0, dr = parseInt(g("sfdr"), 10) || 0;
+        atk.selfFx = { l: g("sfl"), min: Math.max(1, parseInt(g("sfmin"), 10) || 5), ...(k && v ? { m: { [k]: v } } : {}), ...(dr > 0 ? { dr } : {}) };
       }
       attacks.push(atk);
     }
-    const data = { fullName, kind: val("kind"), ico: val("ico") || "👹", hpMax, armor, attrs, attacks };
+    const resist = {};
+    host.querySelectorAll("[data-res]").forEach((sel) => { const v = parseFloat(sel.value); if (v !== 1) resist[sel.dataset.res] = v; });
+    const regenStop = [...host.querySelectorAll("[data-stop]:checked")].map((c) => c.dataset.stop);
+    const regen = Math.max(0, parseInt(val("regen"), 10) || 0);
+    let enrage = null;
+    if (q('[data-en="on"]').checked) {
+      const m = {}; host.querySelectorAll("[data-enm]").forEach((i) => { const v = parseInt(i.value, 10) || 0; if (v) m[i.dataset.enm] = v; });
+      const dice = q('[data-en="dmg"]').value.trim();
+      if (!okDice(dice)) { err.textContent = "dado extra da Fase 2 inválido (ex.: 1d6)."; return; }
+      enrage = { at: Math.min(95, Math.max(5, parseInt(q('[data-en="at"]').value, 10) || 50)), l: q('[data-en="l"]').value.trim() || "Fúria", m, ...(dice ? { dmgBonus: { [q('[data-en="melee"]').value]: dice } } : {}) };
+    }
+    const traits = [...host.querySelectorAll(".mon-trait-row")].map((r) => ({ n: r.querySelector('[data-t="n"]').value.trim(), d: r.querySelector('[data-t="d"]').value.trim() })).filter((t) => t.n);
+    const data = { fullName, kind: val("kind"), ico: val("ico") || "👹", tier: val("tier"), color: val("color") || "#d81e1e", desc: val("desc"), tactics: val("tactics"),
+      hpMax, armor, actions: Math.min(6, Math.max(1, parseInt(val("actions"), 10) || 1)), regen, regenStop: regen ? regenStop : [], resist, enrage, traits, attrs, attacks,
+      ...(tplRef.tpl ? { tpl: tplRef.tpl, v: tplRef.v } : {}) };
     const btn = q("[data-mm-save]"); btn.disabled = true;
     try {
       const cid = ctx.campaign().id;
