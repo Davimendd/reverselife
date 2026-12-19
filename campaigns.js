@@ -2954,7 +2954,7 @@ function renderCharacterCard(character){
                 ${(herbsOn && canTransferItems && HERBS[item.category])
                   ? `<button class="btn-mini" data-action="item-herb" data-item-id="${item.id}" ${(item.quantity > 0 && herbUsable(item.category, damage, bleedNow, sanity, !!character.infection)) ? "" : "disabled"}>usar</button>`
                   : ""}
-                ${(canTransferItems && item.category === "cura" && !item.key)
+                ${(canTransferItems && item.category === "cura" && (!item.key || !hgOn))
                   ? `<button class="btn-mini" data-action="item-cure" data-item-id="${item.id}" ${(item.quantity > 0 && (damage > 0 || bleedNow)) ? "" : "disabled"}>usar (cura)</button>`
                   : ""}
                 ${(hungerThirstOn && canTransferItems && !item.key && (item.category === "alimento" || item.category === "bebida"))
