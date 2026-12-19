@@ -301,78 +301,73 @@ service cloud.firestore {
         && after.get('completed', true) == false;
     }
 
-    // A nova leva do Empório só pode ser criada no início ou depois de vencer o relógio.
+    // A nova leva do Empório só pode ser criada no início ou depois de vencer o relógio, com a duração (hermesInterval, em minutos; padrão 300) definida pelo narrador.
     function rotateHermesShop() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       let before = resource.data.get('hermesShop', {});
       let after = request.resource.data.get('hermesShop', {});
       let nextAt = after.get('nextAt', 0);
+      let interval = resource.data.get('hermesInterval', 300);
+      let ms = interval * 60000;
       return changed.hasOnly(['hermesShop'])
+        && interval is int && interval >= 1 && interval <= 43200
         && (!before.keys().hasAny(['nextAt']) || before.get('nextAt', 0) <= request.time.toMillis())
         && after.keys().hasOnly(['items', 'nextAt'])
         && after.get('items', []).size() >= 7 && after.get('items', []).size() <= 10
-        && nextAt >= request.time.toMillis() + 18000000 - 120000
-        && nextAt <= request.time.toMillis() + 18000000 + 120000;
+        && nextAt >= request.time.toMillis() + ms - 120000
+        && nextAt <= request.time.toMillis() + ms + 120000;
     }
 
     // A compra deve esgotar uma única oferta e debitar o preço publicado do personagem do comprador.
     function buyHermesItem(campaignId) {
-      let before = resource.data.get('hermesShop', {});
       let after = request.resource.data.get('hermesShop', {});
       let sale = after.get('lastSale', {});
-      let index = sale.get('offerIndex', -1);
-      let beforeItems = before.get('items', []);
+      let beforeItems = resource.data.get('hermesShop', {}).get('items', []);
       let afterItems = after.get('items', []);
-      let oldOffer = beforeItems[index];
-      let newOffer = afterItems[index];
-      let key = sale.get('key', '');
-      let price = sale.get('price', 0);
-      let characterId = sale.get('characterId', '');
-      let characterPath = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId);
-      let characterBefore = get(characterPath).data;
-      let characterAfter = getAfter(characterPath).data;
+      let newOffer = afterItems[sale.get('offerIndex', -1)];
+      // O Firestore aceita no máximo 10 variáveis por função (contando os parâmetros); por isso chave, preço e id da ficha são lidos direto de "sale".
+      let characterBefore = get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(sale.get('characterId', ''))).data;
+      let characterAfter = getAfter(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(sale.get('characterId', ''))).data;
       return request.auth != null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hermesShop'])
-        && after.diff(before).affectedKeys().hasOnly(['items', 'lastSale'])
-        && before.get('nextAt', 0) > request.time.toMillis()
-        && after.get('nextAt', 0) == before.get('nextAt', 0)
+        && after.diff(resource.data.get('hermesShop', {})).affectedKeys().hasOnly(['items', 'lastSale'])
+        && resource.data.get('hermesShop', {}).get('nextAt', 0) > request.time.toMillis()
+        && after.get('nextAt', 0) == resource.data.get('hermesShop', {}).get('nextAt', 0)
         && beforeItems.size() == afterItems.size()
-        && index is int && index >= 0 && index < beforeItems.size()
-        && key is string && key.size() > 0
+        && sale.get('offerIndex', -1) is int && sale.get('offerIndex', -1) >= 0 && sale.get('offerIndex', -1) < beforeItems.size()
+        && sale.get('key', '') is string && sale.get('key', '').size() > 0
         && sale.keys().hasOnly(['key', 'characterId', 'price', 'offerIndex', 'soldAt'])
-        && price is int && price > 0
+        && sale.get('price', 0) is int && sale.get('price', 0) > 0
         && sale.get('soldAt', 0) >= request.time.toMillis() - 120000
         && sale.get('soldAt', 0) <= request.time.toMillis() + 120000
-        && oldOffer.get('key', '') == key
-        && oldOffer.get('sold', false) == false
-        && oldOffer.get('price', 0) == price
-        && newOffer.get('key', '') == key
+        && beforeItems[sale.get('offerIndex', -1)].get('key', '') == sale.get('key', '')
+        && beforeItems[sale.get('offerIndex', -1)].get('sold', false) == false
+        && beforeItems[sale.get('offerIndex', -1)].get('price', 0) == sale.get('price', 0)
+        && newOffer.get('key', '') == sale.get('key', '')
         && newOffer.get('sold', false) == true
-        && newOffer.get('soldTo', '') == characterId
-        && newOffer.get('price', 0) == price
-        && newOffer.diff(oldOffer).affectedKeys().hasOnly(['sold', 'soldTo'])
-        && afterItems.toSet() == beforeItems.toSet().difference([oldOffer].toSet()).union([newOffer].toSet())
+        && newOffer.get('soldTo', '') == sale.get('characterId', '')
+        && newOffer.get('price', 0) == sale.get('price', 0)
+        && newOffer.diff(beforeItems[sale.get('offerIndex', -1)]).affectedKeys().hasOnly(['sold', 'soldTo'])
+        && afterItems.toSet() == beforeItems.toSet().difference([beforeItems[sale.get('offerIndex', -1)]].toSet()).union([newOffer].toSet())
         && characterBefore.creatorUid == request.auth.uid
-        && characterBefore.get('drachmas', 0) >= price
+        && characterBefore.get('drachmas', 0) >= sale.get('price', 0)
         && characterAfter.diff(characterBefore).affectedKeys().hasOnly(['drachmas', 'items'])
-        && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) - price;
+        && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) - sale.get('price', 0);
     }
 
     // Missão, crédito de dracmas e marcação de conclusão precisam ocorrer na mesma transação.
     function claimDivineMission(campaignId) {
-      let changed = request.resource.data.diff(resource.data).affectedKeys();
       let before = resource.data.get('divineMission', {});
       let after = request.resource.data.get('divineMission', {});
       let mission = before.get('mission', {});
-      let characterId = after.get('completedByCharacter', '');
-      let characterPath = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId);
+      let characterPath = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(after.get('completedByCharacter', ''));
       let characterBefore = get(characterPath).data;
       let characterAfter = getAfter(characterPath).data;
       let reward = mission.get('tier', '') == 'comum' ? 10
         : mission.get('tier', '') == 'rara' ? 30
         : mission.get('tier', '') == 'lendaria' ? 50 : 0;
       return request.auth != null
-        && changed.hasOnly(['divineMission'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['divineMission'])
         && before.get('completed', false) == false
         && after.get('completed', false) == true
         && after.diff(before).affectedKeys().hasOnly(['completed', 'completedAt', 'completedByCharacter', 'completedByName', 'reward'])
@@ -384,6 +379,28 @@ service cloud.firestore {
         && characterBefore.creatorUid == request.auth.uid
         && characterAfter.diff(characterBefore).affectedKeys().hasOnly(['drachmas'])
         && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) + reward;
+    }
+
+    // Transferência de dracmas entre fichas: o destinatário só pode ganhar dracmas se, na mesma operação,
+    // a ficha de origem (do próprio usuário) perder exatamente o mesmo valor.
+    function drachmaTransferOk(campaignId) {
+      let after = request.resource.data;
+      let before = resource.data;
+      let t = after.get('lastTransfer', {});
+      let fromId = t.get('from', '');
+      let fromPath = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(fromId);
+      let amount = after.get('drachmas', 0) - before.get('drachmas', 0);
+      return request.auth != null
+        && after.diff(before).affectedKeys().hasOnly(['drachmas', 'lastTransfer'])
+        && fromId is string && fromId.size() > 0
+        && amount is int && amount > 0
+        && t.get('amount', 0) == amount
+        && t.get('at', 0) >= request.time.toMillis() - 120000
+        && t.get('at', 0) <= request.time.toMillis() + 120000
+        && get(fromPath).data.get('creatorUid', '') == request.auth.uid
+        && getAfter(fromPath).data.diff(get(fromPath).data).affectedKeys().hasOnly(['drachmas'])
+        && getAfter(fromPath).data.get('drachmas', 0) == get(fromPath).data.get('drachmas', 0) - amount
+        && getAfter(fromPath).data.get('drachmas', 0) >= 0;
     }
 
     function isNarrator(campaignId) {
@@ -438,8 +455,9 @@ service cloud.firestore {
           || request.auth.uid == resource.data.creatorUid
           || isNarrator(campaignId)
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items'])
+          || drachmaTransferOk(campaignId)
           // Jogos Vorazes: ataques e efeitos aplicados imediatamente.
-          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst'])
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst', 'energy'])
         );
         allow delete: if request.auth != null && (isNarrator(campaignId) || request.auth.uid == resource.data.get('creatorUid', ''));
       }
@@ -453,7 +471,7 @@ service cloud.firestore {
       match /monsters/{monsterId} {
         allow read: if true;
         allow create, delete: if request.auth != null && isNarrator(campaignId);
-        allow update: if request.auth != null && (isNarrator(campaignId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx']));
+        allow update: if request.auth != null && (isNarrator(campaignId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items']));
       }
       match /arena/{docId} {
         allow read: if true;
@@ -469,10 +487,9 @@ service cloud.firestore {
       match /hits/{hitId} {
         allow read: if true;
         allow create: if request.auth != null;
-        allow update: if request.auth != null && (
-          isNarrator(campaignId)
-          || request.auth.uid == get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(resource.data.targetId)).data.creatorUid
-        ) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['applied', 'appliedBy', 'appliedAt']);
+        // Qualquer jogador conectado pode aplicar um hit pendente (a campanha não trava sem narrador online).
+        allow update: if request.auth != null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['applied', 'appliedBy', 'appliedAt']);
         allow delete: if request.auth != null && isNarrator(campaignId);
       }
     }
@@ -762,3 +779,15 @@ A **queda automática de fome e sede** e o **sorteio automático de presentes** 
 
 - **Tempo exato de cada leva:** o narrador (dono ou co-narrador) abre "Tempo de cada leva" dentro do Empório e define horas e minutos (1 minuto a 30 dias; padrão 5 h). **Salvar** vale para as próximas levas; **salvar e reiniciar o relógio** também recomeça a contagem da leva atual com esse tempo. O valor fica em `hermesInterval` (minutos) na campanha, e a regra `rotateHermesShop` do `firestore.rules` passou a usá-lo. **Publique o `firestore.rules` de novo no Firebase Console.**
 - **Vender itens:** na aba "Vender" do Empório, a ficha escolhida lista seus itens de catálogo. Hermes paga **metade do preço original** (arredondada para baixo, mínimo 1 dracma), de 1 unidade ou de todas. Itens equipados, itens sem preço de catálogo e itens personalizados não são comprados. O item some da ficha e não volta às prateleiras; a venda aparece no histórico da campanha.
+
+
+## Campanha sem depender do narrador online
+
+Antes, ataques do Percy Jackson contra a ficha de outro jogador ficavam "aguardando aplicação" e o fogo, os efeitos com fim e o sangramento só passavam o tempo se o dono da ficha ou o narrador estivesse com o site aberto. Agora:
+
+- Ataques e efeitos do Percy Jackson são aplicados na hora, como já era nos Jogos Vorazes.
+- Qualquer aba aberta na campanha passa o tempo de todas as fichas e monstros (fogo, fim de efeitos, sangramento). Cada gravação é uma transação, então só uma aba grava e o histórico não duplica.
+- Hits que sobrarem na fila são aplicados por qualquer jogador conectado.
+- A recarga da Energia Divina, as levas do Empório, as Missões Divinas e os relógios da arena já eram calculados por horário e continuam funcionando sem narrador.
+
+**Importante:** publique de novo o `firestore.rules` (Firebase → Firestore → Regras → Publicar). Sem isso o site continua funcionando como antes (cai na fila e tenta de novo a cada 1 min, sem travar nada).

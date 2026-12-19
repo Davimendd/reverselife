@@ -3978,6 +3978,7 @@ async function rollAttributeFromSheet(character, attrKey, testKey, cardEl){
 // ---------- sangramento: aplica os "ticks" de 5% a cada 10 min ----------
 let bleedTimer = null;
 const bleedInFlight = new Set();
+const bleedDenied = new Map();     // regras antigas negaram: espera 1 min antes de tentar de novo
 
 function startBleedTimer(){
   stopBleedTimer();
@@ -3998,11 +3999,10 @@ function updateBleedCountdowns(){
 
 async function checkBleedingTicks(){
   if (!currentCampaign || !currentCampaign.bleedingEnabled || !campaignsAPI.applyBleeding) return;
-  const narrator = isCurrentUserCampaignCreator(currentCampaign);
   const now = Date.now();
-  for (const c of lastCharacterList) {
+  for (const c of lastCharacterList) {          // qualquer aba aberta na campanha aplica o sangramento (não depende do narrador)
     if (!c.bleeding || bleedInFlight.has(c.id)) continue;
-    if (!(narrator || isMineForNotify(c))) continue;
+    if ((bleedDenied.get(c.id) || 0) > now) continue;
     if (!computeBleedTicks(c, now)) continue;
     bleedInFlight.add(c.id);
     try {
@@ -4014,6 +4014,7 @@ async function checkBleedingTicks(){
         else if (res.finished) logEvent("🩹", `O sangramento de <b>${name}</b> terminou.`);
       }
     } catch (err) {
+      if (/permission|insufficient/i.test(String((err && (err.code || err.message)) || ""))) bleedDenied.set(c.id, Date.now() + 60000);
       console.error("Falha ao aplicar sangramento:", err);
     } finally {
       bleedInFlight.delete(c.id);

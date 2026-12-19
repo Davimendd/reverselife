@@ -21,6 +21,11 @@ import { lineFor, randomLine, PUNCH_LINES, WEAPON_LINES, MAGIC_ITEM_LINES, MONST
 
 let ctx = null;
 const inflight = new Set();
+// Sem narrador online, qualquer aba aberta na campanha aplica hits, fogo, efeitos e sangramento.
+// Se as regras do Firestore ainda forem as antigas, a tentativa é negada: espera 1 min antes de tentar de novo (sem spam).
+const denied = new Map();
+const isDenied = (k) => (denied.get(k) || 0) > Date.now();
+const markDenied = (k, e) => { if (/permission|insufficient/i.test(String((e && (e.code || e.message)) || ""))) denied.set(k, Date.now() + 60000); };
 
 export const isPercy = (campaign) => !!(campaign && campaign.percyEnabled && campaign.diceSystem === "d20");
 export const isHunger = (campaign) => isHungerCampaign(campaign);
@@ -836,7 +841,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
 async function deliver(target, packet, caster, entry, act){
   const cid = ctx.campaign().id;
   const tname = `<b>${esc(target.fullName)}</b>`;
-  const direct = canWrite(target) || isHunger(ctx.campaign());     // Jogos Vorazes: o ataque é aplicado na hora, sem confirmação
+  const direct = true;     // Percy e Jogos Vorazes: o ataque é aplicado na hora, sem esperar dono ou narrador (a fila só vale se as regras antigas negarem)
   if (direct) {
     let res = null;
     try {
@@ -874,14 +879,14 @@ function describeApplied(tname, packet, res, via, mon){
 // ============================================================
 export function onHits(hits){
   if (!ctx || !combatOn(ctx.campaign())) return;
-  (hits || []).filter((h) => !h.applied && !inflight.has(h.id)).forEach((h) => {
+  (hits || []).filter((h) => !h.applied && !inflight.has(h.id) && !isDenied(`hit:${h.id}`)).forEach((h) => {
     const target = allTargets().find((c) => c.id === h.targetId);
-    if (!target || !canWrite(target)) return;
+    if (!target) return;
     inflight.add(h.id);
     let res = null;
     ctx.api.applyHit(ctx.campaign().id, h.id, h.targetId, (data, hit) => { res = EN.applyPacket(data, { ...hit.packet }, Date.now()); return res.patch; }, h.targetKind === "monster" ? "monster" : undefined)
       .then((done) => { if (done && res) { const l = describeApplied(`<b>${target.isMonster ? `${esc(target.ico || "👹")} ` : ""}${esc(target.fullName)}</b>`, h.packet, res, `${esc(h.src || "ataque")} de <b>${esc(h.byName || "?")}</b>`, !!target.isMonster); const m = l.match(/^(\S+)\s+([\s\S]*)$/); ctx.log(m[1], m[2]); } })
-      .catch((e) => console.error("percy hit:", e))
+      .catch((e) => { markDenied(`hit:${h.id}`, e); console.error("percy hit:", e); })
       .finally(() => inflight.delete(h.id));
   });
 }
@@ -931,8 +936,8 @@ function tick(){
     if (u <= now) expired = true; else el.textContent = fmtMs(u - now);
   });
   allTargets().forEach((c) => {
-    if (!canWrite(c) || pruning.has(c.id)) return;
-    if (!c.isMonster && migrateNarrativeItems(c.items)) {           // itens narrativos antigos ganham a função nova
+    if (pruning.has(c.id) || isDenied(`fx:${c.id}`)) return;
+    if (canWrite(c) && !c.isMonster && migrateNarrativeItems(c.items)) {           // itens narrativos antigos ganham a função nova
       pruning.add(c.id);
       ctx.api.mutateCharacter(camp.id, c.id, (data) => { const m = migrateNarrativeItems(data.items); return m ? { items: m } : null; }, kindOf(c))
         .catch((e) => console.error("percy itens:", e)).finally(() => pruning.delete(c.id));
@@ -960,7 +965,7 @@ function tick(){
       done.burn.lines.forEach((ln) => ctx.log("🔥", `<b>${esc(c.fullName)}</b> queimou e sofreu <b>${ln.amount}${unit}</b> de dano (${esc(ln.l)}${ln.ticks > 1 ? `, ${ln.ticks} tiques` : ""}).`));
       if (done.endDmg) ctx.log("🩸", `<b>${esc(c.fullName)}</b> sofreu <b>${done.endDmg}${unit}</b> de dano pelo fim de <b>${esc((done.gone.find((f) => f.end) || {}).l || "efeito")}</b>.`);
       if (done.dead) ctx.log("☠️", c.isMonster ? `<b>${esc(c.fullName)}</b> foi derrotado!` : `<b>${esc(c.fullName)}</b> sucumbiu às chamas.`);
-    }).catch((e) => console.error("percy prune:", e)).finally(() => pruning.delete(c.id));
+    }).catch((e) => { markDenied(`fx:${c.id}`, e); console.error("percy prune:", e); }).finally(() => pruning.delete(c.id));
   });
   if (expired && !refreshTimer) refreshTimer = setTimeout(() => { refreshTimer = null; ctx.refresh(); }, 400);
 }
