@@ -4789,3 +4789,9 @@ html[data-system] :is(
 @media(max-width:600px){.divine-board-head{flex-direction:row;align-items:center;flex-wrap:wrap}.divine-board-head>div:first-child{flex:1}.divine-board-tools{width:100%;justify-content:space-between}.divine-interval{flex:1;justify-content:flex-start}.divine-interval select{max-width:none}.divine-mission-preview>summary{flex-wrap:wrap;gap:7px}.divine-mission-preview>summary .divine-god{flex-basis:100%}.divine-mission-preview>summary>b{flex:1;font-size:14px}.divine-tier{padding:4px 6px}.divine-modal-overlay{padding:0;align-items:end}.divine-modal{width:100%;max-height:94dvh;border-radius:16px 16px 0 0}.divine-modal>header{padding:14px 15px}.divine-modal>header h2{font-size:19px}.divine-modal-scroll{padding:14px 15px max(18px,env(safe-area-inset-bottom))}.divine-modal-task{font-size:13px}.divine-modal .divine-reward{align-items:flex-start}.divine-modal .divine-submit-foot button{min-width:0}}
 .divine-interval label{display:inline-flex;align-items:center;gap:4px;color:#b8ad9b;font-size:10px}.divine-interval input{width:60px;padding:7px 6px;border:1px solid rgba(205,172,111,.34);border-radius:7px;background:#0d1013;color:#eee8db;font:inherit;text-align:center}.divine-interval input:focus{outline:0;border-color:rgba(211,176,105,.7)}
 @media(max-width:600px){.divine-interval{gap:5px!important;flex-wrap:wrap}.divine-interval input{width:52px;padding:7px 3px}.divine-interval>span{flex-basis:100%}}
+
+/* transferir dracmas */
+.pz-coin-send{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); }
+.pz-coin-send-label{ font:500 11px var(--disp); letter-spacing:.14em; text-transform:uppercase; color:var(--mute); flex-basis:100%; }
+.pz-coin-send .modal-select{ flex:1 1 140px; min-width:0; width:auto; }
+.pz-coin-send .damage-input{ width:84px; }

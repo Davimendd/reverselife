@@ -145,6 +145,7 @@ export function makeFx(def, src, now = Date.now()){
   if (def.dr != null) f.dr = def.dr;
   if (def.dmgBonus) f.dmgBonus = { ...def.dmgBonus };
   if (def.end) f.end = { ...def.end };
+  if (def.burn) { f.burn = { d: def.burn.d || 1, g: def.burn.g || 0, every: def.burn.every || 30 }; f.burnStart = now; f.burnTicks = 0; }
   if (def.blockAction) f.blockAction = true;
   for (const k of ["adv", "dis", "retaliate", "only", "dodge", "breakOnAttack"]) if (def[k]) f[k] = def[k];
   if (def.bad) f.bad = 1;
@@ -162,6 +163,30 @@ export function pruneFx(char, now = Date.now()){
   const endDmg = gone.reduce((s, f) => s + ((f.until && f.until <= now && f.end && f.end.dmg) || 0), 0);
   return { fx: keep, gone, endDmg, changed: gone.length > 0 };
 }
+
+// Queimadura progressiva (efeito "Em chamas"): a cada "every" segundos causa d + g×(tique-1) de dano
+// direto (ignora couraça e armadura; monstros respeitam a resistência a fogo). Idempotente: guarda
+// quantos tiques já foram cobrados em f.burnTicks, então rodar mais de uma vez não cobra em dobro.
+export function burnTick(char, now = Date.now()){
+  let dmg = 0, changed = false;
+  const lines = [];
+  const mult = char.resist && char.resist["fogo"] != null ? char.resist["fogo"] : 1;
+  const fx = (char.fx || []).map((f) => {
+    if (!f.burn || f.burnStart == null) return f;
+    const every = Math.max(5, f.burn.every || 30) * 1000;
+    const t = Math.min(now, f.until || now);
+    const due = Math.floor((t - f.burnStart) / every), done = f.burnTicks || 0;
+    if (due <= done) return f;
+    let sum = 0;
+    for (let n = done; n < due; n++) sum += (f.burn.d || 1) + (f.burn.g || 0) * n;
+    sum = Math.round(sum * mult);
+    dmg += sum; changed = true;
+    lines.push({ l: f.l, ticks: due - done, amount: sum });
+    return { ...f, burnTicks: due };
+  });
+  return { fx, dmg, changed, lines };
+}
+export const burnNext = (f) => (f.burn.d || 1) + (f.burn.g || 0) * (f.burnTicks || 0);
 
 // reaplicar o mesmo efeito renova em vez de acumular
 export function stackFx(list, added){

@@ -44,6 +44,6 @@ export function energyCost(kind, entry, act, item){
   if (kind === "comum") return clamp(round5(18 + weight(act) * 0.8), 25, 40);
   if (kind === "presente") return clamp(round5(8 + weight(act) * 1.1), 10, 40);
   // objetos mágicos (armas, curas e consumíveis de uso único não gastam)
-  if (kind === "item" && item && item.mg && !item.mg.consume && !item.mg.energy) return ({ 1: 10, 2: 20, 3: 30 })[item.tier || 2];
+  if (kind === "item" && item && item.mg && !item.mg.consume && !item.mg.energy && !item.mg.free) return ({ 1: 10, 2: 20, 3: 30 })[item.tier || 2];
   return 0;
 }

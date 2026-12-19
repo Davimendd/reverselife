@@ -6,7 +6,7 @@
 // ============================================================
 
 import { ATTRS, maxDamageOf } from "./rules.js";
-import { combatOn, isHunger, fxChips, openAction, esc } from "./percy.js";
+import { combatOn, isHunger, fxChips, openAction, douseFire, esc } from "./percy.js";
 import { THREAT_TEMPLATES } from "./hunger-data.js";
 import { MONSTER_TEMPLATES, TEMPLATE_BY_ID, TIERS, RESIST_TYPES, DAMAGE_TYPES } from "./bestiary-data.js";
 import * as EN from "./percy-engine.js";
@@ -207,6 +207,9 @@ function bind(host, monsters){
     const card = b.closest("[data-mon]");
     mut(card.dataset.mon, (d) => ({ fx: (d.fx || []).filter((f) => f.id !== b.dataset.fxDel) }));
   }));
+  host.querySelectorAll("[data-fx-douse]").forEach((b) => b.addEventListener("click", () => {
+    const m = find(b.closest("[data-mon]").dataset.mon); if (m) douseFire(m, b.dataset.fxDouse);
+  }));
   host.querySelectorAll("[data-fx-act]").forEach((b) => b.addEventListener("click", () => {
     const card = b.closest("[data-mon]");
     mut(card.dataset.mon, (d) => ({ fx: (d.fx || []).map((f) => (f.id === b.dataset.fxAct ? { ...f, acts: (f.acts || 1) - 1 } : f)).filter((f) => !(f.acts != null && f.acts <= 0)) }));
@@ -250,6 +253,12 @@ function attackRow(a = {}){
         <label>duração<select class="modal-select" data-f="fxd"><option value="min" ${!fx.acts ? "selected" : ""}>minutos</option><option value="acts" ${fx.acts ? "selected" : ""}>ações</option></select></label>
         <label>quantidade<input type="number" class="modal-input" data-f="fxn" min="1" value="${fx.acts || fx.min || 5}"></label>
         <label>dano ao fim<input type="number" class="modal-input" data-f="fxend" min="0" value="${(fx.end && fx.end.dmg) || 0}"></label>
+      </div>
+      <span class="modal-label">queimadura progressiva (para "Em chamas"; 0 = desligada)</span>
+      <div class="mon-atk-grid">
+        <label>1º tique<input type="number" class="modal-input" data-f="bd" min="0" value="${(fx.burn && fx.burn.d) || 0}"></label>
+        <label>+ por tique<input type="number" class="modal-input" data-f="bg" min="0" value="${(fx.burn && fx.burn.g) || 0}"></label>
+        <label>tique a cada (s)<input type="number" class="modal-input" data-f="be" min="5" value="${(fx.burn && fx.burn.every) || 30}"></label>
       </div>
       <label class="mon-inl"><input type="checkbox" data-f="fxblock" ${fx.blockAction ? "checked" : ""}> este efeito bloqueia a próxima ação</label>
     </div>
@@ -380,8 +389,8 @@ function openEditor(monster){
       if (chk("phase2")) atk.phase = 2;
       if (chk("pierce")) atk.pierce = true;
       if (g("fxl")) {
-        const n = Math.max(1, parseInt(g("fxn"), 10) || 1), k = g("fxk"), v = parseInt(g("fxv"), 10) || 0, end = parseInt(g("fxend"), 10) || 0;
-        atk.fx = { l: g("fxl"), ...(g("fxd") === "acts" ? { acts: n } : { min: n }), ...(k && v ? { m: { [k]: v } } : {}), ...(chk("fxblock") ? { blockAction: true } : {}), ...(end > 0 ? { end: { dmg: end } } : {}) };
+        const n = Math.max(1, parseInt(g("fxn"), 10) || 1), k = g("fxk"), v = parseInt(g("fxv"), 10) || 0, end = parseInt(g("fxend"), 10) || 0, bd = parseInt(g("bd"), 10) || 0;
+        atk.fx = { l: g("fxl"), ...(g("fxd") === "acts" ? { acts: n } : { min: n }), ...(k && v ? { m: { [k]: v } } : {}), ...(chk("fxblock") ? { blockAction: true } : {}), ...(end > 0 ? { end: { dmg: end } } : {}), ...(bd > 0 ? { burn: { d: bd, g: Math.max(0, parseInt(g("bg"), 10) || 0), every: Math.max(5, parseInt(g("be"), 10) || 30) } } : {}) };
       }
       if (g("sfl")) {
         const k = g("sfk"), v = parseInt(g("sfv"), 10) || 0, dr = parseInt(g("sfdr"), 10) || 0;

@@ -11,7 +11,7 @@
 //
 // Ataque: name · attr · dmg · range (melee soma a Força) · targets (0 = só em si) · dt (tipo do dano) · bleed (%)
 //   rs (atributo de defesa do alvo) · pierce (ignora couraça/armadura) · once (1x por combate) · phase (2 = só na Fase 2)
-//   fx {l, min | acts, m, blockAction, dis, adv, end:{dmg}}  efeito em quem for atingido
+//   fx {l, min | acts, m, blockAction, dis, adv, end:{dmg}, burn:{d, g, every}}  (burn = queimadura progressiva: d + g×(tique-1) a cada "every" s; o alvo tenta apagar 1x com Agilidade)  efeito em quem for atingido
 //   selfFx {l, min, m, dr, absorb, dmgBonus}  efeito no próprio monstro · heal (dados de cura em si)
 // ============================================================
 
@@ -86,8 +86,8 @@ export const MONSTER_TEMPLATES = [
       { name: "Mordida do leão", attr: "forca", dmg: "3d8", range: "melee", targets: 1, bleed: 25 },
       { name: "Chifres da cabra", attr: "forca", dmg: "3d6", range: "melee", targets: 1, rs: "forca", fx: { l: "Derrubado pelos chifres", acts: 1 } },
       { name: "Veneno da serpente", attr: "agilidade", dmg: "2d6", range: "melee", targets: 1, rs: "vigor", dt: "natural", fx: { l: "Envenenado (-3 Vigor, fim: -6 de dano)", min: 10, m: { vigor: -3 }, end: { dmg: 6 } } },
-      { name: "Sopro de fogo", attr: "agilidade", dmg: "4d8", range: "ranged", targets: 3, rs: "agilidade", dt: "fogo", once: true, fx: { l: "Em chamas (fim: -6 de dano)", min: 3, end: { dmg: 6 } } },
-      { name: "Sopro ardente", attr: "agilidade", dmg: "5d8", range: "ranged", targets: 4, rs: "agilidade", dt: "fogo", once: true, phase: 2, fx: { l: "Em chamas (fim: -8 de dano)", min: 3, end: { dmg: 8 } } },
+      { name: "Sopro de fogo", attr: "agilidade", dmg: "4d8", range: "ranged", targets: 3, rs: "agilidade", dt: "fogo", once: true, fx: { l: "Em chamas", min: 3, burn: { d: 2, g: 1, every: 45 } } },
+      { name: "Sopro ardente", attr: "agilidade", dmg: "5d8", range: "ranged", targets: 4, rs: "agilidade", dt: "fogo", once: true, phase: 2, fx: { l: "Em chamas", min: 3, burn: { d: 3, g: 2, every: 45 } } },
     ] },
   { id: "cerbero", v: 2, ico: "🐕", tier: "chefe", color: "#7a3fb0", fullName: "Cérbero", kind: "Guardião do Submundo",
     desc: "Três cabeças, três vozes de trovão. Nenhuma alma passa por ele sem permissão de Hades.",
@@ -157,7 +157,7 @@ export const MONSTER_TEMPLATES = [
     enrage: { at: 50, l: "Chamas Famintas", m: { agilidade: 2, ataque: 1 }, dmgBonus: { melee: "1d6" } },
     traits: [{ n: "Matilha", d: "Chega em grupo de 2 a 5. Duplique a ficha para a matilha." }, { n: "Faro sombrio", d: "Rastreia por cheiro: difícil se esconder dele." }],
     attacks: [
-      { name: "Mordida flamejante", attr: "forca", dmg: "3d8", range: "melee", targets: 1, bleed: 25, rs: "agilidade", dt: "fogo", fx: { l: "Em chamas (fim: -4 de dano)", min: 2, end: { dmg: 4 } } },
+      { name: "Mordida flamejante", attr: "forca", dmg: "3d8", range: "melee", targets: 1, bleed: 25, rs: "agilidade", dt: "fogo", fx: { l: "Em chamas", min: 2, burn: { d: 1, g: 1, every: 30 } } },
       { name: "Salto das sombras", attr: "agilidade", dmg: "3d6", range: "melee", targets: 1, rs: "forca", fx: { l: "Derrubado pelo salto", acts: 1 } },
       { name: "Uivo", attr: "carisma", dmg: "", range: "ranged", targets: 4, rs: "vigor", once: true, fx: { l: "Assustado (-3 nos ataques)", min: 5, m: { ataque: -3 } } },
     ] },
@@ -172,10 +172,10 @@ export const MONSTER_TEMPLATES = [
       { name: "Mordida", attr: "forca", dmg: "4d8", range: "melee", targets: 1, bleed: 30, rs: "agilidade" },
       { name: "Golpe de cauda", attr: "forca", dmg: "3d8", range: "melee", targets: 4, rs: "forca", fx: { l: "Derrubado pela cauda", acts: 1 } },
       { name: "Rugido ancestral", attr: "carisma", dmg: "", range: "ranged", targets: 8, rs: "vigor", once: true, fx: { l: "Aterrorizado (-4 nos ataques)", min: 5, m: { ataque: -4 } } },
-      { name: "Sopro de fogo", attr: "agilidade", dmg: "6d8", range: "ranged", targets: 8, rs: "agilidade", dt: "fogo", once: true, fx: { l: "Em chamas (fim: -8 de dano)", min: 3, end: { dmg: 8 } } },
+      { name: "Sopro de fogo", attr: "agilidade", dmg: "6d8", range: "ranged", targets: 8, rs: "agilidade", dt: "fogo", once: true, fx: { l: "Em chamas", min: 3, burn: { d: 3, g: 2, every: 45 } } },
       { name: "Fôlego do Dragão", attr: "vigor", dmg: "", range: "melee", targets: 0, once: true, phase: 2, heal: "5d10" },
       { name: "Devorar", attr: "forca", dmg: "6d8", range: "melee", targets: 1, bleed: 40, pierce: true, phase: 2, rs: "agilidade" },
-      { name: "Sopro cataclísmico", attr: "agilidade", dmg: "7d8", range: "ranged", targets: 8, rs: "agilidade", dt: "fogo", once: true, phase: 2, fx: { l: "Em chamas (fim: -10 de dano)", min: 3, end: { dmg: 10 } } },
+      { name: "Sopro cataclísmico", attr: "agilidade", dmg: "7d8", range: "ranged", targets: 8, rs: "agilidade", dt: "fogo", once: true, phase: 2, fx: { l: "Em chamas", min: 3, burn: { d: 4, g: 2, every: 45 } } },
     ] },
 ];
 

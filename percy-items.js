@@ -134,7 +134,7 @@ export const PERCY_CATALOG = [
   // ───────────── consumíveis de combate ─────────────
   { key: "fogo_grego", group: "consumivel", tier: 2, price: 25, name: "Fogo Grego (frasco)", category: "magico",
     mg: { text: "arremesse: 3d8 de fogo em até 3 alvos e deixa em chamas", attr: "agilidade", dmg: "3d8", dt: "fogo", foes: 3, consume: true,
-      foe: [E("Em chamas (fim: -5 de dano)", { min: 3, bad: 1, end: { dmg: 5 } })] },
+      foe: [E("Em chamas", { min: 3, bad: 1, burn: { d: 1, g: 1, every: 45 } })] },
     desc: "Chama verde que não apaga com água. Consome o frasco." },
   { key: "bomba_fumaca", group: "consumivel", tier: 1, price: 6, name: "Bomba de Fumaça de Hécate", category: "magico",
     mg: { text: "fumaça densa: você e até 3 aliados ganham +3 Agilidade por 10 min", allies: 4, consume: true,
@@ -218,13 +218,21 @@ export const PERCY_CATALOG = [
   { key: "bolsa_viagem", group: "equipamento", tier: 2, price: 28, name: "Bolsa Encantada de Viagem", category: "equipamento",
     unique: true, noSlot: true, capBonus: 8, desc: "Maior por dentro. Vestida, não ocupa espaço e dá +8 de capacidade de carga." },
   { key: "corda_seda", group: "equipamento", tier: 1, price: 4, name: "Corda de Seda (15 m)", category: "equipamento",
-    desc: "Leve e forte. Use para escalar, amarrar ou atravessar vãos." },
+    mg: { text: "laçar um inimigo (Agilidade): amarrado, -3 Agilidade e -2 nos ataques por 3 min", attr: "agilidade", free: true, charges: 3, chargesMax: 3,
+      foe: [E("Amarrado pela corda (-3 Agilidade, -2 nos ataques)", { min: 3, bad: 1, m: { agilidade: -3, ataque: -2 } })] },
+    desc: "Leve e forte. Serve para laçar inimigos (3 usos, depois a corda rompe) e, fora de combate, para escalar, amarrar ou atravessar vãos." },
   { key: "colar_contas", group: "equipamento", tier: 1, price: 0, name: "Colar de Contas do Acampamento", category: "equipamento",
-    desc: "Uma conta por verão sobrevivido. Prova que você é do acampamento." },
+    mg: { text: "orgulho do acampamento: +2 Carisma por 30 min", free: true,
+      self: [B("Orgulho do Acampamento (+2 Carisma)", { carisma: 2 }, { min: 30 })] },
+    desc: "Uma conta por verão sobrevivido. Prova que você é do acampamento e lembra a quem olha de quem você é." },
   { key: "ferramentas_hefesto", group: "equipamento", tier: 1, price: 15, name: "Kit de Ferramentas de Hefesto", category: "equipamento",
-    desc: "Chaves, solda e engrenagens. Quem tem Intelecto alto pode consertar engenhocas." },
+    mg: { text: "engenhoca improvisada: +3 Intelecto por 10 min · também conserta armaduras e escudos (botão consertar)", free: true, charges: 5, chargesMax: 5,
+      self: [B("Engenhoca improvisada (+3 Intelecto)", { intelecto: 3 }, { min: 10 })] },
+    desc: "Chaves, solda e engrenagens (5 usos, depois o kit se esgota). Conserta armaduras e escudos de quem tem o kit: restaura durabilidade conforme o Intelecto." },
   { key: "pergaminho_mapa", group: "equipamento", tier: 1, price: 5, name: "Mapa do Acampamento Meio-Sangue", category: "equipamento",
-    desc: "Pergaminho com trilhas, chalés e áreas proibidas." },
+    mg: { text: "rota conhecida: até 4 semideuses ganham +2 Agilidade por 20 min", free: true, allies: 4,
+      ally: [B("Rota conhecida (+2 Agilidade)", { agilidade: 2 }, { min: 20 })] },
+    desc: "Pergaminho com trilhas, chalés e áreas proibidas. Quem consulta o mapa descobre atalhos e rotas seguras." },
 ];
 
 // ───────────── energia divina ─────────────
@@ -303,9 +311,42 @@ export function itemEffects(it){
     out.push(it.mg.text.charAt(0).toUpperCase() + it.mg.text.slice(1));
     if (it.mg.allies && it.mg.energy) out.push(`Divide entre até ${it.mg.allies} semideuses`);
     out.push(it.mg.consume ? "Consumível: 1 uso" : it.mg.charges != null ? uses(it.mg.charges) : "Uso repetível");
-    if (!it.mg.consume) out.push(`Gasta ${({ 1: 10, 2: 20, 3: 30 })[it.tier]} de Energia Divina por uso`);
+    if (!it.mg.consume && !it.mg.free) out.push(`Gasta ${({ 1: 10, 2: 20, 3: 30 })[it.tier]} de Energia Divina por uso`);
   }
   if (it.capBonus) out.push(`Vestida: +${it.capBonus} de capacidade de carga e não ocupa espaço`);
   if (it.energyMax) out.push(`+${it.energyMax} de Energia Divina máxima enquanto estiver no inventário`);
+  if (it.key === "ferramentas_hefesto") out.push("Botão consertar: restaura a durabilidade de armaduras e escudos (1 carga)");
   return out.length ? out : ["Sem bônus na ficha: uso narrativo, o narrador decide o efeito"];
+}
+
+// ───────────── itens narrativos que ganharam função ─────────────
+// Fichas com cópias antigas desses itens (sem "mg") recebem a função nova, mantendo quantidade e id.
+const NARRATIVE_KEYS = ["corda_seda", "colar_contas", "ferramentas_hefesto", "pergaminho_mapa"];
+export function migrateNarrativeItems(items){
+  let changed = false;
+  const out = (items || []).map((it) => {
+    if (!it || !NARRATIVE_KEYS.includes(it.key) || it.mg) return it;
+    const c = PERCY_BY_KEY[it.key];
+    if (!c || !c.mg) return it;
+    changed = true;
+    return { ...it, mg: clone(c.mg), description: c.desc };
+  });
+  return changed ? out : null;
+}
+
+// Kit de Ferramentas: conserta uma armadura/escudo (restaura 1d6 + 2 + 2×Intelecto de durabilidade) e gasta 1 carga do kit.
+export function kitRepair(items, itemId, intelecto = 0, rng = Math.random){
+  const list = migrateNarrativeItems(items) || items || [];
+  const target = list.find((i) => i.id === itemId && i.def);
+  if (!target || !(target.def.broken || target.def.hp < target.def.hpMax)) return { error: "nada para consertar" };
+  const kit = list.find((i) => i.key === "ferramentas_hefesto" && i.mg && !i.broken && (i.mg.charges == null || i.mg.charges > 0));
+  if (!kit) return { error: "o kit de ferramentas está esgotado" };
+  const restored = Math.max(3, 1 + Math.floor(rng() * 6) + 2 + 2 * Math.max(0, intelecto));
+  const hp = Math.min(target.def.hpMax, (target.def.hp || 0) + restored);
+  const next = list.map((i) => {
+    if (i.id === target.id) return { ...i, def: { ...i.def, hp, broken: false } };
+    if (i.id === kit.id) return { ...i, mg: { ...i.mg, charges: i.mg.charges != null ? Math.max(0, i.mg.charges - 1) : i.mg.charges } };
+    return i;
+  });
+  return { items: next, restored, hp, hpMax: target.def.hpMax, name: target.name, kitLeft: kit.mg.charges != null ? Math.max(0, kit.mg.charges - 1) : null };
 }

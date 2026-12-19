@@ -141,6 +141,28 @@ service cloud.firestore {
         && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) + reward;
     }
 
+    // Transferência de dracmas entre fichas: o destinatário só pode ganhar dracmas se, na mesma operação,
+    // a ficha de origem (do próprio usuário) perder exatamente o mesmo valor.
+    function drachmaTransferOk(campaignId) {
+      let after = request.resource.data;
+      let before = resource.data;
+      let t = after.get('lastTransfer', {});
+      let fromId = t.get('from', '');
+      let fromPath = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(fromId);
+      let amount = after.get('drachmas', 0) - before.get('drachmas', 0);
+      return request.auth != null
+        && after.diff(before).affectedKeys().hasOnly(['drachmas', 'lastTransfer'])
+        && fromId is string && fromId.size() > 0
+        && amount is int && amount > 0
+        && t.get('amount', 0) == amount
+        && t.get('at', 0) >= request.time.toMillis() - 120000
+        && t.get('at', 0) <= request.time.toMillis() + 120000
+        && get(fromPath).data.get('creatorUid', '') == request.auth.uid
+        && getAfter(fromPath).data.diff(get(fromPath).data).affectedKeys().hasOnly(['drachmas'])
+        && getAfter(fromPath).data.get('drachmas', 0) == get(fromPath).data.get('drachmas', 0) - amount
+        && getAfter(fromPath).data.get('drachmas', 0) >= 0;
+    }
+
     function isNarrator(campaignId) {
       let c = get(/databases/$(database)/documents/campaigns/$(campaignId)).data;
       return request.auth != null && (request.auth.uid == c.creatorUid || request.auth.uid in c.get('narratorUids', []));
@@ -193,6 +215,7 @@ service cloud.firestore {
           || request.auth.uid == resource.data.creatorUid
           || isNarrator(campaignId)
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items'])
+          || drachmaTransferOk(campaignId)
           // Jogos Vorazes: ataques e efeitos aplicados imediatamente.
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst'])
         );

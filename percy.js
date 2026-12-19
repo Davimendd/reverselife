@@ -5,9 +5,10 @@
 // Depende do motor em percy-engine.js e dos dados em olympus-data.js.
 // ============================================================
 
-import { ATTRS, attrValue, D20_TESTS, d20Message, maxDamageOf } from "./rules.js";
+import { ATTRS, attrValue, D20_TESTS, d20Message, maxDamageOf, rollD20, fxRollFlag } from "./rules.js";
 import { GODS, GOD_BY_ID, godEntries, giftKey } from "./olympus-data.js";
 import * as EN from "./percy-engine.js";
+import { migrateNarrativeItems, kitRepair } from "./percy-items.js";
 import { icon } from "./icons.js";
 import { giftIcon } from "./gift-icons.js";
 import * as NRG from "./percy-energy.js";
@@ -158,8 +159,11 @@ export function fxChips(character, writable, now, opts = {}){
     if (f.absorb != null) bits.push(`<em>barreira ${f.absorb}</em>`);
     if (f.sched && f.sched.length) { const nx = Math.min(...f.sched.map((e) => e.at)); bits.push(`<em class="pz-timer" data-until="${nx}" title="próxima etapa">⏱ ${fmtMs(nx - now)}</em>`); }
     if (f.dr != null) bits.push(`<em>-${f.dr} por golpe</em>`);
+    if (f.burn) bits.push(`<em title="dano do próximo tique (cresce a cada ${f.burn.every}s)">🔥 próximo -${EN.burnNext(f)}</em>`);
+    if (f.burn && f.tried) bits.push(`<em title="só dá para tentar uma vez">já tentou apagar</em>`);
     return `<span class="pz-fxchip ${f.bad ? "bad" : "good"}" title="${esc(f.src || "")}">
       <span class="pz-fxl">${esc(f.l)}</span>${bits.join("")}
+      ${writable && f.burn && !f.tried ? `<button class="btn-mini" data-fx-douse="${f.id}" title="uma única tentativa: teste de Agilidade (Normal, 10+) para apagar o fogo">🧯 apagar</button>` : ""}
       ${writable && f.acts != null ? `<button class="btn-mini" data-fx-act="${f.id}" title="gastar 1 ação">-1</button>` : ""}
       ${writable ? `<button class="btn-mini" data-fx-del="${f.id}" title="remover">✕</button>` : ""}
     </span>`;
@@ -305,11 +309,23 @@ export function percyPersonality(character){
 // dracmas de ouro: vão na aba Resumo da ficha
 export function percyDrachmas(character){ return drachmasHtml(character); }
 
+function drachmaSendHtml(character, n){
+  if (!canWrite(character)) return "";
+  const others = ctx.characters().filter((c) => c.id !== character.id);
+  if (!others.length) return "";
+  return `<div class="pz-coin-send"><span class="pz-coin-send-label">enviar dracmas</span>
+    <select class="modal-select" data-drachma-to aria-label="enviar para">${others.map((c) => `<option value="${esc(c.id)}">${esc(c.fullName)}</option>`).join("")}</select>
+    <input type="number" class="damage-input" min="1" max="${n}" step="1" inputmode="numeric" placeholder="qtd." data-drachma-amt ${n > 0 ? "" : "disabled"}>
+    <button class="btn-mini" data-drachma-send ${n > 0 ? "" : "disabled"}>enviar 🪙</button>
+  </div>`;
+}
+
 function drachmasHtml(character){
   const n = character.drachmas || 0;
   const narrator = ctx.isNarrator();
   return `<section class="sheet-section pz-drachmas">
     <div class="pz-coin"><span class="pz-coin-ico">🪙</span><span class="pz-coin-label">Dracmas de Ouro</span><b class="pz-coin-n">${n}</b></div>
+    ${drachmaSendHtml(character, n)}
     ${narrator ? `<div class="pz-coin-edit"><input type="number" class="damage-input" min="0" data-drachma-input value="${n}"><button class="btn-mini" data-drachma-set>definir</button></div>` : ""}
   </section>`;
 }
@@ -366,6 +382,8 @@ export function itemActions(item, character){
   if (item.atk && item.atk.ammo != null && ctx.isNarrator() && item.atk.ammo < (item.atk.ammoMax ?? item.atk.ammo)) out.push(`<button class="btn-mini" data-pitem-reload="${item.id}" title="repõe a munição desta arma">↻ repor munição</button>`);
   if (item.def && !item.def.broken) out.push(`<button class="btn-mini" data-pitem-equip="${item.id}" title="uma armadura e um escudo; equipar outra peça do mesmo tipo substitui a atual">${EN.isDefenseEquipped(item, character.items || []) ? "tirar" : "equipar"}</button>`);
   if (item.def && ctx.isNarrator() && (item.def.broken || item.def.hp < item.def.hpMax)) out.push(`<button class="btn-mini" data-pitem-repair="${item.id}">reparar</button>`);
+  else if (item.def && (item.def.broken || item.def.hp < item.def.hpMax) && (character.items || []).some((i) => i.key === "ferramentas_hefesto" && !i.broken && (!i.mg || i.mg.charges == null || i.mg.charges > 0)))
+    out.push(`<button class="btn-mini" data-pitem-fix="${item.id}" title="usa 1 carga do Kit de Ferramentas de Hefesto para restaurar a durabilidade">🔧 consertar</button>`);
   return out.join("");
 }
 
@@ -393,6 +411,7 @@ export function bindCard(card, character){
   const all = card.querySelector("[data-pcd-all]");
   if (all) all.addEventListener("click", () => { mut(() => ({ cds: {} })); ctx.log("↺", `<b>${esc(ctx.handle())}</b> recarregou os poderes de <b>${esc(character.fullName)}</b>.`); });
   card.querySelectorAll("[data-fx-del]").forEach((b) => b.addEventListener("click", () => mut((d) => ({ fx: (d.fx || []).filter((f) => f.id !== b.dataset.fxDel) }))));
+  card.querySelectorAll("[data-fx-douse]").forEach((b) => b.addEventListener("click", () => douseFire(character, b.dataset.fxDouse)));
   card.querySelectorAll("[data-fx-act]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
     fx: EN.pruneFx({ fx: (d.fx || []).map((f) => f.id === b.dataset.fxAct ? { ...f, acts: (f.acts || 1) - 1 } : f) }).fx
   }))));
@@ -404,9 +423,41 @@ export function bindCard(card, character){
   card.querySelectorAll("[data-pitem-repair]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
     items: (d.items || []).map((i) => i.id === b.dataset.pitemRepair ? { ...i, def: { ...i.def, hp: i.def.hpMax, broken: false } } : i)
   }))));
+  card.querySelectorAll("[data-pitem-fix]").forEach((b) => b.addEventListener("click", async () => {
+    let res = null;
+    b.disabled = true;
+    try {
+      await mutateT(character, (d) => {
+        res = kitRepair(d.items, b.dataset.pitemFix, EN.effAttr(d, "intelecto", Date.now()));
+        return res.error ? null : { items: res.items };
+      });
+      if (res && res.error) alert(`Não foi possível consertar: ${res.error}.`);
+      else if (res) ctx.log("🔧", `<b>${esc(character.fullName)}</b> consertou <b>${esc(res.name)}</b> com o Kit de Ferramentas: durabilidade +${res.restored} (${res.hp}/${res.hpMax})${res.kitLeft != null ? `, restam ${res.kitLeft} usos do kit` : ""}.`);
+    } finally { b.disabled = false; }
+  }));
   card.querySelectorAll("[data-pitem-reload]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
     items: (d.items || []).map((i) => i.id === b.dataset.pitemReload && i.atk ? { ...i, atk: { ...i.atk, ammo: i.atk.ammoMax ?? i.atk.ammo } } : i)
   }))));
+  const send = card.querySelector("[data-drachma-send]");
+  if (send) send.addEventListener("click", async () => {
+    const toSel = card.querySelector("[data-drachma-to]"), amtEl = card.querySelector("[data-drachma-amt]");
+    const amt = parseInt(amtEl.value, 10), have = fresh(character).drachmas || 0;
+    if (!toSel.value) return;
+    if (!Number.isFinite(amt) || amt < 1) { alert("Informe quantas dracmas enviar (1 ou mais)."); return; }
+    if (amt > have) { alert(`Dracmas insuficientes: esta ficha tem ${have}.`); return; }
+    const target = ctx.characters().find((c) => c.id === toSel.value);
+    if (!target) return;
+    if (!confirm(`Enviar ${amt} dracma${amt > 1 ? "s" : ""} de ${character.fullName} para ${target.fullName}?`)) return;
+    send.disabled = true;
+    try {
+      await ctx.api.transferDrachmas(ctx.campaign().id, character.id, target.id, amt);
+      ctx.log("🪙", `<b>${esc(character.fullName)}</b> enviou <b>${amt}</b> dracma${amt > 1 ? "s" : ""} de ouro para <b>${esc(target.fullName)}</b>.`);
+      amtEl.value = "";
+    } catch (e) {
+      console.error(e);
+      alert(e && e.message === "NO_DRACHMAS" ? "Dracmas insuficientes para enviar." : ctx.describeError(e, "não foi possível enviar as dracmas."));
+    } finally { send.disabled = false; }
+  });
   const set = card.querySelector("[data-drachma-set]");
   if (set) set.addEventListener("click", () => {
     const v = parseInt(card.querySelector("[data-drachma-input]").value, 10);
@@ -443,7 +494,7 @@ export function monsterAct(atk){
   if (atk.rs) act.rs = { a: atk.rs, vs: "dc" };
   const fxDef = (f, bad) => ({ l: f.l, ...(bad ? { bad: 1 } : {}),
     ...(f.min ? { min: f.min } : {}), ...(f.acts ? { acts: f.acts } : {}), ...(f.m ? { m: f.m } : {}), ...(f.blockAction ? { blockAction: true } : {}),
-    ...(f.end ? { end: f.end } : {}), ...(f.dis ? { dis: f.dis } : {}), ...(f.adv ? { adv: f.adv } : {}),
+    ...(f.end ? { end: f.end } : {}), ...(f.burn ? { burn: f.burn } : {}), ...(f.dis ? { dis: f.dis } : {}), ...(f.adv ? { adv: f.adv } : {}),
     ...(f.dr ? { dr: f.dr } : {}), ...(f.absorb ? { absorb: f.absorb } : {}), ...(f.dmgBonus ? { dmgBonus: f.dmgBonus } : {}) });
   if (atk.fx && atk.fx.l) act.ap = [fxDef(atk.fx, true)];
   if (atk.selfFx && atk.selfFx.l) act.apSelf = [fxDef(atk.selfFx, false)];
@@ -835,6 +886,38 @@ export function onHits(hits){
   });
 }
 
+// Tentativa única de apagar "Em chamas": teste de Agilidade (Normal, 10+). Sucesso apaga o efeito;
+// falha marca o efeito como "já tentou" (não dá para repetir). Vale para fichas e monstros.
+const dousing = new Set();
+export async function douseFire(character, fxId){
+  const ch = fresh(character), now = Date.now();
+  const f = EN.liveFx(ch, now).find((x) => x.id === fxId);
+  if (!f || !f.burn || f.tried || dousing.has(fxId)) return;
+  if (EN.actionBlockers(ch, now).length) { alert("Esta ficha não pode agir agora, então não dá para tentar apagar o fogo."); return; }
+  dousing.add(fxId);
+  try {
+    const camp = ctx.campaign();
+    const insane = !!camp.sanityEnabled && isInsane(ch) && !ch.isMonster;
+    const bonus = insane ? 0 : EN.effAttr(ch, "agilidade", now);
+    const dis = (ch.isMonster ? false : ctx.disadv(ch)) || fxRollFlag(ch, "dis", ["agilidade"], now);
+    const r = rollD20("agilidade", bonus, "normal", Math.random, dis, fxRollFlag(ch, "adv", ["agilidade"], now));
+    try {
+      const tone = r.die === 20 ? "nat20" : (r.die === 1 ? "nat1" : (r.success ? "ok" : "fail"));
+      await rollOverlay({ sides: 20, values: r.rolls, keep: r.rolls.length > 1 ? r.rolls.indexOf(r.die) : null, tone, big: r.total, caption: `Apagar o fogo · ${r.success ? "sucesso" : "falha"}`, hold: 1000, waitClose: true });
+    } catch (e) { console.warn("animação do dado:", e); }
+    let applied = false;
+    await mutateT(ch, (data) => {
+      const cur = (data.fx || []).find((x) => x.id === fxId);
+      applied = !!(cur && cur.burn && !cur.tried);        // outra aba pode ter resolvido antes
+      if (!applied) return null;
+      return { fx: r.success ? data.fx.filter((x) => x.id !== fxId) : data.fx.map((x) => (x.id === fxId ? { ...x, tried: true } : x)) };
+    });
+    if (applied) ctx.log(r.success ? "🧯" : "🔥", r.success
+      ? `<b>${esc(ch.fullName)}</b> apagou o fogo (${esc(d20Message(r))}).`
+      : `<b>${esc(ch.fullName)}</b> tentou apagar o fogo e <b>falhou</b> (${esc(d20Message(r))}). O fogo continua a queimar.`);
+  } finally { dousing.delete(fxId); }
+}
+
 let refreshTimer = null;
 const pruning = new Set();
 function tick(){
@@ -849,20 +932,35 @@ function tick(){
   });
   allTargets().forEach((c) => {
     if (!canWrite(c) || pruning.has(c.id)) return;
-    const r = EN.pruneFx(c, now);
-    if (!r.changed) return;
+    if (!c.isMonster && migrateNarrativeItems(c.items)) {           // itens narrativos antigos ganham a função nova
+      pruning.add(c.id);
+      ctx.api.mutateCharacter(camp.id, c.id, (data) => { const m = migrateNarrativeItems(data.items); return m ? { items: m } : null; }, kindOf(c))
+        .catch((e) => console.error("percy itens:", e)).finally(() => pruning.delete(c.id));
+      return;
+    }
+    if (isDead(c)) return;
+    const r = EN.pruneFx(c, now), b = EN.burnTick(c, now);
+    if (!r.changed && !b.changed) return;
     pruning.add(c.id);
+    let done = null;      // só quem realmente gravou registra no histórico (vários navegadores abertos não duplicam)
     ctx.api.mutateCharacter(camp.id, c.id, (data) => {
       const t = Date.now();
-      const p = EN.pruneFx(data, t);
-      if (!p.changed) return null;
+      const bt = EN.burnTick(data, t);
+      const p = EN.pruneFx({ ...data, fx: bt.fx }, t);
+      if (!p.changed && !bt.changed) { done = null; return null; }
       const patch = { fx: p.fx };
       const nextMax = maxDamageOf({ ...data, fx: p.fx }, t);
-      const nextDamage = Math.min(nextMax, Math.max(0, (data.damage || 0) + p.endDmg));
-      if (p.endDmg || nextDamage !== (data.damage || 0)) patch.damage = nextDamage;
+      const nextDamage = Math.min(nextMax, Math.max(0, (data.damage || 0) + bt.dmg + p.endDmg));
+      if (bt.dmg || p.endDmg || nextDamage !== (data.damage || 0)) patch.damage = nextDamage;
+      done = { burn: bt, endDmg: p.endDmg, gone: p.gone, dead: nextDamage >= nextMax && (data.damage || 0) < nextMax };
       return patch;
-    }, kindOf(c)).then(() => { if (r.endDmg) ctx.log("🩸", `<b>${esc(c.fullName)}</b> sofreu <b>${r.endDmg}%</b> de dano pelo fim de <b>${esc(r.gone.find((f) => f.end).l)}</b>.`); })
-      .catch((e) => console.error("percy prune:", e)).finally(() => pruning.delete(c.id));
+    }, kindOf(c)).then((applied) => {
+      if (!applied || !done) return;
+      const unit = c.isMonster ? "" : "%";
+      done.burn.lines.forEach((ln) => ctx.log("🔥", `<b>${esc(c.fullName)}</b> queimou e sofreu <b>${ln.amount}${unit}</b> de dano (${esc(ln.l)}${ln.ticks > 1 ? `, ${ln.ticks} tiques` : ""}).`));
+      if (done.endDmg) ctx.log("🩸", `<b>${esc(c.fullName)}</b> sofreu <b>${done.endDmg}${unit}</b> de dano pelo fim de <b>${esc((done.gone.find((f) => f.end) || {}).l || "efeito")}</b>.`);
+      if (done.dead) ctx.log("☠️", c.isMonster ? `<b>${esc(c.fullName)}</b> foi derrotado!` : `<b>${esc(c.fullName)}</b> sucumbiu às chamas.`);
+    }).catch((e) => console.error("percy prune:", e)).finally(() => pruning.delete(c.id));
   });
   if (expired && !refreshTimer) refreshTimer = setTimeout(() => { refreshTimer = null; ctx.refresh(); }, 400);
 }

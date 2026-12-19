@@ -191,6 +191,7 @@ const campaignsAPI = {
   logEvent: null,
   listenEvents: null,
   transferItem: null,
+  transferDrachmas: null,
   patchCampaign: null,
   claimTick: null,
   claimAutoDrop: null,
@@ -345,6 +346,23 @@ async function initFirebaseBackend(){
       tx.update(fromRef, { items: result.fromItems });
       tx.update(toRef, { items: result.toItems });
       return result.moved;
+    });
+  };
+
+  campaignsAPI.transferDrachmas = async (campaignId, fromCharacterId, toCharacterId, amount) => {
+    const amt = Math.floor(Number(amount));
+    if (!(amt >= 1)) throw new Error("BAD_AMOUNT");
+    if (fromCharacterId === toCharacterId) throw new Error("SAME_CHARACTER");
+    const fromRef = doc(db, "campaigns", campaignId, "characters", fromCharacterId);
+    const toRef = doc(db, "campaigns", campaignId, "characters", toCharacterId);
+    return runTransaction(db, async (tx) => {
+      const fromSnap = await tx.get(fromRef), toSnap = await tx.get(toRef);
+      if (!fromSnap.exists() || !toSnap.exists()) throw new Error("CHARACTER_NOT_FOUND");
+      const have = Math.floor(Number(fromSnap.data().drachmas) || 0);
+      if (have < amt) throw new Error("NO_DRACHMAS");
+      tx.update(fromRef, { drachmas: have - amt });
+      tx.update(toRef, { drachmas: Math.floor(Number(toSnap.data().drachmas) || 0) + amt, lastTransfer: { from: fromCharacterId, amount: amt, at: Date.now() } });
+      return amt;
     });
   };
 
@@ -786,6 +804,23 @@ function initLocalBackend(){
     notifyCharacters(campaignId);
     if (channel) channel.postMessage({ type: "character", campaignId });
     return result.moved;
+  };
+
+  campaignsAPI.transferDrachmas = async (campaignId, fromCharacterId, toCharacterId, amount) => {
+    const amt = Math.floor(Number(amount));
+    if (!(amt >= 1)) throw new Error("BAD_AMOUNT");
+    if (fromCharacterId === toCharacterId) throw new Error("SAME_CHARACTER");
+    const list = readCharacters(campaignId);
+    const fi = list.findIndex((c) => c.id === fromCharacterId), ti = list.findIndex((c) => c.id === toCharacterId);
+    if (fi === -1 || ti === -1) throw new Error("CHARACTER_NOT_FOUND");
+    const have = Math.floor(Number(list[fi].drachmas) || 0);
+    if (have < amt) throw new Error("NO_DRACHMAS");
+    list[fi] = { ...list[fi], drachmas: have - amt };
+    list[ti] = { ...list[ti], drachmas: Math.floor(Number(list[ti].drachmas) || 0) + amt };
+    writeCharacters(campaignId, list);
+    notifyCharacters(campaignId);
+    if (channel) channel.postMessage({ type: "character", campaignId });
+    return amt;
   };
 
   // ---- sistema Percy Jackson (modo local) ----
