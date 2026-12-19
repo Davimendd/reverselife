@@ -164,6 +164,7 @@ export function fxChips(character, writable, now, opts = {}){
     if (f.absorb != null) bits.push(`<em>barreira ${f.absorb}</em>`);
     if (f.sched && f.sched.length) { const nx = Math.min(...f.sched.map((e) => e.at)); bits.push(`<em class="pz-timer" data-until="${nx}" title="próxima etapa">⏱ ${fmtMs(nx - now)}</em>`); }
     if (f.dr != null) bits.push(`<em>-${f.dr} por golpe</em>`);
+    if (f.vuln > 1) bits.push(`<em title="o dano que chega ao corpo é multiplicado">💔 dano ×${String(f.vuln).replace(".", ",")}</em>`);
     if (f.burn) bits.push(`<em title="dano do próximo tique (cresce a cada ${f.burn.every}s)">🔥 próximo -${EN.burnNext(f)}</em>`);
     if (f.burn && f.tried) bits.push(`<em title="só dá para tentar uma vez">já tentou apagar</em>`);
     return `<span class="pz-fxchip ${f.bad ? "bad" : "good"}" title="${esc(f.src || "")}">
@@ -693,7 +694,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
 
   // efeitos de tela e som: um por deus; ultimate e 20 natural ocupam a tela inteira
   const godFx = (kind === "comum" || kind === "ultimate" || kind === "presente") ? godOf(character) : null;
-  if (!plan.failed) playFx({ god: godFx, monster: kind === "mon", kind: kind === "ultimate" ? "ultimate" : "power", crit: plan.crit, title: entry.n });
+  if (!plan.failed) playFx({ god: godFx, monster: kind === "mon", kind: kind === "ultimate" ? "ultimate" : "power", crit: plan.crit, title: entry.n, fxId: entry.id });
   else if (plan.crit) playFx({ crit: true });
   const rows = [];
   const logs = [];
@@ -862,7 +863,11 @@ async function deliver(target, packet, caster, entry, act){
 function describeApplied(tname, packet, res, via, mon){
   const bits = [];
   // monstros: sem % nem vida restante (o narrador decide o que o grupo sabe)
-  if (packet.dmg > 0) bits.push(mon ? `sofreu <b>${packet.dmg - (res.absorbed || 0)}</b> de dano${res.absorbed ? ` (${res.absorbed} absorvido)` : ""}` : `sofreu <b>${packet.dmg - (res.absorbed || 0)}%</b> de dano${res.absorbed ? ` (${res.absorbed} absorvido)` : ""} — agora em ${res.after}%`);
+  if (packet.dmg > 0) {
+    const took = res.taken != null ? res.taken : packet.dmg - (res.absorbed || 0);
+    const note = res.amplified ? ` (🐾 forma animal: ×${String(res.amplified).replace(".", ",")})` : (res.absorbed ? ` (${res.absorbed} absorvido)` : "");
+    bits.push(mon ? `sofreu <b>${took}</b> de dano${note}` : `sofreu <b>${took}%</b> de dano${note} — agora em ${res.after}%`);
+  }
   if (packet.heal > 0) bits.push(mon ? `se recuperou` : `recuperou <b>${Math.min(packet.heal, res.before)}%</b> de dano — agora em ${res.after}%`);
   if (packet.energy > 0) bits.push("recuperou Energia Divina");
   if (packet.stopBleed) bits.push("teve o sangramento estancado");

@@ -143,6 +143,7 @@ export function makeFx(def, src, now = Date.now()){
   if (def.hits) f.hits = def.hits;
   if (def.absorb) f.absorb = def.absorb;
   if (def.dr != null) f.dr = def.dr;
+  if (def.vuln > 1) f.vuln = def.vuln;          // vida reduzida: o dano que chega ao corpo é multiplicado
   if (def.dmgBonus) f.dmgBonus = { ...def.dmgBonus };
   if (def.end) f.end = { ...def.end };
   if (def.burn) { f.burn = { d: def.burn.d || 1, g: def.burn.g || 0, every: def.burn.every || 30 }; f.burnStart = now; f.burnTicks = 0; }
@@ -326,7 +327,15 @@ export function resolveIncoming(char, amount, now = Date.now(), rng = Math.rando
     steps.push(`${it.name}: absorveu ${take}`);
     if (it.def.hp <= 0) { it.def.hp = 0; it.def.broken = true; it.def.equipped = false; steps.push(`💥 ${it.name} quebrou!`); }
   });
-  return { final: left, fx, items, steps };
+  // 4) vida reduzida (ex.: Metamorfose Forçada): o que passou pelas defesas é multiplicado.
+  //    vuln 3 = o corpo tem só ⅓ da vida, então cada ponto que chega vale por três.
+  const vuln = fx.reduce((m, f) => (live(f) && f.vuln > 1 ? Math.max(m, f.vuln) : m), 1);
+  if (vuln > 1 && left > 0) {
+    const amp = Math.round(left * vuln);
+    steps.push(`${fx.find((f) => live(f) && f.vuln === vuln).l}: dano ×${String(vuln).replace(".", ",")} (${left} → ${amp})`);
+    left = amp;
+  }
+  return { final: left, fx, items, steps, amplified: vuln > 1 ? vuln : 0 };
 }
 
 // aplica um "pacote" (dano, cura, efeitos) numa ficha; devolve o patch do Firestore
@@ -349,7 +358,9 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
     steps.push(...r.steps);
     damage = Math.min(max, damage + r.final);
     if (r.items.some((it, i) => it !== (char.items || [])[i])) patch.items = r.items;
-    packet.absorbed = packet.dmg - r.final;
+    packet.absorbed = Math.max(0, packet.dmg - r.final);
+    packet.amplified = r.amplified || 0;
+    packet.taken = r.final;
     // sangramento (armas afiadas): só em fichas de personagem, só se o golpe causou dano de verdade
     if (packet.bleed > 0 && r.final > 0 && !char.hpMax && !char.bleeding && damage < max && rng() * 100 < packet.bleed) {
       patch.bleeding = { startedAt: now, ticksApplied: 0 };
@@ -383,7 +394,7 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
   fx = pruneFx({ fx }, now).fx;
   patch.fx = fx;
   if (damage !== before) patch.damage = damage;
-  return { patch, before, after: damage, max, steps, absorbed: packet.absorbed || 0, bled: !!packet.bled, woke, phase };
+  return { patch, before, after: damage, max, steps, absorbed: packet.absorbed || 0, amplified: packet.amplified || 0, taken: packet.taken, bled: !!packet.bled, woke, phase };
 }
 
 // nova rodada do monstro: aplica a regeneração (a menos que esteja suspensa) e devolve o patch

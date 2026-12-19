@@ -3025,6 +3025,24 @@ body.pzfx-shake{ animation:pzShake .6s ease-in-out; }
 /* CIRCE — redemoinho verde-água e violeta */
 .pzfx-circe .l1{ background:conic-gradient(from 0deg, rgba(63,191,166,.65), rgba(138,92,255,.55), rgba(63,191,166,.65), rgba(138,92,255,.55), rgba(63,191,166,.65)); -webkit-mask:radial-gradient(circle, transparent 12%, #000 14% 55%, transparent 58%); mask:radial-gradient(circle, transparent 12%, #000 14% 55%, transparent 58%); animation:pzSpin .95s ease-out both; }
 .pzfx-circe .l2{ background:radial-gradient(circle, rgba(63,191,166,.35), transparent 60%); animation:pzFade .95s both; }
+.pzfx-circe .l3{ background:radial-gradient(circle at 50% 50%, rgba(138,92,255,.28), transparent 58%); animation:pzFade 1s both; }
+/* Circe · Metamorfose Forçada: o redemoinho se fecha, o alvo encolhe e um clarão esverdeado marca a transformação */
+.pzfx-circe.fx-metamorfose_f .l1{ background:conic-gradient(from 0deg, rgba(63,191,166,.85), rgba(138,92,255,.75), rgba(255,226,120,.55), rgba(63,191,166,.85)); -webkit-mask:radial-gradient(circle, transparent 5%, #000 7% 44%, transparent 49%); mask:radial-gradient(circle, transparent 5%, #000 7% 44%, transparent 49%); animation:pzCirceShrink 1s cubic-bezier(.3,.6,.2,1) both; }
+.pzfx-circe.fx-metamorfose_f .l2{ background:radial-gradient(circle at 50% 54%, rgba(255,255,255,.9) 0, rgba(63,191,166,.5) 11%, transparent 34%); filter:none; animation:pzCirceFlash 1s .5s both; }
+.pzfx-circe.fx-metamorfose_f .l3{ background:radial-gradient(circle at 50% 50%, rgba(10,40,34,.55), transparent 70%); animation:pzFade 1s both; }
+@keyframes pzCirceShrink{ 0%{ transform:rotate(0) scale(1.9); opacity:0; } 25%{ opacity:1; } 100%{ transform:rotate(300deg) scale(.12); opacity:0; } }
+@keyframes pzCirceFlash{ 0%{ opacity:0; transform:scale(.35); } 35%{ opacity:1; transform:scale(1); } 100%{ opacity:0; transform:scale(1.7); } }
+/* Circe · Encantamento: espiral hipnótica violeta que se expande */
+.pzfx-circe.fx-encantamento .l1{ background:repeating-radial-gradient(circle at 50% 50%, rgba(138,92,255,.6) 0 1.6%, transparent 1.6% 5.5%); -webkit-mask:radial-gradient(circle, #000 10%, transparent 68%); mask:radial-gradient(circle, #000 10%, transparent 68%); animation:pzCirceHypno 1s ease-out both; }
+.pzfx-circe.fx-encantamento .l2{ background:conic-gradient(from 0deg, transparent 0 20%, rgba(63,191,166,.55) 32%, transparent 46% 70%, rgba(138,92,255,.55) 82%, transparent); -webkit-mask:radial-gradient(circle, transparent 10%, #000 12% 52%, transparent 56%); mask:radial-gradient(circle, transparent 10%, #000 12% 52%, transparent 56%); filter:none; animation:pzSpin 1s ease-out both; }
+@keyframes pzCirceHypno{ 0%{ transform:scale(.3) rotate(0); opacity:0; } 30%{ opacity:1; } 100%{ transform:scale(1.6) rotate(160deg); opacity:0; } }
+/* Circe · Grande Feitiço: névoa dourada e violeta subindo e círculo rúnico girando */
+.pzfx-circe.fx-grande_feitico .l1{ background:radial-gradient(ellipse at 50% 105%, rgba(255,214,120,.7), rgba(138,92,255,.5) 42%, transparent 72%); -webkit-mask:none; mask:none; animation:pzGrow 1.35s ease-out both; }
+.pzfx-circe.fx-grande_feitico .l2{ background:radial-gradient(circle at 50% 55%, rgba(138,92,255,.4), rgba(63,191,166,.25) 45%, transparent 72%); filter:blur(8px); animation:pzFade 1.35s both; }
+.pzfx-rune{ position:absolute; left:50%; top:50%; width:min(88vmin, 680px); height:min(88vmin, 680px); transform:translate(-50%, -50%); animation:pzRune 1.35s ease-out both; }
+.pzfx-rune circle, .pzfx-rune polygon{ fill:none; stroke:#ffd678; stroke-width:.45; filter:drop-shadow(0 0 1.6px #ffd678); }
+.pzfx-rune text{ fill:#eadcff; font-size:4.6px; text-anchor:middle; dominant-baseline:middle; filter:drop-shadow(0 0 1.4px #8a5cff); }
+@keyframes pzRune{ 0%{ opacity:0; transform:translate(-50%, -50%) scale(.4) rotate(-60deg); } 30%{ opacity:1; } 100%{ opacity:0; transform:translate(-50%, -50%) scale(1.15) rotate(90deg); } }
 
 /* HEFESTO — brasa e brilho de forja */
 .pzfx-hefesto .l1{ background:radial-gradient(ellipse at 50% 112%, rgba(255,140,40,.9), rgba(232,120,46,.4) 40%, transparent 65%); animation:pzGrow .95s ease-out both; }

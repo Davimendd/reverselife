@@ -19,18 +19,40 @@ const PARTICLES = {
   demeter: { g: "🍃", n: 16 }, hefesto: { g: "✦", n: 26 }, afrodite: { g: "💗", n: 16 },
   dionisio: { g: "●", n: 18 }, hipnos: { g: "z", n: 10 }, morfeu: { g: "✧", n: 14 }, circe: { g: "✦", n: 12 },
 };
+// Circe: cada feitiço tem os seus próprios símbolos (chave = id do poder)
+const CIRCE_GLYPHS = {
+  metamorfose_f: ["🐀", "🐸", "🐦‍⬛", "✦", "✦"],
+  encantamento: ["✧", "◈", "❖", "✦"],
+  grande_feitico: ["✦", "✧", "☾", "❂", "✺"],
+};
 // deuses cujo ultimate faz a tela tremer
 const SHAKE = new Set(["zeus", "ares", "poseidon", "hefesto", "hades"]);
 
-function particles(godId, big){
+function particles(godId, big, fxId){
   const p = PARTICLES[godId];
   if (!p) return "";
-  const n = Math.round(p.n * (big ? 1.6 : 1));
+  const set = godId === "circe" && CIRCE_GLYPHS[fxId];
+  const n = Math.round(p.n * (big ? 1.6 : 1) * (set ? 1.5 : 1));
   return Array.from({ length: n }, () => {
     const x = Math.random() * 100, dx = (Math.random() - 0.5) * 24, s = 14 + Math.random() * 20;
     const d = Math.random() * 0.5, t = 0.8 + Math.random() * 0.6;
-    return `<span class="pzfx-p" style="--x:${x}%;--dx:${dx}vw;--s:${s}px;--d:${d}s;--t:${t}s">${p.g}</span>`;
+    const g = set ? set[Math.floor(Math.random() * set.length)] : p.g;
+    return `<span class="pzfx-p" style="--x:${x}%;--dx:${dx}vw;--s:${s}px;--d:${d}s;--t:${t}s">${g}</span>`;
   }).join("");
+}
+
+// círculo rúnico da Circe (Grande Feitiço): dois anéis, hexagrama e runas girando
+function runeCircle(){
+  const RUNES = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊ";
+  const txt = Array.from(RUNES).map((c, i) => {
+    const a = (i / RUNES.length) * Math.PI * 2, x = 50 + 41 * Math.cos(a), y = 50 + 41 * Math.sin(a);
+    return `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" transform="rotate(${(a * 180 / Math.PI + 90).toFixed(1)} ${x.toFixed(2)} ${y.toFixed(2)})">${c}</text>`;
+  }).join("");
+  const tri = (off) => Array.from({ length: 3 }, (_, i) => {
+    const a = off + (i / 3) * Math.PI * 2;
+    return `${(50 + 31 * Math.cos(a)).toFixed(2)},${(50 + 31 * Math.sin(a)).toFixed(2)}`;
+  }).join(" ");
+  return `<svg class="pzfx-rune" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="36"/><polygon points="${tri(-Math.PI / 2)}"/><polygon points="${tri(Math.PI / 2)}"/>${txt}</svg>`;
 }
 
 // relâmpagos em zigue-zague (Zeus)
@@ -44,7 +66,7 @@ function bolts(big){
 }
 
 // kind: "power" | "ultimate"; god: objeto do deus (ou null); crit: 20 natural; title: nome do poder
-export function playFx({ god = null, kind = "power", crit = false, title = "", monster = false } = {}){
+export function playFx({ god = null, kind = "power", crit = false, title = "", monster = false, fxId = "" } = {}){
   if (!fxEnabled()) return;
   const g = monster ? GOD_BY_ID.ares : (god && (GOD_BY_ID[god.id || god] || god));
   const big = kind === "ultimate";
@@ -57,7 +79,8 @@ export function playFx({ god = null, kind = "power", crit = false, title = "", m
   // visual
   const dur = big || (crit && !g) ? 1400 : (crit ? 1100 : 950);
   const el = document.createElement("div");
-  el.className = `pzfx kind-${big ? "ultimate" : "power"}${g ? ` pzfx-${g.id}` : ""}${crit ? " is-crit" : ""}`;
+  const fxKey = g && g.id === "circe" && CIRCE_GLYPHS[fxId] ? ` fx-${fxId}` : "";     // variação por feitiço (Circe)
+  el.className = `pzfx kind-${big ? "ultimate" : "power"}${g ? ` pzfx-${g.id}` : ""}${fxKey}${crit ? " is-crit" : ""}`;
   el.style.setProperty("--god", g ? g.color : "#ffd24a");
   el.style.setProperty("--dur", `${dur}ms`);
   el.setAttribute("aria-hidden", "true");
@@ -68,7 +91,8 @@ export function playFx({ god = null, kind = "power", crit = false, title = "", m
     <i class="l1"></i><i class="l2"></i><i class="l3"></i>
     ${crit ? `<i class="lc"></i>` : ""}
     ${g && g.id === "zeus" ? bolts(big) : ""}
-    ${g ? particles(g.id, big) : ""}
+    ${fxKey && fxId === "grande_feitico" ? runeCircle() : ""}
+    ${g ? particles(g.id, big, fxId) : ""}
     ${lines.length ? `<div class="pzfx-title">${lines.join("")}</div>` : ""}`;
   document.body.appendChild(el);
 

@@ -81,7 +81,7 @@ export const LINES = {
   "iris:pingente:b": "O pingente brilha e a voz atravessa a distância como um raio de sol.",
   "iris:espelho_c:a": "O espelho cintila e devolve a luz ao atacante.",
   // ---- CIRCE
-  "circe:metamorfose_f:a": "A magia de Circe se enrola no inimigo e o corpo encolhe, cobrindo-se de penas ou pelos.",
+  "circe:metamorfose_f:a": "A magia de Circe se enrola no inimigo, o corpo encolhe e se cobre de penas ou pelos. Frágil como um bicho, qualquer golpe agora pesa em dobro e mais um pouco.",
   "circe:encantamento:a": "Palavras arcanas sussurradas turvam a mente e amigos e inimigos se confundem.",
   "circe:grande_feitico:a": "Uma névoa dourada e violeta cobre o campo, símbolos arcanos acendem e a feiticeira dobra a realidade.",
   "circe:cajado_m:a": "A pedra violeta do cajado dispara uma descarga arcana.",

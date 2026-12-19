@@ -42,7 +42,7 @@ const glossary = {
   defesa: "A rolagem que tenta evitar um ataque. O padrão é 1d20 + Agilidade; alguns poderes definem outra defesa. Empates favorecem a defesa.",
   "20 natural": "Quando o dado mostra 20 antes de somar o atributo, o ataque acerta como crítico. O dano dobra; armas à distância causam dano triplo.",
   dano: "Cada ponto de dano corresponde a 1% na ficha. A cura diminui o dano acumulado. A defesa aplica reduções, barreiras, armadura e escudo na ordem da regra.",
-  recarga: "O intervalo ou limite de usos antes que a mesma habilidade possa ser usada novamente. Pode ser contado em minutos, uma vez por combate ou uma vez por dia.",
+  recarga: "O intervalo ou limite de usos antes que a mesma habilidade possa ser usada novamente. Pode ser contado em minutos (ou horas, como as recargas de 5 h), ou uma vez por combate.",
   barreira: "Uma proteção temporária que absorve dano antes de ele chegar à armadura, ao escudo e à ficha.",
   "marcador de cena": "Uma condição definida pelo narrador para o lugar atual, como chuva, tempestade, água próxima, sombras ou vegetação. Algumas habilidades leem esses marcadores e habilitam opções.",
   "energia divina": "O recurso gasto ao ativar poderes e presentes. Sua capacidade depende do Carisma e de relíquias; a barra se recompõe por completo após cinco horas."
