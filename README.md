@@ -37,6 +37,13 @@ Um ícone de sino (🔔/🔕) no topo da página liga ou desliga notificações 
 
 **⚠️ Limitação importante:** como o site não usa nenhum serviço pago de push (Firebase Cloud Messaging exigiria o plano Blaze), essas notificações só funcionam **enquanto o site estiver aberto em alguma aba do navegador** — mesmo que essa aba esteja em segundo plano (minimizada, em outra aba, com a tela do celular bloqueada em alguns casos) — e com a campanha em questão aberta nela. Elas **não** funcionam com o navegador/app totalmente fechado. Para notificações de verdade com o app fechado, seria necessário migrar para o plano pago do Firebase e implementar push notifications de servidor — o que fica fora do escopo atual.
 
+## Histórico da campanha (linha do tempo)
+
+O histórico da campanha é uma **linha do tempo**: cada evento aparece com o ícone do seu tipo, agrupado por dia (**hoje**, **ontem** e, depois, a data por extenso, com o total de eventos do dia).
+
+- **Filtros:** Tudo · Dados · Combate · Itens · Eventos, cada um com a contagem. O filtro escolhido fica salvo no navegador. A categoria é calculada na hora pelo ícone e pelo texto do evento (função `classifyEvent` em `campaigns.js`), então eventos antigos também são classificados; para mudar a categoria de um ícone, edite `EVENT_ICON_CATEGORY`.
+- **Quantidade:** abre com os **200** eventos mais recentes; o botão **carregar eventos mais antigos** traz mais 200 por vez, até **1000**. Ajuste `EVENT_PAGE` e `EVENT_MAX` se quiser outros valores. No Firebase, cada evento carregado é uma leitura do Firestore, por isso o carregamento é por etapas. No modo local (sem Firebase) o navegador guarda até 1000 eventos por campanha.
+
 ## Instalar como app (PWA)
 
 O site pode ser adicionado à tela inicial do celular (ou instalado no computador) e abrir como se fosse um app nativo, sem barra de endereço do navegador.

@@ -83,6 +83,9 @@ const characterSearch = document.getElementById("characterSearch");
 const eventList = document.getElementById("eventList");
 const eventLogEmpty = document.getElementById("eventLogEmpty");
 const eventCount = document.getElementById("eventCount");
+const eventFilters = document.getElementById("eventFilters");
+const eventMoreBtn = document.getElementById("eventMoreBtn");
+const eventLogBody = document.getElementById("eventLogBody");
 const notifyBtn = document.getElementById("notifyBtn");
 const notifyTestBtn = document.getElementById("notifyTestBtn");
 
@@ -310,8 +313,8 @@ async function initFirebaseBackend(){
     await addDoc(eventsRef, { icon, text, createdAt: serverTimestamp() });
   };
 
-  campaignsAPI.listenEvents = (campaignId, callback, onError) => {
-    const q = query(collection(db, "campaigns", campaignId, "events"), orderBy("createdAt", "desc"), limit(60));
+  campaignsAPI.listenEvents = (campaignId, callback, onError, max = 200) => {
+    const q = query(collection(db, "campaigns", campaignId, "events"), orderBy("createdAt", "desc"), limit(max));
     return onSnapshot(q, (snap) => {
       // a query vem do mais recente pro mais antigo; invertemos para
       // manter o mesmo contrato do backend local (mais antigo primeiro)
@@ -642,7 +645,7 @@ function initLocalBackend(){
   function readCharacters(campaignId){ try { return JSON.parse(localStorage.getItem(charKey(campaignId)) || "[]"); } catch { return []; } }
   function writeCharacters(campaignId, list){ localStorage.setItem(charKey(campaignId), JSON.stringify(list)); }
   function readEvents(campaignId){ try { return JSON.parse(localStorage.getItem(eventKey(campaignId)) || "[]"); } catch { return []; } }
-  function writeEvents(campaignId, list){ localStorage.setItem(eventKey(campaignId), JSON.stringify(list.slice(-60))); }
+  function writeEvents(campaignId, list){ localStorage.setItem(eventKey(campaignId), JSON.stringify(list.slice(-1000))); }
   function readMonsters(campaignId){ try { return JSON.parse(localStorage.getItem(monKey(campaignId)) || "[]"); } catch { return []; } }
   function writeMonsters(campaignId, list){ localStorage.setItem(monKey(campaignId), JSON.stringify(list)); }
   function readHits(campaignId){ try { return JSON.parse(localStorage.getItem(hitKey(campaignId)) || "[]"); } catch { return []; } }
@@ -778,12 +781,14 @@ function initLocalBackend(){
     if (channel) channel.postMessage({ type: "event", campaignId });
   };
 
-  campaignsAPI.listenEvents = (campaignId, callback) => {
+  campaignsAPI.listenEvents = (campaignId, callback, onError, max = 200) => {
+    const wrapped = (list) => callback(list.slice(-max));
+    wrapped.__orig = callback;
     eventListeners[campaignId] = eventListeners[campaignId] || [];
-    eventListeners[campaignId].push(callback);
-    callback(readEvents(campaignId).map((e) => ({ ...e, date: new Date(e.ts) })));
+    eventListeners[campaignId].push(wrapped);
+    wrapped(readEvents(campaignId).map((e) => ({ ...e, date: new Date(e.ts) })));
     return () => {
-      eventListeners[campaignId] = (eventListeners[campaignId] || []).filter((cb) => cb !== callback);
+      eventListeners[campaignId] = (eventListeners[campaignId] || []).filter((cb) => cb !== wrapped);
     };
   };
 
@@ -1928,24 +1933,184 @@ function eventTimeLabel(date){
   return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
-function renderEventLog(events){
-  eventList.innerHTML = "";
-  eventLogEmpty.hidden = events.length > 0;
-  eventLogEmpty.textContent = "nenhum evento registrado ainda.";
-  eventCount.textContent = `${events.length} evento${events.length === 1 ? "" : "s"}`;
+// ---- linha do tempo: tipo, filtros e agrupamento por dia ----
+const EVENT_PAGE = 200;   // quantos eventos carregar de cada vez
+const EVENT_MAX = 1000;   // teto de eventos carregados (o Firestore cobra por leitura)
+const EVENT_CATEGORIES = {
+  dice:   { label: "dados" },
+  combat: { label: "combate" },
+  items:  { label: "itens" },
+  events: { label: "eventos" },
+};
+// categoria pelo ícone do evento; os ambíguos são resolvidos pelo texto em classifyEvent
+const EVENT_ICON_CATEGORY = {
+  "🎲": "dice", "🪨": "dice", "🔥": "dice",
+  "🩸": "combat", "💚": "combat", "☠️": "combat", "🩹": "combat", "👻": "combat", "💨": "combat",
+  "⛔": "combat", "⏳": "combat", "↺": "combat", "🌀": "combat", "🥀": "combat", "📝": "combat",
+  "📦": "items", "🔁": "items", "🗑️": "items", "💉": "items", "🍽️": "items", "🪙": "items",
+  "🔧": "items", "🧪": "items", "🌿": "items", "🥣": "items", "🏹": "items", "🪂": "items", "🤢": "items", "🏺": "items",
+};
 
-  // mais recente primeiro
-  [...events].reverse().forEach((ev) => {
-    const line = document.createElement("div");
-    line.className = "event-line";
-    line.innerHTML = `
-      <span class="event-icon">${ev.icon || "•"}</span>
-      <span class="event-text">${ev.text || ""}</span>
-      <span class="event-time">${ev.date ? eventTimeLabel(ev.date) : ""}</span>
-    `;
-    eventList.appendChild(line);
+function classifyEvent(ev){
+  const icon = (ev.icon || "").replace(/\uFE0F/g, "");
+  const text = String(ev.text || "").replace(/<[^>]*>/g, "");
+  const key = Object.keys(EVENT_ICON_CATEGORY).find((k) => k.replace(/\uFE0F/g, "") === icon);
+  let cat = key ? EVENT_ICON_CATEGORY[key] : null;
+
+  // ícones usados para mais de um tipo de evento
+  if (icon === "🌀") {
+    if (/pediu um teste/.test(text)) cat = "dice";
+    else if (/quebrou ou jogou fora/.test(text)) cat = "items";
+  } else if (icon === "🔥") {
+    cat = /queimou/.test(text) ? "combat" : "dice";
+  } else if (icon === "💚") {
+    cat = /recuperou/.test(text) ? "combat" : "items";
+  } else if (icon === "⏳") {
+    cat = /gastou ação/.test(text) ? "combat" : "events";
+  } else if (icon === "🍽") {   // sem o seletor de emoji (U+FE0F), que já foi removido de "icon"
+    cat = /consumiu/.test(text) ? "items" : "events";
+  } else if (icon === "🏺") {
+    cat = /reivindicou/.test(text) ? "items" : "events";
+  } else if (icon === "💉") {
+    cat = /definiu a cura/.test(text) ? "events" : "items";
+  } else if (icon === "🍗" || icon === "💧") {
+    cat = /sofreu/.test(text) ? "combat" : "events";
+  }
+
+  if (cat) return cat;
+  // ícone desconhecido (ex.: ícone de uma erva): decide pelo texto
+  if (/\brolou\b|pediu um teste/.test(text)) return "dice";
+  if (/\b(usou|misturou|adicionou|enviou|consumiu|comprado|vendido)\b/.test(text)) return "items";
+  if (/dano|morreu|sangr|derrotado|INSANO/.test(text)) return "combat";
+  return "events";
+}
+
+let eventsAll = [];
+let eventFilter = (() => { try { return localStorage.getItem("rl_event_filter") || "all"; } catch { return "all"; } })();
+if (eventFilter !== "all" && !EVENT_CATEGORIES[eventFilter]) eventFilter = "all";
+let eventLimit = EVENT_PAGE;
+
+function startOfDay(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+
+function eventDayLabel(date){
+  const now = new Date();
+  const diff = Math.round((startOfDay(now) - startOfDay(date)) / 86400000);
+  if (diff <= 0) return "hoje";
+  if (diff === 1) return "ontem";
+  const opts = { weekday: "long", day: "numeric", month: "long" };
+  if (date.getFullYear() !== now.getFullYear()) opts.year = "numeric";
+  return date.toLocaleDateString("pt-BR", opts);
+}
+
+function updateEventFilterUi(counts, total){
+  eventFilters.querySelectorAll("[data-event-filter]").forEach((btn) => {
+    const f = btn.dataset.eventFilter;
+    const on = f === eventFilter;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    const n = btn.querySelector(".event-filter-n");
+    if (n) n.textContent = String(f === "all" ? total : (counts[f] || 0));
   });
 }
+
+function drawEventLog(){
+  const total = eventsAll.length;
+  const counts = { dice: 0, combat: 0, items: 0, events: 0 };
+  const tagged = eventsAll.map((ev) => {
+    const cat = classifyEvent(ev);
+    counts[cat]++;
+    return { ev, cat };
+  });
+  updateEventFilterUi(counts, total);
+
+  const visible = tagged.filter((t) => eventFilter === "all" || t.cat === eventFilter);
+  const canLoadMore = total >= eventLimit && eventLimit < EVENT_MAX;
+
+  eventList.innerHTML = "";
+  eventCount.textContent = eventFilter === "all"
+    ? `${total} evento${total === 1 ? "" : "s"}`
+    : `${visible.length} de ${total} eventos`;
+  eventMoreBtn.hidden = !canLoadMore;
+
+  eventLogEmpty.hidden = visible.length > 0;
+  if (!visible.length) {
+    eventLogEmpty.textContent = total
+      ? `nenhum evento de ${EVENT_CATEGORIES[eventFilter].label} entre os ${total} carregados.`
+      : "nenhum evento registrado ainda.";
+    return;
+  }
+
+  // mais recente primeiro, agrupado por dia
+  let group = null, groupKey = "", groupCount = 0, groupHead = null;
+  for (let i = visible.length - 1; i >= 0; i--) {
+    const { ev, cat } = visible[i];
+    const date = ev.date || new Date();
+    const key = String(startOfDay(date));
+    if (key !== groupKey) {
+      if (groupHead) groupHead.querySelector("small").textContent = `${groupCount} evento${groupCount === 1 ? "" : "s"}`;
+      groupKey = key; groupCount = 0;
+      group = document.createElement("section");
+      group.className = "event-day";
+      groupHead = document.createElement("h3");
+      groupHead.className = "event-day-head";
+      groupHead.innerHTML = `<span>${eventDayLabel(date)}</span><small></small>`;
+      group.appendChild(groupHead);
+      eventList.appendChild(group);
+    }
+    groupCount++;
+    const line = document.createElement("div");
+    line.className = `tl-item tl-${cat}`;
+    line.innerHTML = `
+      <span class="tl-node" title="${EVENT_CATEGORIES[cat].label}"><span class="event-icon">${ev.icon || "•"}</span></span>
+      <div class="tl-body">
+        <span class="event-text">${ev.text || ""}</span>
+        <span class="event-time">${eventTimeLabel(date)}</span>
+      </div>
+    `;
+    group.appendChild(line);
+  }
+  if (groupHead) groupHead.querySelector("small").textContent = `${groupCount} evento${groupCount === 1 ? "" : "s"}`;
+}
+
+function renderEventLog(events){
+  eventsAll = events || [];
+  drawEventLog();
+}
+
+function subscribeEvents(){
+  if (!currentCampaign) return;
+  const campaignId = currentCampaign.id;
+  const tryListen = () => {
+    if (!currentCampaign || currentCampaign.id !== campaignId) return;
+    if (!campaignsAPI.listenEvents) { setTimeout(tryListen, 100); return; }
+    if (unsubscribeEvents) unsubscribeEvents();
+    unsubscribeEvents = campaignsAPI.listenEvents(campaignId, renderEventLog, (err) => {
+      eventsAll = [];
+      eventList.innerHTML = "";
+      eventCount.textContent = "0 eventos";
+      eventMoreBtn.hidden = true;
+      eventLogEmpty.hidden = false;
+      eventLogEmpty.textContent = err && err.code === "permission-denied"
+        ? "acesso negado pelo Firestore ao ler o histórico — confira se a regra da coleção /events foi publicada (ver README)."
+        : "não foi possível carregar o histórico agora.";
+    }, eventLimit);
+  };
+  tryListen();
+}
+
+eventFilters.addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-event-filter]");
+  if (!btn) return;
+  eventFilter = btn.dataset.eventFilter;
+  try { localStorage.setItem("rl_event_filter", eventFilter); } catch { /* sem armazenamento: só não lembra */ }
+  drawEventLog();
+  eventLogBody.scrollTop = 0;
+});
+
+eventMoreBtn.addEventListener("click", () => {
+  eventLimit = Math.min(EVENT_MAX, eventLimit + EVENT_PAGE);
+  subscribeEvents();
+});
 
 // Registra um evento no histórico da campanha atual. Não interrompe a
 // ação principal caso falhe (o histórico é um extra, não crítico).
@@ -2006,9 +2171,14 @@ function openCampaign(campaign){
   previousCharacterStates = new Map();
 
   if (unsubscribeEvents) unsubscribeEvents();
+  eventsAll = [];
+  eventLimit = EVENT_PAGE;
   eventList.innerHTML = "";
   eventLogEmpty.hidden = false;
+  eventLogEmpty.textContent = "nenhum evento registrado ainda.";
   eventCount.textContent = "0 eventos";
+  eventMoreBtn.hidden = true;
+  updateEventFilterUi({}, 0);
 
   const tryListen = () => {
     if (!campaignsAPI.listenCharacters) { setTimeout(tryListen, 100); return; }
@@ -2069,18 +2239,7 @@ function openCampaign(campaign){
   };
   tryListenArena();
 
-  const tryListenEvents = () => {
-    if (!campaignsAPI.listenEvents) { setTimeout(tryListenEvents, 100); return; }
-    unsubscribeEvents = campaignsAPI.listenEvents(campaign.id, renderEventLog, (err) => {
-      eventList.innerHTML = "";
-      eventCount.textContent = "0 eventos";
-      eventLogEmpty.hidden = false;
-      eventLogEmpty.textContent = err && err.code === "permission-denied"
-        ? "acesso negado pelo Firestore ao ler o histórico — confira se a regra da coleção /events foi publicada (ver README)."
-        : "não foi possível carregar o histórico agora.";
-    });
-  };
-  tryListenEvents();
+  subscribeEvents();
 }
 
 function leaveCampaignView(){

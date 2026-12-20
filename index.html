@@ -441,9 +441,17 @@
           <span class="terminal-title">/var/log/campanha.eventos</span>
           <span class="terminal-count" id="eventCount">0 eventos</span>
         </div>
+        <div class="event-filters" id="eventFilters" role="group" aria-label="filtrar histórico por tipo">
+          <button type="button" class="event-filter active" data-event-filter="all" aria-pressed="true">Tudo <span class="event-filter-n">0</span></button>
+          <button type="button" class="event-filter" data-event-filter="dice" aria-pressed="false">🎲 Dados <span class="event-filter-n">0</span></button>
+          <button type="button" class="event-filter" data-event-filter="combat" aria-pressed="false">⚔️ Combate <span class="event-filter-n">0</span></button>
+          <button type="button" class="event-filter" data-event-filter="items" aria-pressed="false">🎒 Itens <span class="event-filter-n">0</span></button>
+          <button type="button" class="event-filter" data-event-filter="events" aria-pressed="false">📜 Eventos <span class="event-filter-n">0</span></button>
+        </div>
         <div class="event-log-body" id="eventLogBody">
           <p class="event-log-empty" id="eventLogEmpty">nenhum evento registrado ainda.</p>
           <div class="event-list" id="eventList"></div>
+          <button type="button" class="btn-mini event-more" id="eventMoreBtn" hidden>carregar eventos mais antigos</button>
         </div>
       </div>
 
