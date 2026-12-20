@@ -1943,12 +1943,18 @@ const EVENT_CATEGORIES = {
   events: { label: "eventos" },
 };
 // categoria pelo ícone do evento; os ambíguos são resolvidos pelo texto em classifyEvent
+//   dados   → rolagens avulsas (dado puro, testes de sanidade, fogueira e vasilha)
+//   combate → uso de poderes, presentes e armas, defesas, dano, cura de dano, sangramento, fogo, convocados
+//   itens   → uso de itens fora de combate, transferências, loja, ervas, munição, reivindicar da Cornucópia
+//   eventos → tudo o que é administrativo ou do narrador (regras, cargos, ficha, energia, recargas, cenário...)
 const EVENT_ICON_CATEGORY = {
-  "🎲": "dice", "🪨": "dice", "🔥": "dice",
+  "🎲": "dice", "🪨": "dice",
+  "✨": "combat", "⚡": "combat", "🎁": "combat", "⚔️": "combat", "🛡️": "combat", "🧯": "combat", "🔥": "combat",
   "🩸": "combat", "💚": "combat", "☠️": "combat", "🩹": "combat", "👻": "combat", "💨": "combat",
-  "⛔": "combat", "⏳": "combat", "↺": "combat", "🌀": "combat", "🥀": "combat", "📝": "combat",
-  "📦": "items", "🔁": "items", "🗑️": "items", "💉": "items", "🍽️": "items", "🪙": "items",
-  "🔧": "items", "🧪": "items", "🌿": "items", "🥣": "items", "🏹": "items", "🪂": "items", "🤢": "items", "🏺": "items",
+  "⛔": "combat", "⏳": "combat", "🌀": "combat", "🥀": "combat",
+  "🎒": "items", "🔁": "items", "💉": "items", "🍽️": "items", "🪙": "items", "🔧": "items", "🧪": "items",
+  "🌿": "items", "🥣": "items", "🏹": "items", "🤢": "items", "🏺": "items",
+  "↺": "events", "📦": "events", "🗑️": "events", "📝": "events", "🪂": "events",
 };
 
 function classifyEvent(ev){
@@ -1957,31 +1963,38 @@ function classifyEvent(ev){
   const key = Object.keys(EVENT_ICON_CATEGORY).find((k) => k.replace(/\uFE0F/g, "") === icon);
   let cat = key ? EVENT_ICON_CATEGORY[key] : null;
 
-  // ícones usados para mais de um tipo de evento
-  if (icon === "🌀") {
+  // ícones usados para mais de um tipo de evento: o texto decide
+  if (icon === "🎲") {
+    if (/mas o teste falhou/.test(text)) cat = "combat";                  // poder ou ataque que falhou
+  } else if (icon === "🌀") {
     if (/pediu um teste/.test(text)) cat = "dice";
     else if (/quebrou ou jogou fora/.test(text)) cat = "items";
   } else if (icon === "🔥") {
-    cat = /queimou/.test(text) ? "combat" : "dice";
+    if (/fogueira|faísca/.test(text)) cat = "dice";                       // fogueira é rolagem de sobrevivência
   } else if (icon === "💚") {
-    cat = /recuperou/.test(text) ? "combat" : "items";
+    if (/Energia Divina/.test(text) && !/% de dano/.test(text)) cat = "events";
+    else cat = /recuperou|regenerou/.test(text) ? "combat" : "items";
   } else if (icon === "⏳") {
-    cat = /gastou ação/.test(text) ? "combat" : "events";
+    cat = /gastou ação|aguardando aplicação/.test(text) ? "combat" : "events";
+  } else if (icon === "💨") {
+    if (/dispensado/.test(text)) cat = "events";                          // narrador dispensa um monstro
   } else if (icon === "🍽") {   // sem o seletor de emoji (U+FE0F), que já foi removido de "icon"
     cat = /consumiu/.test(text) ? "items" : "events";
   } else if (icon === "🏺") {
     cat = /reivindicou/.test(text) ? "items" : "events";
   } else if (icon === "💉") {
     cat = /definiu a cura/.test(text) ? "events" : "items";
+  } else if (icon === "🪙") {
+    cat = /ajustou os dracmas/.test(text) ? "events" : "items";
   } else if (icon === "🍗" || icon === "💧") {
     cat = /sofreu/.test(text) ? "combat" : "events";
   }
 
   if (cat) return cat;
   // ícone desconhecido (ex.: ícone de uma erva): decide pelo texto
-  if (/\brolou\b|pediu um teste/.test(text)) return "dice";
-  if (/\b(usou|misturou|adicionou|enviou|consumiu|comprado|vendido)\b/.test(text)) return "items";
+  if (/\b(usou|misturou|consumiu)\b/.test(text)) return "items";
   if (/dano|morreu|sangr|derrotado|INSANO/.test(text)) return "combat";
+  if (/\brolou\b|pediu um teste/.test(text)) return "dice";
   return "events";
 }
 

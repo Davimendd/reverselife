@@ -864,7 +864,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     if (act.note) rows.push(`<div class="pz-line">Efeito narrativo: o narrador resolve conforme a descrição do poder.</div>`);
     if (!plan.targets.length && !selfFx.length && !act.note) rows.push(`<div class="pz-line">Registrado.</div>`);
   }
-  if (!plan.failed) logs.unshift(`${kind === "ultimate" ? "⚡" : kind === "presente" ? "🎁" : "✨"} ${who} usou <b>${esc(entry.n)}</b> — ${esc(act.l)}${plan.test ? ` (${esc(d20Message(plan.test))}${plan.crit ? " ★ 20 natural" : ""})` : ""}${selfMsg}.${narrHtml ? `<br>${narrHtml}` : ""}`);
+  if (!plan.failed) logs.unshift(`${kind === "ultimate" ? "⚡" : kind === "presente" ? "🎁" : kind === "item" ? ((act.dmg || act.melee || act.ranged || act.rs) ? "⚔️" : "🎒") : "✨"} ${who} usou <b>${esc(entry.n)}</b> — ${esc(act.l)}${plan.test ? ` (${esc(d20Message(plan.test))}${plan.crit ? " ★ 20 natural" : ""})` : ""}${selfMsg}.${narrHtml ? `<br>${narrHtml}` : ""}`);
   logs.forEach((l) => { const m = l.match(/^(\S+)\s+([\s\S]*)$/); ctx.log(m ? m[1] : "🎲", m ? m[2] : l); });
   const hero = isHunger(ctx.campaign()) ? attackHeroHtml({ plan, entry, act, targets: heroT }) : "";
   return hero + (hero ? `<details class="hg-hero-more"><summary>detalhes do teste</summary>${rows.join("")}</details>` : rows.join(""));

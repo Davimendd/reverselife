@@ -41,7 +41,12 @@ Um ícone de sino (🔔/🔕) no topo da página liga ou desliga notificações 
 
 O histórico da campanha é uma **linha do tempo**: cada evento aparece com o ícone do seu tipo, agrupado por dia (**hoje**, **ontem** e, depois, a data por extenso, com o total de eventos do dia).
 
-- **Filtros:** Tudo · Dados · Combate · Itens · Eventos, cada um com a contagem. O filtro escolhido fica salvo no navegador. A categoria é calculada na hora pelo ícone e pelo texto do evento (função `classifyEvent` em `campaigns.js`), então eventos antigos também são classificados; para mudar a categoria de um ícone, edite `EVENT_ICON_CATEGORY`.
+- **Filtros:** Tudo · Dados · Combate · Itens · Eventos, cada um com a contagem. O filtro escolhido fica salvo no navegador.
+  - **Dados:** rolagens avulsas (dado puro, teste de sanidade, fogueira e vasilha improvisada).
+  - **Combate:** uso de poderes, ultimates, presentes e armas que atacam, rolagens de defesa (esquiva), dano e cura de dano, sangramento, fogo, convocados e mortes.
+  - **Itens:** uso de itens fora de combate (curas, comida, ervas, objetos), transferências entre fichas, compras e vendas no Empório, munição e reivindicação de itens da Cornucópia.
+  - **Eventos:** o que é administrativo ou do narrador: regras e cargos, edição de fichas, inventário ajustado pelo narrador, dracmas ajustados, energia divina recuperada, poderes recarregados, cenário, arena e presentes de patrocinadores.
+  A categoria é calculada na hora pelo ícone e pelo texto do evento (função `classifyEvent` em `campaigns.js`), então eventos antigos também são classificados; para mudar a categoria de um ícone, edite `EVENT_ICON_CATEGORY`. Ao usar um item do Percy Jackson, o evento usa o ícone ⚔️ quando é um ataque e 🎒 quando não é.
 - **Quantidade:** abre com os **200** eventos mais recentes; o botão **carregar eventos mais antigos** traz mais 200 por vez, até **1000**. Ajuste `EVENT_PAGE` e `EVENT_MAX` se quiser outros valores. No Firebase, cada evento carregado é uma leitura do Firestore, por isso o carregamento é por etapas. No modo local (sem Firebase) o navegador guarda até 1000 eventos por campanha.
 
 ## Instalar como app (PWA)
