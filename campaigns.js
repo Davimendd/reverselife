@@ -21,7 +21,7 @@ import { sellValue, itemEffects, percyPresetOptions, percyItemInfo, buildPercyIt
 import { DIVINE_MISSIONS, MISSION_TIERS } from "./divine-missions.js";
 import { GODS } from "./olympus-data.js";
 import { initScene, renderScene, sceneVisual, sceneFilterMatches, sceneBadge, openSceneMenu } from "./scene.js";
-import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, checkActionAllowed, EN, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
+import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, checkActionAllowed, EN, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, drainSig as percyDrainSig, percyDecoys, percyGhosts, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
 
 // ------------------------------------------------------------
 // categorias de item de inventário
@@ -448,7 +448,7 @@ async function initFirebaseBackend(){
 
   // ---- bestiário (monstros do narrador) ----
   campaignsAPI.createMonster = async (campaignId, data) => {
-    const ref = await addDoc(collection(db, "campaigns", campaignId, "monsters"), { ...data, damage: 0, fx: [], cds: {}, revealed: false, createdAt: serverTimestamp() });
+    const ref = await addDoc(collection(db, "campaigns", campaignId, "monsters"), { ...data, damage: 0, fx: [], cds: {}, revealed: data.revealed === true, createdAt: serverTimestamp() });
     return ref.id;
   };
   campaignsAPI.updateMonster = async (campaignId, monsterId, patch) => {
@@ -841,7 +841,7 @@ function initLocalBackend(){
   campaignsAPI.createMonster = async (campaignId, data) => {
     const list = readMonsters(campaignId);
     const id = `mo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    list.push({ ...data, id, damage: 0, fx: [], cds: {}, revealed: false, createdAt: Date.now() });
+    list.push({ ...data, id, damage: 0, fx: [], cds: {}, revealed: data.revealed === true, createdAt: Date.now() });
     writeMonsters(campaignId, list);
     notifyMonsters(campaignId);
     if (channel) channel.postMessage({ type: "monster", campaignId });
@@ -2049,7 +2049,12 @@ function openCampaign(campaign){
   renderBestiaryNow();
   const tryListenMonsters = () => {
     if (!campaignsAPI.listenMonsters) { setTimeout(tryListenMonsters, 100); return; }
-    unsubscribeMonsters = campaignsAPI.listenMonsters(campaign.id, (list) => { lastMonsters = list; renderBestiaryNow(); percyOnHits(lastHits); });
+    let lastDrainSig = "";
+    unsubscribeMonsters = campaignsAPI.listenMonsters(campaign.id, (list) => {
+      lastMonsters = list; renderBestiaryNow(); percyOnHits(lastHits);
+      const sig = percyDrainSig();                         // Bidente: libera/trava o botão quando surge ou some uma criatura derrotada
+      if (sig !== lastDrainSig) { lastDrainSig = sig; applyCharacterFilter(); }
+    });
   };
   tryListenMonsters();
 
@@ -2757,7 +2762,7 @@ function renderCharacterCard(character){
   const sheetPaneAttr = (id) => `data-sheet-pane="${id}" ${id === sheetTab ? "" : "hidden"}`;
 
   const card = document.createElement("div");
-  card.className = "character-card" + (dead ? " is-dead" : "") + (insane && !dead ? " is-insane" : "") + (percyOn ? " percy" : "") + (hgOn ? " hg" : "");
+  card.className = "character-card" + (dead ? " is-dead" : "") + (insane && !dead ? " is-insane" : "") + (percyOn ? " percy" : "") + (percyOn && percyDecoys(character) ? " has-decoy" : "") + (hgOn ? " hg" : "");
   const sceneFx = percyOn ? sceneVisual(currentCampaign, character.id) : "";
   if (sceneFx) card.classList.add(...sceneFx.split(" "));
   if (hgOn && character.district && DISTRICT_BY_N[character.district]) {
@@ -2827,6 +2832,7 @@ function renderCharacterCard(character){
       ${hasPhoto ? `
         <div class="character-portrait">
           <img src="${character.photoUrl}" alt="${escapeHtml(character.fullName)}">
+          ${percyOn ? percyGhosts(character) : ""}
           <div class="portrait-overlay">
             <span class="portrait-name">${escapeHtml(character.fullName)}${nameSuffix}</span>
             <span class="character-gender">${escapeHtml(character.gender || "não informado")}</span>
@@ -4125,6 +4131,7 @@ initPercy({
   handle: () => getCurrentHandle(),
   isNarrator: () => !!currentCampaign && isCurrentUserCampaignCreator(currentCampaign),
   isMine: (character) => isMineForNotify(character),
+  uid: () => getCurrentUid(),
   refresh: () => { applyCharacterFilter(); renderBestiaryNow(); },
   monsters: () => visibleMonsters(),
   describeError,
@@ -4158,6 +4165,7 @@ initScene({
 initBestiary({
   campaign: () => currentCampaign,
   api: campaignsAPI,
+  uid: () => getCurrentUid(),
   isNarrator: () => !!currentCampaign && isCurrentUserCampaignCreator(currentCampaign),
   log: (icon, text) => logEvent(icon, text),
   describeError,

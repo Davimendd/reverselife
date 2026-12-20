@@ -17,7 +17,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 // partículas por deus: glifo e quantidade
 const PARTICLES = {
   demeter: { g: "🍃", n: 16 }, hefesto: { g: "✦", n: 26 }, afrodite: { g: "💗", n: 16 },
-  dionisio: { g: "●", n: 18 }, hipnos: { g: "z", n: 10 }, morfeu: { g: "✧", n: 14 }, circe: { g: "✦", n: 12 },
+  dionisio: { g: "●", n: 18 }, hipnos: { g: "z", n: 10 }, morfeu: { g: "✧", n: 14 }, circe: { g: "✦", n: 12 }, hades: { g: "💀", n: 8 }, iris: { g: "✦", n: 12 },
 };
 // Circe: cada feitiço tem os seus próprios símbolos (chave = id do poder)
 const CIRCE_GLYPHS = {
@@ -25,13 +25,45 @@ const CIRCE_GLYPHS = {
   encantamento: ["✧", "◈", "❖", "✦"],
   grande_feitico: ["✦", "✧", "☾", "❂", "✺"],
 };
+// Hades: símbolos de cada poder
+const HADES_GLYPHS = {
+  maos: ["🦴", "🦴", "💀", "✦"],
+  manto: ["●", "◐", "◍", "✦"],
+  julgamento: ["💀", "⚖", "👻", "✦"],
+  bidente: ["🩸", "✦", "✧"],
+  elmo_trevas: ["◌", "◍", "✦"],
+};
+// Íris: símbolos de cada poder
+const IRIS_GLYPHS = {
+  refracao: ["✦", "✧", "◆", "❖"],
+  passagem: ["◇", "◈", "✧", "✦"],
+  apoteose_arco: ["✦", "✧", "☀", "❂", "🌈"],
+  arco_pris: ["✦", "➳", "✧"],
+  espelho_c: ["◇", "◈", "✧"],
+  pingente: ["✦", "✧", "◆"],
+};
+const FX_VARIANTS = { circe: CIRCE_GLYPHS, hades: HADES_GLYPHS, iris: IRIS_GLYPHS };
+// Íris: o arco-íris se desenha, as duas imagens se separam do corpo, a flecha risca a tela
+const RAINBOW = ["#ff4d4d", "#ffa64d", "#ffe14d", "#59d96b", "#4db8ff", "#6a5cff", "#c05cff"];
+function irisExtra(fxId){
+  if (fxId === "apoteose_arco") return `<svg class="pzfx-arc" viewBox="0 0 200 110" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${RAINBOW.map((c, i) => `<path d="M ${12 + i * 5} 108 A ${88 - i * 5} ${88 - i * 5} 0 0 1 ${188 - i * 5} 108" stroke="${c}" style="--i:${i}"/>`).join("")}</svg>`;
+  if (fxId === "passagem") return `<span class="pzfx-twin t1"></span><span class="pzfx-twin t2"></span><span class="pzfx-twin t0"></span>`;
+  if (fxId === "refracao") return `<span class="pzfx-beam" style="--r:-18deg"></span><span class="pzfx-beam" style="--r:0deg"></span><span class="pzfx-beam" style="--r:18deg"></span>`;
+  return "";
+}
+// elementos extras de Hades: mãos de ossos subindo, rachadura e guerreiros espectrais
+function hadesExtra(fxId){
+  if (fxId === "maos") return [18, 50, 82].map((x, i) => `<span class="pzfx-hand" style="--x:${x}%;--d:${i * 0.12}s">✋</span>`).join("");
+  if (fxId === "julgamento") return `<svg class="pzfx-crack" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="50,100 47,86 54,74 46,60 53,48 49,36 55,24 50,10 52,0"/><polyline points="47,86 34,80 28,68"/><polyline points="53,48 68,42 76,30"/><polyline points="46,60 30,56 20,46"/></svg><span class="pzfx-ghost g1">🗡️</span><span class="pzfx-ghost g2">🔱</span>`;
+  return "";
+}
 // deuses cujo ultimate faz a tela tremer
 const SHAKE = new Set(["zeus", "ares", "poseidon", "hefesto", "hades"]);
 
 function particles(godId, big, fxId){
   const p = PARTICLES[godId];
   if (!p) return "";
-  const set = godId === "circe" && CIRCE_GLYPHS[fxId];
+  const set = (FX_VARIANTS[godId] || {})[fxId];
   const n = Math.round(p.n * (big ? 1.6 : 1) * (set ? 1.5 : 1));
   return Array.from({ length: n }, () => {
     const x = Math.random() * 100, dx = (Math.random() - 0.5) * 24, s = 14 + Math.random() * 20;
@@ -79,7 +111,7 @@ export function playFx({ god = null, kind = "power", crit = false, title = "", m
   // visual
   const dur = big || (crit && !g) ? 1400 : (crit ? 1100 : 950);
   const el = document.createElement("div");
-  const fxKey = g && g.id === "circe" && CIRCE_GLYPHS[fxId] ? ` fx-${fxId}` : "";     // variação por feitiço (Circe)
+  const fxKey = g && (FX_VARIANTS[g.id] || {})[fxId] ? ` fx-${fxId}` : "";     // variação por poder (Circe, Hades)
   el.className = `pzfx kind-${big ? "ultimate" : "power"}${g ? ` pzfx-${g.id}` : ""}${fxKey}${crit ? " is-crit" : ""}`;
   el.style.setProperty("--god", g ? g.color : "#ffd24a");
   el.style.setProperty("--dur", `${dur}ms`);
@@ -91,7 +123,9 @@ export function playFx({ god = null, kind = "power", crit = false, title = "", m
     <i class="l1"></i><i class="l2"></i><i class="l3"></i>
     ${crit ? `<i class="lc"></i>` : ""}
     ${g && g.id === "zeus" ? bolts(big) : ""}
-    ${fxKey && fxId === "grande_feitico" ? runeCircle() : ""}
+    ${fxKey && g.id === "circe" && fxId === "grande_feitico" ? runeCircle() : ""}
+    ${fxKey && g.id === "hades" ? hadesExtra(fxId) : ""}
+    ${fxKey && g.id === "iris" ? irisExtra(fxId) : ""}
     ${g ? particles(g.id, big, fxId) : ""}
     ${lines.length ? `<div class="pzfx-title">${lines.join("")}</div>` : ""}`;
   document.body.appendChild(el);

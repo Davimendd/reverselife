@@ -143,12 +143,13 @@ export function makeFx(def, src, now = Date.now()){
   if (def.hits) f.hits = def.hits;
   if (def.absorb) f.absorb = def.absorb;
   if (def.dr != null) f.dr = def.dr;
+  if (def.decoy > 0) f.decoy = def.decoy;          // imagens ilusórias: cada uma absorve um golpe inteiro
   if (def.vuln > 1) f.vuln = def.vuln;          // vida reduzida: o dano que chega ao corpo é multiplicado
   if (def.dmgBonus) f.dmgBonus = { ...def.dmgBonus };
   if (def.end) f.end = { ...def.end };
   if (def.burn) { f.burn = { d: def.burn.d || 1, g: def.burn.g || 0, every: def.burn.every || 30 }; f.burnStart = now; f.burnTicks = 0; }
   if (def.blockAction) f.blockAction = true;
-  for (const k of ["adv", "dis", "retaliate", "only", "dodge", "breakOnAttack"]) if (def[k]) f[k] = def[k];
+  for (const k of ["adv", "dis", "retaliate", "rdt", "reflect", "only", "dodge", "breakOnAttack"]) if (def[k]) f[k] = def[k];
   if (def.bad) f.bad = 1;
   return f;
 }
@@ -349,9 +350,23 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
   const patch = {};
   if (packet.energy > 0) patch.energy = gainEnergy(char, packet.energy, now);
 
+  // imagens ilusórias (Passagem Prismática): o golpe atinge uma imagem, que se desfaz; sem dano e sem efeitos ruins
+  let decoyHit = false;
+  if (packet.dmg > 0 && !packet.pierce) {
+    const img = fx.find((f) => f.decoy > 0 && !(f.until && f.until <= now));
+    if (img) {
+      img.decoy -= 1;
+      decoyHit = true;
+      steps.push(`🪞 o golpe atingiu uma imagem e ela se desfez (${img.decoy > 0 ? `restam ${img.decoy}` : "acabaram as imagens"})`);
+      packet.dmg = 0;
+      packet.fx = (packet.fx || []).filter((f) => !f.bad);
+      if (img.decoy <= 0) fx = fx.filter((f) => f !== img);
+    }
+  }
+
   if (packet.dmg > 0) {
     const r = packet.pierce
-      ? { final: Math.round(packet.dmg), fx, items: char.items, steps: ["ignora armadura"] }       // ex.: erva preta engolida
+      ? { final: Math.round(packet.dmg), fx, items: char.items || [], steps: ["ignora armadura"] }       // ex.: erva preta engolida
       : resolveIncoming({ ...char, fx }, packet.dmg, now, rng, !!packet.magic, packet.dt);
     fx = r.fx;
     items = r.items;
@@ -361,6 +376,8 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
     packet.absorbed = Math.max(0, packet.dmg - r.final);
     packet.amplified = r.amplified || 0;
     packet.taken = r.final;
+    // quem causou dano de verdade fica registrado (libera o "Absorver energia vital" do Bidente quando o alvo cair)
+    if (packet.by && r.final > 0) patch.hitBy = { ...(char.hitBy || {}), [packet.by]: ((char.hitBy || {})[packet.by] || 0) + r.final };
     // sangramento (armas afiadas): só em fichas de personagem, só se o golpe causou dano de verdade
     if (packet.bleed > 0 && r.final > 0 && !char.hpMax && !char.bleeding && damage < max && rng() * 100 < packet.bleed) {
       patch.bleeding = { startedAt: now, ticksApplied: 0 };
@@ -394,7 +411,8 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
   fx = pruneFx({ fx }, now).fx;
   patch.fx = fx;
   if (damage !== before) patch.damage = damage;
-  return { patch, before, after: damage, max, steps, absorbed: packet.absorbed || 0, amplified: packet.amplified || 0, taken: packet.taken, bled: !!packet.bled, woke, phase };
+  if (before >= max && damage < max && (char.drained || Object.keys(char.hitBy || {}).length)) { patch.hitBy = {}; patch.drained = false; }   // levantou de novo: zera o registro
+  return { patch, before, after: damage, max, steps, absorbed: packet.absorbed || 0, amplified: packet.amplified || 0, decoy: decoyHit, taken: packet.taken, bled: !!packet.bled, woke, phase };
 }
 
 // nova rodada do monstro: aplica a regeneração (a menos que esteja suspensa) e devolve o patch
@@ -533,4 +551,12 @@ export function cdLabel(act){
   if (act.cd === "c") return "1x por combate";
   if (act.cd === "d") return "1x por dia";
   return "";
+}
+
+// ---- Bidente do Rei: "Absorver energia vital" só libera diante de uma criatura derrotada
+// em que o portador causou dano (ele mesmo), ainda não absorvida e com energia vital.
+const NO_VITAL = /morto|aut[ôo]mato|constructo|espectr|invoc|elemental/i;
+export const hasVital = (c) => !(c.summon || c.drained || NO_VITAL.test(String(c.kind || "")));
+export function drainTargets(list, meId){
+  return (list || []).filter((c) => c && c.id !== meId && (c.damage || 0) >= maxDamageOf(c) && hasVital(c) && ((c.hitBy || {})[meId] || 0) > 0);
 }

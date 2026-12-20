@@ -25,8 +25,9 @@ export const LINES = {
   "poseidon:manopla_abismo:a": "Escamas e cristais azuis correm pelo braço e a água se solidifica em armadura.",
   // ---- HADES
   "hades:maos:a": "O chão se abre em fendas escuras e braços de ossos agarram os pés dos inimigos.",
-  "hades:manto:a": "As sombras se enroscam no corpo e o semideus desaparece em uma e reaparece em outra.",
-  "hades:julgamento:a": "O chão se parte em rachaduras negras, uma névoa fria sobe e o Rei dos Mortos profere a sentença.",
+  "hades:manto:a": "As sombras se enroscam no corpo e o semideus desaparece em uma e reaparece em outra, já com o golpe pronto.",
+  "hades:manto:b": "A escuridão veste o semideus como uma armadura viva: quem se aproxima sente o frio da morte morder de volta.",
+  "hades:julgamento:a": "O chão se parte em rachaduras negras, uma névoa fria sobe e o Rei dos Mortos profere a sentença. Dois guerreiros espectrais se erguem das fendas, de lâmina e lança em punho.",
   "hades:bidente:a": "O bidente de ferro estígio corta o ar com um sussurro de almas.",
   "hades:bidente:b": "A ponta bate no chão e uma onda necrótica varre tudo ao redor.",
   "hades:bidente:c": "A vida do derrotado escorre pelo ferro e retorna ao portador.",
@@ -73,12 +74,14 @@ export const LINES = {
   "apolo:laurel:a": "As folhas douradas brilham e uma serenidade morna cura o que adoecia.",
   // ---- ÍRIS
   "iris:refracao:a": "A luz se dobra nas mãos e explode em um clarão de mil cores.",
-  "iris:passagem:a": "O corpo se multiplica em imagens luminosas e ninguém sabe qual é a verdadeira.",
-  "iris:apoteose_arco:a": "Um arco-íris imenso se estende sobre o campo, espalhando ondas de cor e luz.",
+  "iris:passagem:a": "A luz se parte ao redor do corpo e duas cópias cintilantes surgem lado a lado; ninguém sabe qual é a verdadeira.",
+  "iris:apoteose_arco:a": "Um arco-íris imenso rasga o céu e despeja todas as cores sobre os inimigos, que perdem o rumo e a visão.",
+  "iris:apoteose_arco:b": "O arco-íris desce como uma ponte e envolve o grupo em reflexos: cada um vira dois, três, e a luz protege a todos.",
   "iris:arco_pris:a": "O arco cristalino reflete todas as cores e dispara uma flecha de luz.",
   "iris:arco_pris:b": "A flecha se parte em três no ar, cada uma buscando um alvo.",
   "iris:pingente:a": "O cristal faísca e a mensagem viaja num reflexo de luz.",
   "iris:pingente:b": "O pingente brilha e a voz atravessa a distância como um raio de sol.",
+  "iris:pingente:c": "O cristal reparte as cores entre o grupo e cada um passa a ver pelos olhos dos outros.",
   "iris:espelho_c:a": "O espelho cintila e devolve a luz ao atacante.",
   // ---- CIRCE
   "circe:metamorfose_f:a": "A magia de Circe se enrola no inimigo, o corpo encolhe e se cobre de penas ou pelos. Frágil como um bicho, qualquer golpe agora pesa em dobro e mais um pouco.",

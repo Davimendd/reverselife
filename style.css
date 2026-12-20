@@ -2995,6 +2995,36 @@ body.pzfx-shake{ animation:pzShake .6s ease-in-out; }
 .pzfx-hades .l1{ background:radial-gradient(circle at 50% 50%, transparent 14%, rgba(6,0,16,.96) 72%); animation:pzClose .95s ease-in-out both; }
 @keyframes pzClose{ 0%{ transform:scale(2.4); opacity:0; } 40%{ transform:scale(1); opacity:1; } 100%{ transform:scale(1.5); opacity:0; } }
 .pzfx-hades .l2{ background:radial-gradient(circle at 28% 72%, rgba(122,92,192,.55), transparent 40%), radial-gradient(circle at 72% 38%, rgba(70,200,140,.35), transparent 36%); filter:blur(14px); animation:pzFade .95s ease-in-out both; }
+/* Hades · Mãos do Submundo: o chão racha e mãos de osso sobem agarrando */
+.pzfx-hades.fx-maos .l1{ background:linear-gradient(0deg, rgba(6,0,16,.96) 0, rgba(64,24,96,.6) 34%, transparent 66%); animation:pzRise 1s ease-out both; }
+.pzfx-hades.fx-maos .l2{ background:radial-gradient(ellipse at 50% 100%, rgba(122,92,192,.65), transparent 58%); filter:blur(10px); animation:pzFade 1s ease-out both; }
+.pzfx-hand{ position:absolute; left:var(--x); bottom:-10%; font-size:clamp(56px, 13vmin, 140px); opacity:0; transform:translateX(-50%); filter:grayscale(1) brightness(1.6) contrast(1.15) drop-shadow(0 0 14px #7a5cc0); animation:pzHand .95s var(--d) cubic-bezier(.2,.8,.3,1) both; }
+@keyframes pzHand{ 0%{ transform:translate(-50%, 70%) scale(.8); opacity:0; } 35%{ opacity:1; } 62%{ transform:translate(-50%, -75%) scale(1); } 100%{ transform:translate(-50%, -115%) scale(1.06); opacity:0; } }
+/* Hades · Manto da Escuridão: o corpo some num redemoinho de sombra */
+.pzfx-hades.fx-manto .l1{ background:conic-gradient(from 0deg, rgba(6,0,16,.95), rgba(70,48,130,.75), rgba(6,0,16,.95), rgba(40,20,80,.8), rgba(6,0,16,.95)); -webkit-mask:radial-gradient(circle, transparent 5%, #000 8% 46%, transparent 52%); mask:radial-gradient(circle, transparent 5%, #000 8% 46%, transparent 52%); animation:pzCirceShrink 1s cubic-bezier(.3,.6,.2,1) both; }
+.pzfx-hades.fx-manto .l2{ background:radial-gradient(circle at 50% 50%, transparent 22%, rgba(0,0,0,.88) 78%); filter:none; animation:pzFade 1s ease-in-out both; }
+/* Hades · Julgamento: rachadura, escuridão e os dois guerreiros se erguendo */
+.pzfx-hades.fx-julgamento .l2{ background:radial-gradient(ellipse at 50% 100%, rgba(122,92,192,.7), rgba(40,0,70,.5) 40%, transparent 72%); animation:pzFade 1.35s ease-in-out both; }
+.pzfx-crack{ position:absolute; inset:0; width:100%; height:100%; }
+.pzfx-crack polyline{ fill:none; stroke:#d8c8ff; stroke-width:.7; vector-effect:non-scaling-stroke; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 5px #9a7cff); stroke-dasharray:160; stroke-dashoffset:160; animation:pzCrack 1s .1s ease-out forwards; }
+@keyframes pzCrack{ to{ stroke-dashoffset:0; } 0%{ opacity:0; } 20%{ opacity:1; } }
+.pzfx-ghost{ position:absolute; bottom:6%; font-size:clamp(64px, 17vmin, 180px); opacity:0; filter:drop-shadow(0 0 22px #9a7cff) saturate(.4) brightness(1.3); animation:pzGhost 1.35s var(--d, .5s) ease-out both; }
+.pzfx-ghost.g1{ left:24%; --d:.45s; } .pzfx-ghost.g2{ right:24%; --d:.7s; }
+@keyframes pzGhost{ 0%{ transform:translateY(40%) scale(.7); opacity:0; } 40%{ opacity:.95; } 75%{ transform:translateY(-12%) scale(1); opacity:.9; } 100%{ transform:translateY(-30%) scale(1.05); opacity:0; } }
+/* Hades · Bidente: duas pontas riscam a tela */
+.pzfx-hades.fx-bidente .l1{ background:radial-gradient(circle at 50% 50%, transparent 30%, rgba(6,0,16,.7) 80%); animation:pzFade .8s ease-in-out both; }
+.pzfx-hades.fx-bidente .l3{ background:linear-gradient(65deg, transparent 37%, rgba(215,196,255,.95) 39%, rgba(122,92,192,.9) 40%, transparent 42%, transparent 55%, rgba(215,196,255,.95) 57%, rgba(122,92,192,.9) 58%, transparent 60%); animation:pzSlash .5s .15s ease-out both; }
+/* Hades · Elmo das Trevas: a luz se apaga ao redor */
+.pzfx-hades.fx-elmo_trevas .l1{ background:radial-gradient(circle at 50% 50%, rgba(6,0,16,0) 8%, rgba(6,0,16,.93) 72%); animation:pzFade 1s ease-in-out both; }
+
+/* Convocados (guerreiros espectrais) */
+.mon-card.is-summon{ border-color:#7a5cc0; box-shadow:0 0 0 1px rgba(122,92,192,.35), 0 0 22px rgba(122,92,192,.25); background:linear-gradient(180deg, rgba(122,92,192,.12), transparent 60%), var(--panel, #0b0b0f); }
+.mon-card.is-summon .mon-ico{ filter:drop-shadow(0 0 8px #9a7cff); animation:monGhost 3.2s ease-in-out infinite; }
+@keyframes monGhost{ 0%,100%{ transform:translateY(0); opacity:.95; } 50%{ transform:translateY(-3px); opacity:.75; } }
+.mon-summon{ display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .8rem; margin:.4rem 0; padding:.3rem .5rem; border:1px dashed rgba(154,124,255,.5); border-radius:6px; font-size:.78rem; color:#cdbdff; }
+.mon-summon b, .mon-summon em{ color:#fff; font-style:normal; }
+.mon-summon .btn-mini{ margin-left:auto; }
+@media (prefers-reduced-motion: reduce){ .mon-card.is-summon .mon-ico{ animation:none; } .pzfx-hand, .pzfx-ghost, .pzfx-crack{ display:none; } }
 
 /* HÉCATE — círculo de fogo violeta girando */
 .pzfx-hecate .l1{ background:conic-gradient(from 0deg, transparent 0 18%, rgba(176,79,216,.7) 30%, transparent 46% 68%, rgba(176,79,216,.6) 80%, transparent); -webkit-mask:radial-gradient(circle, transparent 16%, #000 17% 58%, transparent 60%); mask:radial-gradient(circle, transparent 16%, #000 17% 58%, transparent 60%); animation:pzSpin .95s ease-out both; }
@@ -3021,6 +3051,38 @@ body.pzfx-shake{ animation:pzShake .6s ease-in-out; }
 .pzfx-iris .l1{ background:linear-gradient(100deg, #ff4d4d, #ffa64d, #ffe14d, #59d96b, #4db8ff, #8a5cff, #ff5cc8); background-size:200% 100%; mix-blend-mode:screen; animation:pzRainbow .95s ease-in-out both; }
 @keyframes pzRainbow{ 0%{ opacity:0; background-position:0 0; clip-path:inset(0 100% 0 0); } 35%{ opacity:.75; clip-path:inset(0 0 0 0); } 100%{ opacity:0; background-position:100% 0; clip-path:inset(0 0 0 0); } }
 .pzfx-iris .l2{ background:radial-gradient(circle at 50% 50%, rgba(255,255,255,.4), transparent 55%); animation:pzFade .95s both; }
+/* Íris · Refração Cromática: três feixes de prisma abrem em leque */
+.pzfx-iris.fx-refracao .l1{ background:radial-gradient(circle at 50% 50%, rgba(255,255,255,.95) 0, rgba(255,255,255,0) 22%), linear-gradient(100deg, #ff4d4d, #ffa64d, #ffe14d, #59d96b, #4db8ff, #6a5cff, #c05cff); background-size:100% 100%, 200% 100%; mix-blend-mode:screen; animation:pzRainbow .95s ease-in-out both; }
+.pzfx-beam{ position:absolute; left:50%; top:50%; width:150vmax; height:14vmin; transform-origin:0 50%; transform:rotate(var(--r)) scaleX(0); background:linear-gradient(90deg, rgba(255,255,255,.95), #ffe14d 16%, #59d96b 34%, #4db8ff 54%, #c05cff 78%, transparent); mix-blend-mode:screen; filter:blur(2px); opacity:0; animation:pzBeam .9s ease-out both; }
+@keyframes pzBeam{ 0%{ opacity:0; transform:rotate(var(--r)) scaleX(0); } 25%{ opacity:1; } 70%{ opacity:.9; transform:rotate(var(--r)) scaleX(1); } 100%{ opacity:0; transform:rotate(var(--r)) scaleX(1); } }
+/* Íris · Passagem Prismática: o corpo se divide em duas imagens que se afastam */
+.pzfx-iris.fx-passagem .l1{ background:radial-gradient(circle at 50% 50%, rgba(255,255,255,.55), transparent 50%); animation:pzFade 1s both; }
+.pzfx-twin{ position:absolute; top:50%; left:50%; width:clamp(90px, 20vmin, 220px); height:clamp(170px, 42vmin, 440px); margin:calc(clamp(170px, 42vmin, 440px) / -2) 0 0 calc(clamp(90px, 20vmin, 220px) / -2); border-radius:46% 46% 40% 40% / 30% 30% 50% 50%; background:linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.12)); border:2px solid rgba(255,255,255,.85); mix-blend-mode:screen; opacity:0; filter:hue-rotate(0deg) drop-shadow(0 0 16px #fff); }
+.pzfx-twin.t0{ animation:pzTwin0 1s ease-out both; }
+.pzfx-twin.t1{ box-shadow:0 0 28px #ff5cc8, inset 0 0 22px #4db8ff; animation:pzTwin1 1s .05s ease-out both; }
+.pzfx-twin.t2{ box-shadow:0 0 28px #4db8ff, inset 0 0 22px #ffe14d; animation:pzTwin2 1s .05s ease-out both; }
+@keyframes pzTwin0{ 0%{ opacity:.9; transform:scale(1); } 100%{ opacity:0; transform:scale(1.08); } }
+@keyframes pzTwin1{ 0%{ opacity:0; transform:translateX(0); } 35%{ opacity:.95; } 100%{ opacity:0; transform:translateX(-34vmin) rotate(-4deg); filter:hue-rotate(160deg) drop-shadow(0 0 16px #fff); } }
+@keyframes pzTwin2{ 0%{ opacity:0; transform:translateX(0); } 35%{ opacity:.95; } 100%{ opacity:0; transform:translateX(34vmin) rotate(4deg); filter:hue-rotate(-160deg) drop-shadow(0 0 16px #fff); } }
+/* Íris · Apoteose: um arco-íris de sete faixas se desenha sobre a tela */
+.pzfx-iris.fx-apoteose_arco .l1{ background:radial-gradient(ellipse at 50% 110%, rgba(255,255,255,.7), rgba(138,92,255,.25) 45%, transparent 72%); mix-blend-mode:screen; animation:pzGrow 1.35s ease-out both; }
+.pzfx-arc{ position:absolute; left:50%; bottom:0; width:min(150vw, 1500px); transform:translateX(-50%); overflow:visible; filter:drop-shadow(0 0 10px rgba(255,255,255,.7)); }
+.pzfx-arc path{ fill:none; stroke-width:4.6; stroke-linecap:round; stroke-dasharray:300; stroke-dashoffset:300; opacity:.92; animation:pzArc 1.25s calc(var(--i) * .05s) cubic-bezier(.3,.7,.2,1) forwards; }
+@keyframes pzArc{ 0%{ stroke-dashoffset:300; opacity:0; } 15%{ opacity:.95; } 70%{ stroke-dashoffset:0; opacity:.95; } 100%{ stroke-dashoffset:0; opacity:0; } }
+/* Íris · flecha e espelho */
+.pzfx-iris.fx-arco_pris .l3{ background:linear-gradient(80deg, transparent 38%, rgba(255,255,255,.95) 47%, #ffe14d 49%, #59d96b 50%, #4db8ff 51%, #c05cff 53%, transparent 62%); animation:pzSlash .45s .1s ease-out both; }
+.pzfx-iris.fx-espelho_c .l1{ background:conic-gradient(from 0deg, rgba(255,255,255,.7), rgba(77,184,255,.5), rgba(255,255,255,.7), rgba(255,92,200,.5), rgba(255,255,255,.7)); -webkit-mask:radial-gradient(circle, transparent 10%, #000 12% 46%, transparent 50%); mask:radial-gradient(circle, transparent 10%, #000 12% 46%, transparent 50%); animation:pzCirceShrink 1s ease-out both; }
+
+/* Imagens prismáticas na ficha: dois reflexos do retrato e borda de arco-íris */
+.pz-ghost{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 20%; pointer-events:none; mix-blend-mode:screen; opacity:.6; filter:hue-rotate(var(--hue, 90deg)) saturate(1.9) brightness(1.15) drop-shadow(0 0 10px rgba(255,255,255,.7)); }
+.pz-ghost.g1{ --hue:90deg; transform:translateX(-17%) scale(.94); animation:pzGhostL 3.4s ease-in-out infinite; }
+.pz-ghost.g2{ --hue:-80deg; transform:translateX(17%) scale(.94); animation:pzGhostR 3.4s ease-in-out infinite; }
+@keyframes pzGhostL{ 0%,100%{ transform:translateX(-15%) scale(.94); opacity:.5; } 50%{ transform:translateX(-21%) scale(.96); opacity:.72; } }
+@keyframes pzGhostR{ 0%,100%{ transform:translateX(15%) scale(.94); opacity:.5; } 50%{ transform:translateX(21%) scale(.96); opacity:.72; } }
+.character-card.has-decoy{ border-color:#ff5cc8; box-shadow:0 0 0 1px rgba(255,255,255,.18), 0 0 20px rgba(138,92,255,.4); animation:pzPrismBorder 5s linear infinite; }
+@keyframes pzPrismBorder{ 0%{ border-color:#ff4d4d; } 17%{ border-color:#ffa64d; } 34%{ border-color:#ffe14d; } 50%{ border-color:#59d96b; } 67%{ border-color:#4db8ff; } 84%{ border-color:#c05cff; } 100%{ border-color:#ff4d4d; } }
+.character-card.has-decoy .pz-fxchip.good{ box-shadow:0 0 12px rgba(255,255,255,.25); }
+@media (prefers-reduced-motion: reduce){ .pz-ghost, .character-card.has-decoy{ animation:none; } .pzfx-arc, .pzfx-twin, .pzfx-beam{ display:none; } }
 
 /* CIRCE — redemoinho verde-água e violeta */
 .pzfx-circe .l1{ background:conic-gradient(from 0deg, rgba(63,191,166,.65), rgba(138,92,255,.55), rgba(63,191,166,.65), rgba(138,92,255,.55), rgba(63,191,166,.65)); -webkit-mask:radial-gradient(circle, transparent 12%, #000 14% 55%, transparent 58%); mask:radial-gradient(circle, transparent 12%, #000 14% 55%, transparent 58%); animation:pzSpin .95s ease-out both; }

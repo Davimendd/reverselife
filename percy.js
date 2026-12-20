@@ -7,6 +7,7 @@
 
 import { ATTRS, attrValue, D20_TESTS, d20Message, maxDamageOf, rollD20, fxRollFlag } from "./rules.js";
 import { GODS, GOD_BY_ID, godEntries, giftKey } from "./olympus-data.js";
+import { SUMMON_TEMPLATES } from "./bestiary-data.js";
 import * as EN from "./percy-engine.js";
 import { migrateNarrativeItems, kitRepair } from "./percy-items.js";
 import { icon } from "./icons.js";
@@ -108,7 +109,8 @@ function entryCard(character, kind, entry, writable, now, god){
     const st = EN.cdState(character, entry, act, now);
     const key = `${character.id}|${entry.id}|${act.id}`;
     const cost = NRG.energyCost(kind, entry, act), low = cost > NRG.energyNow(character, now);
-    const blocked = !writable || !st.ready;
+    const noCorpse = !!act.needDefeated && !EN.drainTargets(allTargets(), character.id).length;
+    const blocked = !writable || !st.ready || noCorpse;
     const lock = `${blocked || low ? "disabled" : ""} data-en="${cost}" ${blocked ? 'data-locked="1"' : ""}`;
     let cls = "", style = "", status = "";
     const lowCls = cost > NRG.energyNow(character, now) ? "no-energy" : "";
@@ -122,6 +124,8 @@ function entryCard(character, kind, entry, writable, now, god){
         const total = Math.max(st.until - now, (entry.pool ? entry.pool.rec : act.cd) * 60000);
         style = `style="--cd-total:${total}ms;--cd-gone:${-(total - (st.until - now))}ms"`;
         status = `<span class="pz-cd" data-until="${st.until}">${fmtMs(st.until - now)}</span>`;
+      } else if (noCorpse && st.ready){
+        status = `<span class="pz-cd manual" title="derrote uma criatura que você tenha ferido">☠ sem criatura derrotada</span>`;
       } else if (st.manual){
         status = `<span class="pz-cd manual">${st.label}</span>${writable ? `<button class="btn-mini pz-reset" data-pcd-reset="${entry.id}:${act.id}" title="recarregar">↺</button>` : ""}`;
       }
@@ -164,6 +168,7 @@ export function fxChips(character, writable, now, opts = {}){
     if (f.absorb != null) bits.push(`<em>barreira ${f.absorb}</em>`);
     if (f.sched && f.sched.length) { const nx = Math.min(...f.sched.map((e) => e.at)); bits.push(`<em class="pz-timer" data-until="${nx}" title="próxima etapa">⏱ ${fmtMs(nx - now)}</em>`); }
     if (f.dr != null) bits.push(`<em>-${f.dr} por golpe</em>`);
+    if (f.decoy > 0) bits.push(`<em title="cada imagem absorve um golpe inteiro">🪞 ${f.decoy} ${f.decoy === 1 ? "imagem" : "imagens"}</em>`);
     if (f.vuln > 1) bits.push(`<em title="o dano que chega ao corpo é multiplicado">💔 dano ×${String(f.vuln).replace(".", ",")}</em>`);
     if (f.burn) bits.push(`<em title="dano do próximo tique (cresce a cada ${f.burn.every}s)">🔥 próximo -${EN.burnNext(f)}</em>`);
     if (f.burn && f.tried) bits.push(`<em title="só dá para tentar uma vez">já tentou apagar</em>`);
@@ -287,6 +292,7 @@ export function percyEffects(character){
     if (f.hits != null) pills.push(`<span class="fx-pill">${f.hits} golpe${f.hits === 1 ? "" : "s"}</span>`);
     if (f.absorb != null) pills.push(`<span class="fx-pill">🛡 barreira ${f.absorb}</span>`);
     if (f.dr != null) pills.push(`<span class="fx-pill">−${f.dr} por golpe</span>`);
+    if (f.decoy > 0) pills.push(`<span class="fx-pill" title="cada imagem absorve um golpe inteiro">🪞 ${f.decoy} ${f.decoy === 1 ? "imagem" : "imagens"}</span>`);
     return `<article class="fx-card ${f.bad ? "bad" : "good"}">
       <span class="fx-ico" aria-hidden="true">${f.bad ? "☠" : "✦"}</span>
       <div class="fx-body">
@@ -560,6 +566,8 @@ export async function openAction(character, kind, entryId, actId){
   else if (act.t) lines.push(`Teste: <b>${attrLabel(act.t)}</b> (${bonus >= 0 ? "+" : ""}${bonus})${disadv ? " — com desvantagem" : ""}`);
   if (insane) lines.push("🌀 INSANO: todos os atributos valem +0 nos testes; ao atacar, 50% de chance de atingir a si mesmo; ao usar item, 50% de chance de perdê-lo.");
   if (act.dmg) lines.push(`Dano: <b>${esc(act.dmg)}</b>${act.melee ? ` + Força (${EN.effAttr(character, "forca", now)})` : ""}${act.dt ? ` ${esc(act.dt)}` : ""} · crítico (20 natural): dano ×${act.ranged ? 3 : 2}`);
+  if (act.needDefeated) lines.push("💀 Só funciona em uma criatura derrotada em que você causou dano (por você ou por outro golpe final), uma vez por criatura.");
+  if (act.summon) lines.push(`👻 Convoca ${act.summon.tpl.length} guerreiros espectrais (cards próprios, ${act.summon.acts || 3} ataques cada, ${act.summon.min || 10} min).`);
   if (act.heal || act.healS) lines.push(`Cura: <b>${esc(act.healS && !act.heal ? act.healS : act.heal)}</b>${act.healS && !act.heal ? " em você" : ""}`);
   if (act.hg && act.tags && act.tags.length) lines.push(`Bônus de distrito pode somar dano fixo (tags da arma: ${act.tags.map(esc).join(", ")})`);
   if (act.bleed > 0) lines.push(`🩸 Chance de sangramento: <b>${act.bleed}%</b> (20 natural: +15)`);
@@ -583,6 +591,9 @@ export async function openAction(character, kind, entryId, actId){
     }).join("");
     return `<div class="pz-picker"><span class="modal-label">${label} <small>(até ${max})</small></span><div class="pz-pick-list" data-max="${max}" data-name="${name}">${rows || `<em>ninguém disponível</em>`}</div></div>`;
   };
+  const corpses = act.needDefeated ? EN.drainTargets(allTargets(), character.id) : [];
+  if (act.needDefeated && !corpses.length) { alert("Nenhuma criatura derrotada por perto: o Bidente só absorve energia vital de quem caiu depois de você tê-la ferido."); return; }
+  const corpseHtml = act.needDefeated ? `<div class="pz-picker"><span class="modal-label">criatura derrotada <small>(escolha uma)</small></span><div class="pz-pick-list" data-max="1" data-name="corpse">${corpses.map((c) => `<label class="pz-pick"><input type="checkbox" data-pick="corpse" value="${c.id}" ${corpses.length === 1 ? "checked" : ""}> <span>${c.isMonster ? `${esc(c.ico || "👹")} ` : ""}${esc(c.fullName)}</span></label>`).join("")}</div></div>` : "";
   const showDc = !!act.t && !autoDodge;
   const html = `
     <div class="modal-card">
@@ -594,6 +605,7 @@ export async function openAction(character, kind, entryId, actId){
         ${showDc ? `<label class="modal-label">dificuldade do teste</label><select class="modal-select" data-pz-dc>${Object.entries(D20_TESTS).map(([k, t]) => `<option value="${k}">${t.label} (${t.min}+)</option>`).join("")}</select>` : ""}
         ${actWarnings(act, ctx.campaign(), character.id).map((w) => `<p class="pz-warn">⚠ ${esc(w)}</p>`).join("")}
         ${(act.opt || []).map((o) => { const a = autoOpt(o, ctx.campaign(), character.id); return `<label class="pz-opt"><input type="checkbox" data-opt="${o.id}" ${a ? "checked" : ""}> ${esc(o.l)}${a !== null ? ` <em class="pz-auto" title="preenchido pelo cenário da cena">${a ? "cenário" : "cenário: não"}</em>` : ""}</label>`; }).join("")}
+        ${corpseHtml}
         ${act.foe ? pick("foe", "alvos (quem sofre)", act.foe, true, false) : ""}
         ${act.ally ? pick("ally", "aliados / quem recebe", act.ally, !!act.self, !!act.self) : ""}
         <label class="pz-opt pz-fxopt"><input type="checkbox" data-pz-fx ${fxEnabled() ? "checked" : ""}> efeitos de tela e som</label>
@@ -626,6 +638,8 @@ export async function openAction(character, kind, entryId, actId){
     const foes = ids("foe").map((id) => all.find((c) => c.id === id)).filter(Boolean);
     if (nrg > NRG.energyNow(fresh(character))) { errEl.textContent = `Energia Divina insuficiente: precisa de ${nrg}.`; return; }
     if (act.energy && !ids("ally").length) { errEl.textContent = "escolha quem vai receber a energia."; return; }
+    const corpse = act.needDefeated ? corpses.find((c) => c.id === ids("corpse")[0]) : null;
+    if (act.needDefeated && !corpse) { errEl.textContent = "escolha a criatura derrotada."; return; }
     const selfOnly = act.healS && !act.heal && !act.ally;
     const allies = selfOnly ? [fresh(character)] : ids("ally").map((id) => chars.find((c) => c.id === id)).filter(Boolean);
     if (act.needFx && foes.some((f) => !EN.liveFx(fresh(f), Date.now()).some((x) => String(x.l).startsWith(act.needFx)))) { errEl.textContent = "o alvo precisa estar marcado pelo Selo do Trovão."; return; }
@@ -638,7 +652,7 @@ export async function openAction(character, kind, entryId, actId){
     const dcSel = m.querySelector("[data-pz-dc]");
     btn.disabled = true; errEl.textContent = "";
     try {
-      const resultHtml = await execute({ character: fresh(character), kind, entry, act, foes, allies, dcKey: dcSel ? dcSel.value : "normal", opts });
+      const resultHtml = await execute({ character: fresh(character), kind, entry, act, foes, allies, dcKey: dcSel ? dcSel.value : "normal", opts, corpse });
       m.querySelector("[data-pz-result]").innerHTML = resultHtml;
       const fresh2 = btn.cloneNode(true);
       fresh2.querySelector(".roll-btn-text").textContent = "FECHAR";
@@ -654,7 +668,7 @@ export async function openAction(character, kind, entryId, actId){
 }
 
 // ---------- execução: rola, entrega e registra ----------
-async function execute({ character, kind, entry, act, foes, allies, dcKey, opts }){
+async function execute({ character, kind, entry, act, foes, allies, dcKey, opts, corpse }){
   if (!await checkActionAllowed(character, true)) return `<div class="pz-line fail">A ação foi interrompida antes de ser executada.</div>`;
   const cid = ctx.campaign().id;
   const now = Date.now();
@@ -670,6 +684,12 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   }
   const nrg = isPercy(campaign) && !character.isMonster ? NRG.energyCost(kind, entry, act, (character.items || []).find((i) => `item:${i.id}` === entry.id)) : 0;
   if (nrg > NRG.energyNow(character, now)) return `<div class="pz-line fail">⚡ Energia Divina insuficiente: precisa de ${nrg}.</div>`;
+  if (act.needDefeated) {
+    const ok = corpse && EN.drainTargets([fresh(corpse)], character.id).length;
+    if (!ok) return `<div class="pz-line fail">Não há mais energia vital a absorver desta criatura.</div>`;
+    await mutateT(corpse, () => ({ drained: true }));
+    ctx.log("🩸", `<b>${esc(character.fullName)}</b> absorveu a energia vital de <b>${esc(corpse.ico || "")} ${esc(corpse.fullName)}</b>.`);
+  }
   const selfAttack = insane && act.dmg && foes.some((f) => f.id !== character.id) && Math.random() < 0.5;
   const actualFoes = selfAttack ? [character] : foes;
   const plan = EN.planAction({ caster: character, foes: actualFoes, allies, entry, act, dcKey, opts, disadv: character.isMonster ? false : ctx.disadv(character), now, sanityOn: !!campaign.sanityEnabled, autoDefense: isPercy(campaign) });
@@ -731,6 +751,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   for (const t of plan.targets) {
     const target = fresh(t.target);
     const packet = { dt: act.dt || "", dmg: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, stopBleed: !!t.stopBleed, fx: t.fx, src: plan.src, bleed: t.bleed || 0, pierce: !!t.pierce,
+      by: character.isMonster ? undefined : character.id,
       magic: ["mágico", "arcano", "luminoso", "radiante"].includes(act.dt),
       used: t.resist && t.resist.opposed && t.resist.attr === "agilidade" ? EN.liveFx(target, now).filter((f) => f.dodge).map((f) => f.id) : [] };
     const hasEffect = packet.energy > 0 || packet.used.length || packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length;
@@ -754,12 +775,12 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
     } else if (defenseLog) logs.push(defenseLog);
     rows.push(`<div class="pz-line">${header}: ${bits.join(" · ") || "sem efeito"}${status}</div>`);
     // Égide Tempestuosa: quem acerta corpo a corpo leva o rebote
-    const shield = act.melee && packet.dmg > 0 && target.id !== character.id && EN.liveFx(target, now).find((f) => f.retaliate);
+    const shield = packet.dmg > 0 && target.id !== character.id && EN.liveFx(target, now).find((f) => f.retaliate && (act.melee ? !f.reflect : (f.reflect && packet.magic)));
     if (shield) {
       const zap = EN.rollDice(shield.retaliate, Math.random).total;
-      const back = await deliver(fresh(character), { dmg: zap, heal: 0, stopBleed: false, fx: [], used: [], magic: true, src: shield.src, bleed: 0, pierce: false }, target, { n: shield.src }, { l: "rebate" });
+      const back = await deliver(fresh(character), { dmg: zap, heal: 0, stopBleed: false, fx: [], used: [], magic: true, dt: shield.rdt || "elétrico", src: shield.src, bleed: 0, pierce: false }, target, { n: shield.src }, { l: "rebate" });
       logs.push(back.log);
-      rows.push(`<div class="pz-line fail">⚡ A ${esc(shield.src)} rebateu ${zap} de dano elétrico em você.</div>`);
+      rows.push(`<div class="pz-line fail">${shield.reflect ? "🪞" : (shield.rdt ? "💀" : "⚡")} A ${esc(shield.src)} rebateu ${zap} de dano ${esc(shield.rdt || "elétrico")} em você.</div>`);
     }
     heroT.push({ name: target.fullName, mon: !!target.isMonster, rolled: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, resisted: !!t.resisted, hasDmg: !!t.dmg, fx: t.fx.map((f) => f.l), pierce: !!t.pierce,
       applied: delivered_ ? delivered_.applied : 0, absorbed: delivered_ ? delivered_.absorbed : 0, bled: delivered_ ? delivered_.bled : false, queued: delivered_ ? !!delivered_.queued : false });
@@ -775,6 +796,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
   await mutateT(character, (data) => {
     const t0 = Date.now();
     const patch = { cds: EN.startCd(data.cds, entry, act, t0) };
+    if (character.isMonster && character.summon && !plan.failed) patch.actsLeft = Math.max(0, (data.actsLeft != null ? data.actsLeft : (character.summon.acts || 3)) - 1);
     if (entry.id === "punch" || String(entry.id).startsWith("item:") || (String(entry.id).startsWith("mon:") && !act.cd)) delete patch.cds;
     if (plan.failed && isHunger(ctx.campaign()) && !character.isMonster && (act.dmg || act.melee || act.ranged)) {
       const before = Math.max(0, Math.min(100, Math.round(data.sanity || 0)));
@@ -817,6 +839,16 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts 
     }
     return patch;
   });
+  if (!plan.failed && act.summon) {
+    try {
+      const made = await spawnSummons(character, entry, act);
+      made.forEach((m) => rows.push(`<div class="pz-line good">${esc(m.ico)} <b>${esc(m.fullName)}</b> surge: ${m.hpMax} de vida, ${act.summon.acts || 3} ataques, ${act.summon.min || 10} min.</div>`));
+      if (made.length) ctx.log("👻", `${who} convocou ${made.map((m) => `<b>${esc(m.ico)} ${esc(m.fullName)}</b>`).join(" e ")}!`);
+    } catch (err) {
+      console.error("percy convocação:", err);
+      rows.push(`<div class="pz-line fail">Os guerreiros não atenderam ao chamado (${esc(ctx.describeError(err, "erro ao convocar"))}). Peça ao narrador para publicar as regras novas do Firebase.</div>`);
+    }
+  }
   if (frustration) {
     rows.push(`<div class="pz-line">Frustração: +${frustration.amount}% de sanidade.</div>`);
     logs.push(`🌀 ${who} recebeu +${frustration.amount}% de sanidade pela frustração do ataque.`);
@@ -860,8 +892,55 @@ async function deliver(target, packet, caster, entry, act){
   return { queued: true, log: `⏳ ${tname} vai sofrer/receber os efeitos de <b>${esc(packet.src)}</b> (de <b>${esc(caster.fullName)}</b>) — aguardando aplicação.` };
 }
 
-function describeApplied(tname, packet, res, via, mon){
+// cria os guerreiros (cards de monstro) e dispensa os de uma convocação anterior do mesmo poder
+async function spawnSummons(owner, entry, act){
+  const cid = ctx.campaign().id, now = Date.now();
+  const mine = (m) => m.summon && m.summon.ownerId === owner.id && m.summon.src === entry.id;
+  for (const old of monstersNow().filter(mine)) await ctx.api.deleteMonster(cid, old.id).catch(() => {});
+  const made = [];
+  for (const key of act.summon.tpl) {
+    const t = SUMMON_TEMPLATES[key];
+    if (!t) continue;
+    const data = { ...JSON.parse(JSON.stringify(t)), tpl: key, v: 1, revealed: true, actsLeft: act.summon.acts || 3,
+      attacks: (t.attacks || []).map((a, i) => ({ ...a, id: `s${i}` })),
+      summon: { ownerId: owner.id, ownerUid: ctx.uid ? ctx.uid() : "", ownerName: owner.fullName, src: entry.id, acts: act.summon.acts || 3, expiresAt: now + (act.summon.min || 10) * 60000 } };
+    await ctx.api.createMonster(cid, data);
+    made.push(data);
+  }
+  return made;
+}
+const fading = new Map();
+// convocados: somem quando o tempo acaba, os ataques acabam ou depois de caírem (quem apaga é o dono ou o narrador)
+function sweepSummons(now){
+  const cid = ctx.campaign().id, uid = ctx.uid ? ctx.uid() : "";
+  for (const m of monstersNow()) {
+    if (!m.summon) continue;
+    const mine = ctx.isNarrator() || (uid && m.summon.ownerUid === uid);
+    if (!mine) continue;
+    const over = isDead(m) || m.actsLeft === 0;
+    if (over && !fading.has(m.id)) fading.set(m.id, now);
+    const gone = (m.summon.expiresAt || 0) <= now || (over && now - fading.get(m.id) > 5000);
+    if (!gone || fading.get(`del:${m.id}`)) continue;
+    fading.set(`del:${m.id}`, now);
+    ctx.api.deleteMonster(cid, m.id).catch((e) => console.error("percy convocado:", e));
+    if (uid && m.summon.ownerUid === uid) ctx.log("💨", `<b>${esc(m.ico || "")} ${esc(m.fullName)}</b> ${isDead(m) ? "foi dissipado" : "se desfez nas sombras"}.`);
+  }
+}
+// assinatura das criaturas derrotadas ainda absorvíveis (a ficha redesenha o botão do Bidente quando muda)
+// imagens prismáticas ativas (Íris): quantas, para a ficha mostrar os reflexos
+export function percyDecoys(character){
+  return EN.liveFx(character, Date.now()).reduce((n, f) => n + (f.decoy > 0 ? f.decoy : 0), 0);
+}
+export function percyGhosts(character){
+  const n = Math.min(2, percyDecoys(character));
+  return Array.from({ length: n }, (_, i) => `<img class="pz-ghost g${i + 1}" src="${esc(character.photoUrl)}" alt="" aria-hidden="true">`).join("");
+}
+export const drainSig = () => allTargets().filter((c) => isDead(c) && c.hitBy && !c.drained && !c.summon).map((c) => c.id).sort().join(",");
+
+function describeApplied(tname, packet0, res, via, mon){
+  const packet = res.decoy ? { ...packet0, dmg: 0, fx: (packet0.fx || []).filter((f) => !f.bad) } : packet0;
   const bits = [];
+  if (res.decoy) bits.push(`🪞 o golpe atingiu uma <b>imagem prismática</b>, que se desfez sem causar dano${(res.steps || []).some((x) => /restam/.test(x)) ? ` (${res.steps.find((x) => /restam/.test(x)).match(/restam \d+/)[0]})` : ""}`);
   // monstros: sem % nem vida restante (o narrador decide o que o grupo sabe)
   if (packet.dmg > 0) {
     const took = res.taken != null ? res.taken : packet.dmg - (res.absorbed || 0);
@@ -972,6 +1051,7 @@ function tick(){
       if (done.dead) ctx.log("☠️", c.isMonster ? `<b>${esc(c.fullName)}</b> foi derrotado!` : `<b>${esc(c.fullName)}</b> sucumbiu às chamas.`);
     }).catch((e) => { markDenied(`fx:${c.id}`, e); console.error("percy prune:", e); }).finally(() => pruning.delete(c.id));
   });
+  try { sweepSummons(now); } catch (e) { console.error(e); }
   if (expired && !refreshTimer) refreshTimer = setTimeout(() => { refreshTimer = null; ctx.refresh(); }, 400);
 }
 

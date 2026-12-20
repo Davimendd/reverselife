@@ -6,7 +6,7 @@
 // ============================================================
 
 import { ATTRS, maxDamageOf } from "./rules.js";
-import { combatOn, isHunger, fxChips, openAction, douseFire, esc } from "./percy.js";
+import { combatOn, isHunger, fxChips, openAction, douseFire, esc, fmtMs } from "./percy.js";
 import { THREAT_TEMPLATES } from "./hunger-data.js";
 import { MONSTER_TEMPLATES, TEMPLATE_BY_ID, TIERS, RESIST_TYPES, DAMAGE_TYPES } from "./bestiary-data.js";
 import * as EN from "./percy-engine.js";
@@ -21,6 +21,8 @@ const hg = () => isHunger(ctx.campaign());
 const templates = () => (hg() ? THREAT_TEMPLATES : MONSTER_TEMPLATES);
 const tplById = (id) => templates().find((t) => t.id === id);
 const visible = (m) => ctx.isNarrator() || !!m.revealed;
+// convocados (guerreiros espectrais etc.): o dono usa o card, mesmo sem ser o narrador
+const isOwner = (m) => !!(m.summon && ctx.uid && m.summon.ownerUid && m.summon.ownerUid === ctx.uid());
 
 function statusWord(m){
   const max = maxDamageOf(m), p = (m.damage || 0) / max;
@@ -80,7 +82,10 @@ function cardHtml(m, narr, now){
   const p2 = !dead && inPhase2(m);
   const attrs = ATTRS.map((a) => `<span class="mon-attr"><small>${a.label.slice(0, 3).toUpperCase()}</small><b>${(m.attrs && m.attrs[a.key]) || 0}</b></span>`).join("");
   const atks = m.attacks || [];
-  const attacks = atks.map((a) => attackBtn(m, a, a.phase === 2 && !p2, dead)).join("");
+  const own = narr || isOwner(m);
+  const spent = m.summon && m.actsLeft === 0;
+  const attacks = atks.map((a) => attackBtn(m, a, a.phase === 2 && !p2, dead || spent)).join("");
+  const summonBar = m.summon ? `<div class="mon-summon"><span>👻 invocado por <b>${esc(m.summon.ownerName || "?")}</b></span>${own ? `<span title="ataques restantes">⚔ <b>${m.actsLeft != null ? m.actsLeft : (m.summon.acts || 3)}</b> ataques</span>` : ""}<span title="some quando o tempo acabar">⏳ <em data-until="${m.summon.expiresAt}">${fmtMs(Math.max(0, m.summon.expiresAt - now))}</em></span>${isOwner(m) ? `<button type="button" class="btn-mini" data-mon-dismiss="${m.id}" title="dispensar o guerreiro">dispensar</button>` : ""}</div>` : "";
   const tick = m.enrage ? `<i class="mon-tick" style="left:${Math.max(2, Math.min(98, m.enrage.at || 50))}%" title="Fase 2 abaixo de ${m.enrage.at || 50}% de vida"></i>` : "";
   const stats = [
     m.armor ? `<span class="mon-chip armor" title="reduz cada golpe sofrido">🛡 couraça <b>-${m.armor}</b></span>` : "",
@@ -93,7 +98,7 @@ function cardHtml(m, narr, now){
       ${m.tactics ? `<p class="mon-tactics"><b>Tática:</b> ${esc(m.tactics)}</p>` : ""}
       ${(m.traits || []).length ? `<ul class="mon-traits">${m.traits.map((t) => `<li><b>${esc(t.n)}.</b> ${esc(t.d || "")}</li>`).join("")}</ul>` : ""}
     </details>` : "";
-  return `<article class="mon-card ${dead ? "is-dead" : ""} ${m.revealed ? "" : "is-hidden"} ${p2 ? "is-enraged" : ""} tier-${m.tier || "none"}" data-mon="${m.id}" style="--mc:${esc(color)}">
+  return `<article class="mon-card ${m.summon ? "is-summon" : ""} ${dead ? "is-dead" : ""} ${m.revealed ? "" : "is-hidden"} ${p2 ? "is-enraged" : ""} tier-${m.tier || "none"}" data-mon="${m.id}" style="--mc:${esc(color)}">
     ${narr && tier ? `<span class="mon-tier" style="--tc:${tier.color}">${tier.label}</span>` : ""}
     <header>
       <span class="mon-ico">${esc(m.ico || "👹")}</span>
@@ -103,13 +108,14 @@ function cardHtml(m, narr, now){
     ${p2 && !narr ? `<div class="mon-rage">😈 enfurecido!</div>` : ""}
     <div class="mon-hp ${cls}">
       <div class="mon-bar"><div class="mon-bar-fill" style="width:${100 - pct}%"></div>${narr ? tick : ""}</div>
-      <span class="mon-hp-text">${narr ? `vida <b>${hp}</b> / ${max}` : ""}${narr ? " · " : ""}${word}</span>
+      <span class="mon-hp-text">${own ? `vida <b>${hp}</b> / ${max}` : ""}${own ? " · " : ""}${word}</span>
     </div>
     ${narr ? `<div class="mon-attrs">${attrs}</div><div class="mon-stats">${stats}</div>${resistChips(m)}` : ""}
     ${outdated(m) && narr ? `<button type="button" class="mon-upgrade" data-mon-upgrade="${m.id}">⬆ há uma versão mais forte deste modelo — atualizar ficha</button>` : ""}
     ${fxChips(m, narr, now)}
-    ${narr ? `<div class="mon-attacks">${attacks || `<em class="pz-hint">sem ataques cadastrados</em>`}</div>
-      ${traits}
+    ${summonBar}
+    ${own ? `<div class="mon-attacks">${attacks || `<em class="pz-hint">sem ataques cadastrados</em>`}</div>` : ""}
+    ${narr ? `${traits}
       <div class="mon-tools">
         <span class="mon-tools-label">vida</span>
         <button type="button" class="btn-mini" data-mon-dmg="${m.id}|10">-10</button>
@@ -158,6 +164,11 @@ function bind(host, monsters){
     const m = find(id);
     if (m) openAction(m, "mon", m.id, atkId);
   }));
+  host.querySelectorAll("[data-mon-dismiss]").forEach((b) => b.addEventListener("click", async () => {
+    const m = find(b.dataset.monDismiss); if (!m) return;
+    await ctx.api.deleteMonster(cid, m.id).catch((e) => console.error(e));
+    ctx.log("💨", `<b>${esc(m.ico || "")} ${esc(m.fullName)}</b> foi dispensado e voltou às sombras.`);
+  }));
   host.querySelectorAll("[data-mon-reveal]").forEach((b) => b.addEventListener("click", () => {
     const m = find(b.dataset.monReveal);
     if (!m) return;
@@ -171,7 +182,7 @@ function bind(host, monsters){
     mut(id, (data) => ({ damage: Math.max(0, Math.min(max, (data.damage || 0) + delta)) }));
     if (before < max && before + delta >= max) ctx.log("☠️", `<b>${esc(m.ico || "")} ${esc(m.fullName)}</b> foi derrotado!`);
   }));
-  host.querySelectorAll("[data-mon-restore]").forEach((b) => b.addEventListener("click", () => mut(b.dataset.monRestore, () => ({ damage: 0, fx: [], cds: {} }))));
+  host.querySelectorAll("[data-mon-restore]").forEach((b) => b.addEventListener("click", () => mut(b.dataset.monRestore, () => ({ damage: 0, fx: [], cds: {}, hitBy: {}, drained: false }))));
   host.querySelectorAll("[data-mon-edit]").forEach((b) => b.addEventListener("click", () => openEditor(find(b.dataset.monEdit))));
   host.querySelectorAll("[data-mon-dup]").forEach((b) => b.addEventListener("click", async () => {
     const m = find(b.dataset.monDup); if (!m) return;

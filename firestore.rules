@@ -213,7 +213,7 @@ service cloud.firestore {
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items'])
           || drachmaTransferOk(campaignId)
           // Jogos Vorazes: ataques e efeitos aplicados imediatamente.
-          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst', 'energy'])
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst', 'energy', 'hitBy', 'drained'])
         );
         allow delete: if request.auth != null && (isNarrator(campaignId) || request.auth.uid == resource.data.get('creatorUid', ''));
       }
@@ -226,8 +226,15 @@ service cloud.firestore {
       }
       match /monsters/{monsterId} {
         allow read: if true;
-        allow create, delete: if request.auth != null && isNarrator(campaignId);
-        allow update: if request.auth != null && (isNarrator(campaignId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items']));
+        // Convocados (ex.: guerreiros espectrais de Hades) têm um dono que pode criá-los, usá-los e dispensá-los.
+        allow create: if request.auth != null && (isNarrator(campaignId)
+          || (request.resource.data.get('summon', null) != null && request.resource.data.summon.ownerUid == request.auth.uid));
+        allow delete: if request.auth != null && (isNarrator(campaignId)
+          || (resource.data.get('summon', null) != null && resource.data.summon.ownerUid == request.auth.uid));
+        allow update: if request.auth != null && (isNarrator(campaignId)
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained'])
+          || (resource.data.get('summon', null) != null && resource.data.summon.ownerUid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained', 'cds', 'actsLeft'])));
       }
       match /arena/{docId} {
         allow read: if true;

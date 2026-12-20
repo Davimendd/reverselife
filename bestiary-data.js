@@ -36,6 +36,24 @@ export const RESIST_TYPES = [
 ];
 export const DAMAGE_TYPES = [{ k: "", l: "físico" }, ...RESIST_TYPES.filter((t) => t.k !== "físico").map((t) => ({ k: t.k, l: t.k }))];
 
+// Convocados (cards próprios, criados por poderes). Vida bem baixa de propósito: caem em poucos golpes.
+export const SUMMON_TEMPLATES = {
+  guerreiro_lamina: { ico: "🗡️", tier: "comum", color: "#7a5cc0", fullName: "Guerreiro Espectral — Lâmina", kind: "Espectro convocado",
+    desc: "Soldado de um exército esquecido, de armadura rachada e olhos de chama pálida. Responde só ao Rei dos Mortos.",
+    tactics: "Frágil, mas golpeia sem hesitar. Luz e impacto o dissipam; veneno e mente não o afetam.",
+    attrs: { forca: 4, agilidade: 3, vigor: 2, carisma: 0, intelecto: 0 }, hpMax: 40, armor: 0, actions: 1,
+    resist: { necrótico: 0, psíquico: 0, natural: 0, luminoso: 1.5, impacto: 1.5 },
+    traits: [{ n: "Sem energia vital", d: "Não pode ser absorvido pelo Bidente e se dissipa ao ser derrotado." }],
+    attacks: [{ name: "Corte espectral", attr: "forca", dmg: "2d6", range: "melee", targets: 1, dt: "necrótico", fx: { l: "Ferida espectral (-2 ataques)", min: 3, m: { ataque: -2 } } }] },
+  guerreiro_lanca: { ico: "🔱", tier: "comum", color: "#8f6fe0", fullName: "Guerreiro Espectral — Lança", kind: "Espectro convocado",
+    desc: "Lanceiro de um exército esquecido: atinge de longe e desaparece antes do revide.",
+    tactics: "Ataca à distância. Luz e impacto o dissipam; veneno e mente não o afetam.",
+    attrs: { forca: 2, agilidade: 5, vigor: 2, carisma: 0, intelecto: 0 }, hpMax: 40, armor: 0, actions: 1,
+    resist: { necrótico: 0, psíquico: 0, natural: 0, luminoso: 1.5, impacto: 1.5 },
+    traits: [{ n: "Sem energia vital", d: "Não pode ser absorvido pelo Bidente e se dissipa ao ser derrotado." }],
+    attacks: [{ name: "Lança espectral", attr: "agilidade", dmg: "2d6", range: "ranged", targets: 1, rs: "agilidade", dt: "necrótico", fx: { l: "Frio espectral (-2 Agilidade)", min: 3, m: { agilidade: -2 } } }] },
+};
+
 export const MONSTER_TEMPLATES = [
   { id: "furia", v: 2, ico: "🦇", tier: "elite", color: "#c0392b", fullName: "Fúria", kind: "Espírito alado da vingança",
     desc: "Asas de morcego, chicote em chamas e uma voz que lembra cada culpa que você tentou esquecer.",

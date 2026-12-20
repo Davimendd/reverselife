@@ -457,7 +457,7 @@ service cloud.firestore {
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items'])
           || drachmaTransferOk(campaignId)
           // Jogos Vorazes: ataques e efeitos aplicados imediatamente.
-          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst', 'energy'])
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst', 'energy', 'hitBy', 'drained'])
         );
         allow delete: if request.auth != null && (isNarrator(campaignId) || request.auth.uid == resource.data.get('creatorUid', ''));
       }
@@ -470,8 +470,15 @@ service cloud.firestore {
       }
       match /monsters/{monsterId} {
         allow read: if true;
-        allow create, delete: if request.auth != null && isNarrator(campaignId);
-        allow update: if request.auth != null && (isNarrator(campaignId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items']));
+        // Convocados (ex.: guerreiros espectrais de Hades) têm um dono que pode criá-los, usá-los e dispensá-los.
+        allow create: if request.auth != null && (isNarrator(campaignId)
+          || (request.resource.data.get('summon', null) != null && request.resource.data.summon.ownerUid == request.auth.uid));
+        allow delete: if request.auth != null && (isNarrator(campaignId)
+          || (resource.data.get('summon', null) != null && resource.data.summon.ownerUid == request.auth.uid));
+        allow update: if request.auth != null && (isNarrator(campaignId)
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained'])
+          || (resource.data.get('summon', null) != null && resource.data.summon.ownerUid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained', 'cds', 'actsLeft'])));
       }
       match /arena/{docId} {
         allow read: if true;
@@ -617,6 +624,9 @@ Seção própria no fim da página da campanha, só existe com o sistema Percy J
   - cada card do painel de efeitos mostra, em letra pequena, com qual ação ele é gasto; o gasto aparece no resultado da ação e no histórico, e quando chega a zero o efeito some. Efeitos do Jogos Vorazes com regras próprias (os de Arena, com "tag") ficam de fora.
 - Efeitos com tempo somem sozinhos (inclusive o dano de "fim de efeito" da Carnificina de Ares).
 - Condições incapacitantes como **Atordoado**, **Preso em ilusão**, **Petrificado**, **Paralisado** e **Adormecido** bloqueiam a próxima ação (ou todas enquanto durar um efeito com tempo). A tentativa é consumida, mas a ação, o poder e a recarga não são executados; o bloqueio aparece no histórico. **Inconsciente** também impede ações e termina quando o personagem recebe cura. Efeitos personalizados do bestiário podem marcar **este efeito bloqueia a próxima ação**.
+- **Íris (revisada)**: a *Passagem Prismática* agora funciona de verdade: cria 2 imagens (+2 Agilidade) e cada golpe que atingiria o semideus acerta uma imagem, sem dano e sem efeitos ruins (golpes que ignoram defesa passam); a ficha mostra os dois reflexos do retrato, uma borda de arco-íris e o chip "🪞 N imagens". A *Refração Cromática* atinge 2 alvos e amplia com sol ou chuva. A *Apoteose do Arco-Íris* deixou de ser só dano (3d10) e tem dois modos: *Arco de Refração* (ofusca e dispersa as cores: desvantagem na defesa) e *Ponte do Arco-Íris* (aliados ganham imagens, barreira, cura e reflexo). Presentes: Arco Prismático marca o alvo, Pingente ganhou o Elo prismático e o Espelho devolve 2d10 luminoso a quem o atacar com magia.
+- **Recarga de 5 h para tudo**: todos os poderes e presentes que eram "1x por combate" agora recarregam em 5 h (os monstros do bestiário continuam com "1x por combate", controlados pelo narrador).
+- **Hades (revisado)**: *Mãos do Submundo* agarram até 3 alvos (-6 Agilidade e -3 ataques até se soltarem); o *Manto da Escuridão* ganhou o "Passo sombrio" (+3 e +2d6 no 1º ataque) e o "Manto de trevas" (-3 por golpe e rebate 1d6 necrótico); o *Julgamento do Rei dos Mortos* agora causa 5d10 (antes 7d10) e convoca dois **cards** de guerreiros espectrais (Lâmina e Lança) com 40 de vida, 3 ataques cada e 10 min de duração, que o dono usa para atacar e que também podem ser alvos. No *Bidente do Rei*, "Absorver energia vital" só libera depois que uma criatura em que o portador causou dano for derrotada (por ele ou por outro), uma vez por criatura, e não vale para invocados, mortos-vivos ou autômatos. **Importante:** publique de novo as regras do Firestore (`firestore.rules`), senão os jogadores não conseguem criar os guerreiros nem registrar o dano para o Bidente.
 - **Circe (revisada)**: a *Metamorfose Forçada* agora reduz a vida de verdade, com o efeito "vida ⅓" (todo dano que chega ao corpo é ×3 por 10 min; quem resiste sofre uma transformação parcial ×1,5 por 3 min), além de -5 em ataques com desvantagem e -4 em Força. O *Encantamento* ganhou desvantagem e -3 em Intelecto, e o *Grande Feitiço* aplica a transformação parcial (×1,5), cura 2d8 nos aliados e tem bônus contra alvos já sob Metamorfose ou Encantamento. Cada feitiço tem efeito de tela próprio (redemoinho que encolhe, espiral hipnótica, círculo rúnico).
 - Recargas em minutos ou horas (os antigos poderes "1x por dia" agora recarregam em 5 h) têm contagem regressiva; "1x por combate" fica marcado como usado até o dono ou o narrador clicar em ↺. O narrador tem "recarregar tudo" em *Controles do narrador*.
 - **Ataques entre fichas**: se você tem permissão na ficha-alvo (é o narrador ou o dono), o efeito é aplicado na hora. Se não, vai para a **fila de hits** (regra do Firestore acima) e é aplicado por quem tiver permissão assim que abrir a campanha.
