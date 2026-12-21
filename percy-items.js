@@ -226,9 +226,10 @@ export const PERCY_CATALOG = [
       self: [B("Orgulho do Acampamento (+2 Carisma)", { carisma: 2 }, { min: 30 })] },
     desc: "Uma conta por verão sobrevivido. Prova que você é do acampamento e lembra a quem olha de quem você é." },
   { key: "ferramentas_hefesto", group: "equipamento", tier: 1, price: 15, name: "Kit de Ferramentas de Hefesto", category: "equipamento",
-    mg: { text: "engenhoca improvisada: +3 Intelecto por 10 min · também conserta armaduras e escudos (botão consertar)", free: true, charges: 5, chargesMax: 5,
+    mg: { text: "engenhoca: +3 Intelecto por 10 min", free: true, charges: 5, chargesMax: 5,
+      repair: { dice: "1d6", flat: 2, perInt: 2, min: 3 },
       self: [B("Engenhoca improvisada (+3 Intelecto)", { intelecto: 3 }, { min: 10 })] },
-    desc: "Chaves, solda e engrenagens (5 usos, depois o kit se esgota). Conserta armaduras e escudos de quem tem o kit: restaura durabilidade conforme o Intelecto." },
+    desc: "Chaves, solda e engrenagens: 5 usos, depois o kit se esgota. Cada uso pode virar uma engenhoca (+3 Intelecto) ou conserto de uma armadura ou escudo (1d6 + 2 + 2×Intelecto de durabilidade), em você ou num aliado." },
   { key: "pergaminho_mapa", group: "equipamento", tier: 1, price: 5, name: "Mapa do Acampamento Meio-Sangue", category: "equipamento",
     mg: { text: "rota conhecida: até 4 semideuses ganham +2 Agilidade por 20 min", free: true, allies: 4,
       ally: [B("Rota conhecida (+2 Agilidade)", { agilidade: 2 }, { min: 20 })] },
@@ -315,38 +316,90 @@ export function itemEffects(it){
   }
   if (it.capBonus) out.push(`Vestida: +${it.capBonus} de capacidade de carga e não ocupa espaço`);
   if (it.energyMax) out.push(`+${it.energyMax} de Energia Divina máxima enquanto estiver no inventário`);
-  if (it.key === "ferramentas_hefesto") out.push("Botão consertar: restaura a durabilidade de armaduras e escudos (1 carga)");
+  if (it.mg && it.mg.repair) out.push("Conserta armadura ou escudo: 1d6 + 2 + 2×Intelecto de durabilidade (gasta 1 uso)");
   return out.length ? out : ["Sem bônus na ficha: uso narrativo, o narrador decide o efeito"];
 }
 
 // ───────────── itens narrativos que ganharam função ─────────────
-// Fichas com cópias antigas desses itens (sem "mg") recebem a função nova, mantendo quantidade e id.
+// Fichas com cópias antigas desses itens recebem a função nova (ou a versão atualizada), mantendo quantidade, id e cargas restantes.
 const NARRATIVE_KEYS = ["corda_seda", "colar_contas", "ferramentas_hefesto", "pergaminho_mapa"];
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function migrateNarrativeItems(items){
   let changed = false;
   const out = (items || []).map((it) => {
-    if (!it || !NARRATIVE_KEYS.includes(it.key) || it.mg) return it;
+    if (!it || !NARRATIVE_KEYS.includes(it.key)) return it;
     const c = PERCY_BY_KEY[it.key];
     if (!c || !c.mg) return it;
+    if (!it.mg) { changed = true; return { ...it, mg: clone(c.mg), description: c.desc }; }
+    // cópia que já tem "mg": atualiza texto e efeitos do catálogo sem mexer nas cargas gastas
+    const fresh = clone(c.mg);
+    if (fresh.charges != null) {
+      const max = fresh.chargesMax ?? fresh.charges;
+      const left = it.mg.charges != null ? Math.max(0, Math.min(max, it.mg.charges)) : max;
+      fresh.charges = left; fresh.chargesMax = max;
+    }
+    const next = { ...it, mg: fresh };
+    if (fresh.charges === 0 && !next.broken) next.broken = true;
+    if (fresh.charges > 0 && next.broken) delete next.broken;
+    if (it.description !== c.desc) next.description = c.desc;
+    if (sameJson(next, it)) return it;
     changed = true;
-    return { ...it, mg: clone(c.mg), description: c.desc };
+    return next;
   });
   return changed ? out : null;
 }
 
-// Kit de Ferramentas: conserta uma armadura/escudo (restaura 1d6 + 2 + 2×Intelecto de durabilidade) e gasta 1 carga do kit.
-export function kitRepair(items, itemId, intelecto = 0, rng = Math.random){
+// ───────────── Kit de Ferramentas de Hefesto ─────────────
+export const KIT_KEY = "ferramentas_hefesto";
+export const kitUsable = (it) => !!(it && it.key === KIT_KEY && !it.broken && it.mg && (it.mg.charges == null || it.mg.charges > 0));
+export const findKit = (items) => (items || []).find(kitUsable) || null;
+// peças que o kit pode consertar: armadura ou escudo com durabilidade faltando (ou quebrado)
+export const repairable = (it) => !!(it && it.def && (it.def.broken || (it.def.hp || 0) < (it.def.hpMax || 0)));
+
+// rola o conserto: 1d6 + 2 + 2×Intelecto (mínimo 3). Devolve o detalhe para o painel de resultado.
+export function kitRepairRoll(intelecto = 0, rng = Math.random, kit = null){
+  const cfg = (kit && kit.mg && kit.mg.repair) || { flat: 2, perInt: 2, min: 3 };
+  const die = 1 + Math.floor(rng() * 6);
+  const int = Math.max(0, Number(intelecto) || 0);
+  const raw = die + (cfg.flat ?? 2) + (cfg.perInt ?? 2) * int;
+  const restored = Math.max(cfg.min ?? 3, raw);
+  return { die, flat: cfg.flat ?? 2, intelecto: int, perInt: cfg.perInt ?? 2, restored, raw, minApplied: restored !== raw };
+}
+
+// gasta 1 uso do kit (e marca como esgotado quando zera, como os demais objetos com cargas)
+export function spendKitCharge(items){
   const list = migrateNarrativeItems(items) || items || [];
-  const target = list.find((i) => i.id === itemId && i.def);
-  if (!target || !(target.def.broken || target.def.hp < target.def.hpMax)) return { error: "nada para consertar" };
-  const kit = list.find((i) => i.key === "ferramentas_hefesto" && i.mg && !i.broken && (i.mg.charges == null || i.mg.charges > 0));
+  const kit = findKit(list);
   if (!kit) return { error: "o kit de ferramentas está esgotado" };
-  const restored = Math.max(3, 1 + Math.floor(rng() * 6) + 2 + 2 * Math.max(0, intelecto));
-  const hp = Math.min(target.def.hpMax, (target.def.hp || 0) + restored);
-  const next = list.map((i) => {
-    if (i.id === target.id) return { ...i, def: { ...i.def, hp, broken: false } };
-    if (i.id === kit.id) return { ...i, mg: { ...i.mg, charges: i.mg.charges != null ? Math.max(0, i.mg.charges - 1) : i.mg.charges } };
-    return i;
+  const left = kit.mg.charges != null ? Math.max(0, kit.mg.charges - 1) : null;
+  const next = list.map((i) => i.id !== kit.id ? i : { ...i, mg: { ...i.mg, charges: left != null ? left : i.mg.charges }, ...(left === 0 ? { broken: true } : {}) });
+  return { items: next, left, max: kit.mg.chargesMax ?? kit.mg.charges, kitId: kit.id };
+}
+// devolve 1 uso (quando o conserto não pôde ser aplicado depois de gasto)
+export function refundKitCharge(items, kitId){
+  return (items || []).map((i) => {
+    if (i.id !== kitId || !i.mg || i.mg.charges == null) return i;
+    const { broken, ...rest } = i;
+    return { ...rest, mg: { ...i.mg, charges: Math.min(i.mg.chargesMax ?? i.mg.charges + 1, i.mg.charges + 1) } };
   });
-  return { items: next, restored, hp, hpMax: target.def.hpMax, name: target.name, kitLeft: kit.mg.charges != null ? Math.max(0, kit.mg.charges - 1) : null };
+}
+// aplica os pontos de durabilidade numa peça
+export function applyRepair(items, itemId, restored){
+  const target = (items || []).find((i) => i.id === itemId && i.def);
+  if (!target || !repairable(target)) return { error: "nada para consertar" };
+  const before = target.def.hp || 0, hpMax = target.def.hpMax || before;
+  const hp = Math.min(hpMax, before + restored);
+  const next = items.map((i) => i.id === itemId ? { ...i, def: { ...i.def, hp, broken: false } } : i);
+  return { items: next, name: target.name, before, hp, hpMax, gained: hp - before, wasBroken: !!target.def.broken };
+}
+
+// Versão de uma ficha só (mantida): conserta uma peça de quem tem o kit.
+export function kitRepair(items, itemId, intelecto = 0, rng = Math.random){
+  const spent = spendKitCharge(items);
+  if (spent.error) return { error: spent.error };
+  const kit = findKit(migrateNarrativeItems(items) || items);
+  const roll = kitRepairRoll(intelecto, rng, kit);
+  const done = applyRepair(spent.items, itemId, roll.restored);
+  if (done.error) return { error: done.error };
+  return { items: done.items, restored: done.gained, hp: done.hp, hpMax: done.hpMax, name: done.name, kitLeft: spent.left, roll };
 }

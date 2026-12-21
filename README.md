@@ -814,3 +814,9 @@ Antes, ataques do Percy Jackson contra a ficha de outro jogador ficavam "aguarda
 - A recarga da Energia Divina, as levas do Empório, as Missões Divinas e os relógios da arena já eram calculados por horário e continuam funcionando sem narrador.
 
 **Importante:** publique de novo o `firestore.rules` (Firebase → Firestore → Regras → Publicar). Sem isso o site continua funcionando como antes (cai na fila e tenta de novo a cada 1 min, sem travar nada).
+
+## Atualização — Kit de Hefesto, cards de item e resultados visuais
+- **Kit de Ferramentas de Hefesto**: botão "🔧 consertar" abre a oficina (escolhe armadura/escudo seu ou de um aliado); rola 1d6 + 2 + 2×Intelecto e mostra o antes/depois da durabilidade. Se a gravação falhar, o uso do kit é devolvido. Kits antigos são atualizados sozinhos (cargas preservadas).
+- **Cards de item**: o texto do efeito agora quebra linha dentro do card (inventário e Empório de Hermes).
+- **Resultados**: poderes, presentes, itens, armas, consertos e curas mostram veredito (acertou/errou/esquivou/resistiu), números grandes de dano/cura, efeitos e quem recebeu cada coisa; os cálculos ficam em "ver detalhes".
+- Arquivos novos: `result-card.js`, `percy-ui.css`. Cache do app: v77.

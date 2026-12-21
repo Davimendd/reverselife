@@ -21,6 +21,7 @@ import { sellValue, itemEffects, percyPresetOptions, percyItemInfo, buildPercyIt
 import { DIVINE_MISSIONS, MISSION_TIERS } from "./divine-missions.js";
 import { GODS } from "./olympus-data.js";
 import { initScene, renderScene, sceneVisual, sceneFilterMatches, sceneBadge, openSceneMenu } from "./scene.js";
+import { healCardHtml, showResultOverlay } from "./result-card.js";
 import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, checkActionAllowed, EN, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, drainSig as percyDrainSig, percyDecoys, percyGhosts, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
 
 // ------------------------------------------------------------
@@ -3453,7 +3454,7 @@ function renderCharacterCard(character){
           : items.map((it) => it.id === itemId ? { ...it, quantity: newQuantity } : it);
 
         campaignsAPI.patchCharacter(currentCampaign.id, character.id, bleedNow ? { items: newItems, damage: newDamage, bleeding: null } : { items: newItems, damage: newDamage })
-          .then(() => { logEvent("💉", `<b>${escapeHtml(getCurrentHandle())}</b> usou <b>${escapeHtml(item.name)}</b> em <b>${escapeHtml(character.fullName)}</b>: dano de ${damage}% para ${newDamage}%.`); spendActionFx(character, {}); })
+          .then(() => { logEvent("💉", `<b>${escapeHtml(getCurrentHandle())}</b> usou <b>${escapeHtml(item.name)}</b> em <b>${escapeHtml(character.fullName)}</b>: dano de ${damage}% para ${newDamage}%.`); spendActionFx(character, {}); showResultOverlay(healCardHtml({ itemName: item.name, who: character.fullName, before: damage, after: newDamage, stoppedBleed: bleedNow, pctApplied: damage - newDamage, by: getCurrentHandle() }), { title: "cura" }); })
           .catch((err) => { console.error("Falha ao usar item de cura:", err); showCardError(err, "erro ao usar item."); });
       });
     });
