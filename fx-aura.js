@@ -1,0 +1,64 @@
+// Auras visuais: cada efeito ganha cor, animação no card e um selo visível mesmo com a ficha recolhida.
+// [tipo, ícone, nome, padrão no texto, só se o efeito for ruim]
+const KINDS = [
+  ["escudo","🛡️","protegido",/escudo|barreira|armadura/],
+  ["fogo","🔥","em chamas",/chama|queim|fogo|incendi/,1],
+  ["veneno","☠️","envenenado",/venen|toxic|acid|frutos da morte/,1],
+  ["sangue","🩸","sangrando",/sangr|hemorrag/,1],
+  ["gelo","❄️","congelando",/frio|gelo|congel|nevasc/,1],
+  ["raio","⚡","eletrizado",/raio|choque|eletr|atordoa/,1],
+  ["agua","💧","sufocando",/asfix|afog|molhad|umid|chuva/,1],
+  ["pedra","🪨","petrificado",/petrific|soterr/,1],
+  ["preso","⛓️","preso",/enrol|preso|imobil|raiz|vinha|teia|algema|rede/,1],
+  ["medo","😱","aterrorizado",/medo|assust|aterror|cacado/,1],
+  ["sono","💤","inconsciente",/inconsci|dorm|sono|pesadel/,1],
+  ["mente","💗","encantado",/encant|seduz|paix|enfeit|hipnot|confus/,1],
+  ["caido","💫","derrubado",/derrub|desequil|caido/,1],
+  ["maldito","💀","amaldiçoado",/maldi|espectr|remorso|suspensa/,1],
+  ["perigo","💣","em perigo",/bomba/,1],
+  ["cura","✚","regenerando",/regener|cura|vigor renov/],
+];
+const INFO = Object.fromEntries(KINDS.map(([k, i, n]) => [k, [i, n]]));
+Object.assign(INFO, { imagem:["🪞","ilusões"], vulneravel:["💔","vulnerável"], insano:["🌀","insano"], infectado:["🦠","infectado"], bencao:["✦","fortalecido"], fraco:["▼","enfraquecido"] });
+const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export function kindsOf(f){
+  if (f.burn) return ["fogo"];
+  if (f.decoy > 0) return ["imagem"];
+  if (f.vuln > 1) return ["vulneravel"];
+  const text = norm(`${f.l} ${f.tag || ""}`);
+  const hit = KINDS.find(([k, , , re, onlyBad]) => re.test(text) && (!onlyBad || f.bad) && (k !== "escudo" && k !== "cura" || !f.bad));
+  if (hit) return [hit[0]];
+  if (f.absorb != null || f.dr != null) return ["escudo"];
+  if (f.look && f.bad) return ["mente"];
+  return [f.bad ? "fraco" : "bencao"];
+}
+
+export function applyAura(card, entity, state = {}, now = Date.now()){
+  if (!card || !entity || state.dead) return;
+  const found = new Map();
+  const add = (k, label) => found.set(k, [...(found.get(k) || []), label]);
+  if (state.bleeding) add("sangue", "sangrando");
+  if (state.insane) add("insano", "sanidade em 100%");
+  if (entity.infection) add("infectado", "infecção");
+  (entity.fx || []).filter((f) => !(f.until && f.until <= now) && !String(f.tag || "").startsWith("hg_cooldown"))
+    .forEach((f) => kindsOf(f).forEach((k) => add(k, f.l)));
+  if (!found.size) return;
+  // os genéricos ficam por último para não tomar o lugar das animações específicas
+  const rank = (k) => (k === "fraco" || k === "bencao" ? 1 : 0);
+  const kinds = [...found.keys()].sort((a, b) => rank(a) - rank(b));
+  const el = (cls) => { const d = document.createElement("div"); d.className = cls; return d; };
+  const layer = el("aura-layer");
+  layer.setAttribute("aria-hidden", "true");
+  kinds.slice(0, 3).forEach((k) => layer.appendChild(el(`aura a-${k}`)));
+  const strip = el("aura-strip");
+  kinds.forEach((k) => {
+    const b = el(`aura-badge a-${k}`), n = found.get(k).length;
+    b.textContent = `${INFO[k][0]} ${INFO[k][1]}${n > 1 ? ` ×${n}` : ""}`;
+    b.title = found.get(k).join("; ");
+    strip.appendChild(b);
+  });
+  card.classList.add("has-aura", `aura-main-${kinds[0]}`);
+  if (card.firstElementChild) card.firstElementChild.after(strip); else card.appendChild(strip);
+  card.appendChild(layer);
+}

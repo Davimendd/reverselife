@@ -1,0 +1,43 @@
+.has-aura{position:relative;isolation:isolate}
+.aura-layer{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:3}
+.aura{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--a),inset 0 0 22px -4px var(--a)}
+.aura::after{content:"";position:absolute;inset:-48px 0;opacity:.3;-webkit-mask:linear-gradient(90deg,#000,transparent 22%,transparent 78%,#000);mask:linear-gradient(90deg,#000,transparent 22%,transparent 78%,#000)}
+.aura-strip{display:flex;flex-wrap:wrap;gap:6px;padding:4px 10px 8px}
+.aura-badge{font-size:.78rem;font-weight:700;padding:3px 9px;border-radius:4px;color:#fff;background:color-mix(in srgb,var(--a) 28%,#000);border:1px solid var(--a)}
+.a-fogo{--a:#ff6a1a}.a-veneno{--a:#72d64a}.a-sangue{--a:#d50f25}.a-gelo{--a:#9fe3ff}.a-raio{--a:#ffe44d}.a-agua{--a:#2e8bff}
+.a-pedra{--a:#a39b8f}.a-preso{--a:#b58a4c}.a-medo{--a:#8d5cff}.a-sono{--a:#6f7fd8}.a-mente{--a:#ff5ca8}.a-caido{--a:#e0b35a}
+.a-maldito{--a:#4fd1b5}.a-perigo{--a:#ff2d2d}.a-cura{--a:#3ee58f}.a-escudo{--a:#6fb6ff}.a-imagem{--a:#c9d4ff}.a-vulneravel{--a:#ff4d6d}
+.a-insano{--a:#c13cff}.a-infectado{--a:#b4c41e}.a-bencao{--a:#f2c14e}.a-fraco{--a:#9b5560}
+
+/* partículas que sobem ou caem */
+.a-fogo::after,.a-veneno::after,.a-cura::after,.a-bencao::after,.a-infectado::after{background:radial-gradient(circle,var(--a) 2px,transparent 4px) 0 0/23px 48px,radial-gradient(circle,var(--a) 1px,transparent 3px) 11px 17px/31px 48px;animation:au-up 2.4s linear infinite;opacity:.6}
+.a-fogo{background:linear-gradient(0deg,#ff4a0055,transparent 45%)}.a-fogo::after{animation-duration:1.1s}
+.a-veneno{background:linear-gradient(0deg,#3f9d2040,transparent 55%)}
+.a-gelo::after,.a-sono::after,.a-agua::after{background:radial-gradient(circle,var(--a) 1.5px,transparent 3px) 0 0/19px 48px,radial-gradient(circle,#fff 1px,transparent 2px) 9px 23px/29px 48px;animation:au-down 3s linear infinite;opacity:.6}
+.a-agua{background:linear-gradient(0deg,#1763c955,transparent 60%)}.a-agua::after{animation-duration:1.3s}
+.a-gelo{background:linear-gradient(135deg,#bfeaff45,transparent 30%,transparent 70%,#bfeaff45)}
+.a-sangue::after{background:linear-gradient(var(--a),var(--a)) 4px 0/2px 48px no-repeat,repeating-linear-gradient(90deg,transparent 0 17px,var(--a) 17px 19px,transparent 19px 41px);-webkit-mask:repeating-linear-gradient(transparent 0,#000 40px,transparent 48px);mask:repeating-linear-gradient(transparent 0,#000 40px,transparent 48px);animation:au-down 2.6s linear infinite;opacity:.4}
+.a-sangue{background:linear-gradient(180deg,#a0001860,transparent 25%)}
+
+/* texturas */
+.a-preso::after{background:repeating-linear-gradient(45deg,transparent 0 14px,var(--a) 14px 17px),repeating-linear-gradient(-45deg,transparent 0 14px,var(--a) 14px 17px);opacity:.45}
+.a-pedra{backdrop-filter:grayscale(.85);background:#8a817535}
+.a-pedra::after{background:repeating-linear-gradient(67deg,transparent 0 37px,#000 37px 39px),repeating-linear-gradient(-28deg,transparent 0 53px,#000 53px 54px);opacity:.7;-webkit-mask:none;mask:none}
+.a-escudo::after{background:radial-gradient(circle,transparent 8px,var(--a) 9px,transparent 10px) 0 0/22px 24px}
+.a-escudo{box-shadow:inset 0 0 0 2px var(--a),inset 0 0 28px -6px var(--a)}
+
+/* pulsos e movimentos */
+.a-raio{animation:au-zap 2.2s steps(1) infinite}
+.a-medo,.a-perigo,.a-vulneravel{animation:au-beat 1.1s ease-in-out infinite}
+.a-perigo{animation-duration:.6s;background:#ff000018}
+.a-mente,.a-maldito,.a-sono,.a-fraco{animation:au-beat 3.4s ease-in-out infinite}
+.a-mente{background:radial-gradient(ellipse at 50% 120%,#ff5ca855,transparent 65%)}
+.a-maldito{background:linear-gradient(0deg,#0b3d3488,transparent 50%)}
+.a-insano::after,.a-caido::after{background:repeating-radial-gradient(circle at 0 50%,transparent 0 13px,var(--a) 13px 15px);animation:au-up 3s linear infinite}
+.a-imagem{animation:au-ghost 2.8s ease-in-out infinite}
+@keyframes au-up{to{transform:translateY(-48px)}}
+@keyframes au-down{to{transform:translateY(48px)}}
+@keyframes au-beat{50%{opacity:.35}}
+@keyframes au-zap{0%,12%,18%{filter:brightness(1);opacity:.5}8%,14%{filter:brightness(1.8);opacity:1;background:#ffe44d30}}
+@keyframes au-ghost{50%{box-shadow:inset 14px 0 18px -8px var(--a),inset -14px 0 18px -8px var(--a)}}
+@media (prefers-reduced-motion:reduce){.aura,.aura::after{animation:none!important}}

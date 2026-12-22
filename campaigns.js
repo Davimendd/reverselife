@@ -1,3 +1,4 @@
+import { applyAura } from "./fx-aura.js";
 import { isConfigured, getDb, getFirestoreFns } from "./firebase-core.js";
 import { getCurrentHandle, getCurrentUid, ensureHandle } from "./identity.js";
 import {
@@ -3600,6 +3601,7 @@ function renderCharacterCard(character){
 
   if (combatMode) bindPercyCard(card, character);
   if (hgOn) bindHungerCard(card, character);
+  applyAura(card, character, { dead, insane, bleeding: !!bleedNow });
   return card;
 }
 

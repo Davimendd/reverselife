@@ -5,6 +5,7 @@
 // O narrador controla tudo; os jogadores só veem monstros revelados e podem atacá-los.
 // ============================================================
 
+import { applyAura } from "./fx-aura.js";
 import { ATTRS, maxDamageOf } from "./rules.js";
 import { combatOn, isHunger, fxChips, openAction, douseFire, esc, fmtMs } from "./percy.js";
 import { THREAT_TEMPLATES } from "./hunger-data.js";
@@ -148,6 +149,11 @@ export function renderBestiary(host, monsters){
     </div>
     <p class="bestiary-note">${narr ? (hg() ? "Seu espaço reservado: NPCs inimigos e bestantes ocultos só aparecem para você. Revele-os quando entrarem em cena. Atacam e são atacados com a mesma mecânica das fichas (D20 + atributos)." : "Seu espaço reservado: monstros ocultos só aparecem para você. Revele-os quando entrarem em cena. Atacam e são atacados com a mesma mecânica das fichas.") : (hg() ? "Ameaças reveladas pelo narrador. Escolha-as como alvo ao atacar com uma arma do inventário." : "Criaturas que o narrador revelou. Você pode escolhê-las como alvo ao atacar ou usar poderes.")}</p>
     <div class="bestiary-grid">${list.length ? list.map((m) => cardHtml(m, narr, now)).join("") : `<p class="empty-state">${hg() ? "nenhuma ameaça ainda. Use <b>+ AMEAÇA</b> e comece por um dos modelos." : "nenhum monstro no bestiário ainda. Use <b>+ MONSTRO</b> e comece por um dos modelos."}</p>`}</div>`;
+  host.querySelectorAll("article.mon-card[data-mon]").forEach((c) => {
+    const m = list.find((x) => x.id === c.dataset.mon);
+    // jogadores veem as auras dos monstros revelados, assim como os chips de efeito
+    if (m) applyAura(c, m, { dead: c.classList.contains("is-dead") });
+  });
   bind(host, monsters);
 }
 
