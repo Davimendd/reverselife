@@ -31,6 +31,7 @@
 <!-- abertura: esconde o formulário por baixo desde o primeiro frame (evita piscar) -->
 <script>document.documentElement.classList.add("rl-intro-on");window.__rlIntroTimer=setTimeout(function(){document.documentElement.classList.remove("rl-intro-on");},6000);</script>
 <noscript><style>.rl-intro{display:none}html.rl-intro-on #usernameOverlay{visibility:visible}</style></noscript>
+  <link rel="stylesheet" href="combat.css">
 </head>
 <body>
 
@@ -428,6 +429,9 @@
       <button class="link-btn back-btn" id="backToCampaigns">&larr; voltar às campanhas</button>
 
       <div class="campaign-header" id="campaignHeader"></div>
+
+      <div class="cb-tabs" id="cbTabs"><button type="button" data-tab="chars" class="on">Personagens</button><button type="button" data-tab="combat">Iniciativa de combate<i id="cbDot"></i></button></div>
+      <div id="cbPane"></div>
 
       <div class="ht-panel" id="rulesPanel" hidden></div>
       <div class="ht-panel hg-panel" id="arenaPanel" hidden></div>

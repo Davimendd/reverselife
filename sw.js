@@ -7,7 +7,7 @@
 // rolagens em tempo real ou dados das campanhas.
 //
 // Ao publicar uma nova versão do site, aumente o número em
-// CACHE_NAME (ex: "reverse-life-v84") pra forçar os navegadores
+// CACHE_NAME (ex: "reverse-life-v85") pra forçar os navegadores
 // a buscarem os arquivos atualizados em vez de usar o cache antigo.
 // ============================================================
 
@@ -44,6 +44,8 @@ const APP_SHELL = [
   "./olympus-lines.js",
   "./percy-engine.js",
   "./percy.js",
+  "./combat.js",
+  "./combat.css",
   "./dialogs.js",
   "./percy-items.js",
   "./divine-missions.js",

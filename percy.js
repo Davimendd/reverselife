@@ -1,3 +1,4 @@
+import { useSlot } from "./combat.js";
 // ============================================================
 // REVERSE LIFE — sistema Percy Jackson (interface e integração)
 // Seções da ficha, modal de uso de poderes/armas, entrega de dano e efeitos
@@ -249,6 +250,8 @@ export async function checkActionAllowed(character, authoritative = false, attem
   if (!camp || !isPercy(camp) || !character) return true;
   const cur = fresh(character);
   if (!EN.actionBlockers(cur).length && !authoritative) return true;
+  // no combate, o bloqueio vale a rodada inteira e não gasta energia nem recarga
+  if (camp.combat?.on && !cur.isMonster && EN.actionBlockers(cur).length) return useSlot(cur);
   const power = attempt && !cur.isMonster && POWER_KINDS.has(attempt.kind) ? attempt : null;
   let blocked = [], left = [], spent = null;
   try {
@@ -797,7 +800,7 @@ function openMagnet(holder, kind, entry, act){
       const now = fresh(h);
       if (!EN.cdState(now, entry, act).ready) { err.textContent = "Magnetismo ainda em recarga."; return; }
       if (nrg > NRG.energyNow(now, Date.now())) { err.textContent = "Energia Divina insuficiente."; return; }
-      if (!await checkActionAllowed(h, true, { kind, entry, act })) { go.disabled = false; return; }
+      if (!await checkActionAllowed(h, true, { kind, entry, act }) || !useSlot(h, "atk")) { go.disabled = false; return; }
       const total = 1 + Math.floor(Math.random() * 6) + EN.effAttr(h, "intelecto", Date.now());
       await mutateT(h, (d) => ({ cds: EN.startCd(d.cds, entry, act, Date.now()), energy: NRG.spendEnergy(d, nrg, Date.now()) }));
       let taken = null;
@@ -866,7 +869,7 @@ function openKitRepair(holder, presetItemId){
     if (!target) return;
     go.disabled = true; errEl.textContent = "";
     try {
-      if (!await checkActionAllowed(h, true)) { go.disabled = false; return; }
+      if (!await checkActionAllowed(h, true) || !useSlot(h, "item")) { go.disabled = false; return; }
       let spent = null, roll = null;
       // 1) gasta o uso do kit (e rola) na ficha de quem tem o kit
       await mutateT(h, (d) => {
@@ -902,7 +905,7 @@ function openKitRepair(holder, presetItemId){
 
 // ---------- execução: rola, entrega e registra ----------
 async function execute({ character, kind, entry, act, foes, allies, dcKey, opts, corpse }){
-  if (!await checkActionAllowed(character, true, { kind, entry, act })) return `<div class="pz-line fail">A ação foi interrompida antes de ser executada.</div>`;
+  if (!await checkActionAllowed(character, true, { kind, entry, act }) || !useSlot(character, kind === "item" && !(act.dmg || act.melee || act.ranged || foes?.length) ? "item" : "atk")) return `<div class="pz-line fail">A ação foi interrompida antes de ser executada.</div>`;
   const cid = ctx.campaign().id;
   const now = Date.now();
   const campaign = ctx.campaign();

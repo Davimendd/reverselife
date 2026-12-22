@@ -24,6 +24,7 @@ import { DIVINE_MISSIONS, MISSION_TIERS } from "./divine-missions.js";
 import { GODS } from "./olympus-data.js";
 import { initScene, renderScene, sceneVisual, sceneFilterMatches, sceneBadge, openSceneMenu } from "./scene.js";
 import { healCardHtml, showResultOverlay } from "./result-card.js";
+import { initCombat, renderCombat, decorateCombat, resetCombatTab, useSlot } from "./combat.js";
 import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, checkActionAllowed, EN, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, drainSig as percyDrainSig, percyDecoys, percyGhosts, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
 
 // ------------------------------------------------------------
@@ -1333,6 +1334,7 @@ function checkForNotifications(newList){
 // lista de campanhas
 // ------------------------------------------------------------
 let currentCampaign = null;
+let combatSig = "null";
 let unsubscribeCharacters = null;
 let unsubscribeHits = null;
 let lastHits = [];
@@ -1747,6 +1749,7 @@ function setDivineInterval(value){
   campaignsAPI.patchCampaign(currentCampaign.id,{divineMission}).catch(err=>showNotice(describeError(err,'não foi possível alterar o intervalo.')));
 }
 function renderCampaignHeader(campaign){
+  queueMicrotask(() => { if (combatSig !== JSON.stringify(campaign.combat || null)) { combatSig = JSON.stringify(campaign.combat || null); applyCharacterFilter(); } renderCombat(); });
   const canEdit = isCurrentUserCampaignCreator(campaign);
   const canDelete = isCampaignOwner(campaign);
   campaignHeaderEl.innerHTML = `
@@ -2164,6 +2167,7 @@ function applySystemTheme(campaign){
 
 function openCampaign(campaign){
   currentCampaign = campaign;
+  resetCombatTab();
   applySystemTheme(campaign);
   setPassivesActive(HE.isHungerCampaign(campaign));
   resetArenaData();
@@ -2805,6 +2809,7 @@ function applyCharacterFilter(){
 characterSearch.addEventListener("input", applyCharacterFilter);
 
 function renderCharacters(list){
+  queueMicrotask(renderCombat);
   // preserva o texto sendo digitado no campo de ferimentos, se houver foco ativo
   let focusState = null;
   const active = document.activeElement;
@@ -3258,6 +3263,7 @@ function renderCharacterCard(character){
     el._hideTimer = setTimeout(() => { el.hidden = true; }, 6000);
   }
 
+  decorateCombat(card, character);
   const headEl = card.querySelector(".character-card-head");
   const scenePill = card.querySelector("[data-scene-pill]");
   if (scenePill) scenePill.addEventListener("click", (ev) => { ev.stopPropagation(); openSceneMenu(scenePill, character.id); });
@@ -3441,6 +3447,7 @@ function renderCharacterCard(character){
         const item = items.find((it) => it.id === itemId);
         if (!item || item.quantity <= 0 || (damage <= 0 && !bleedNow)) return;
         if (!await checkActionAllowed(character, true)) return;
+        if (!useSlot(character, "item")) return;
         if (sanityOn && insane && Math.random() < 0.5) {
           campaignsAPI.patchCharacter(currentCampaign.id, character.id, { items: HE.discardItem(items, itemId) })
             .then(() => logEvent("🌀", `<b>${escapeHtml(character.fullName)}</b>, INSANO, quebrou ou jogou fora <b>${escapeHtml(item.name)}</b>; o item foi perdido e não foi usado.`))
@@ -3469,6 +3476,7 @@ function renderCharacterCard(character){
           const item = items.find((it) => it.id === itemId);
           if (!item || item.quantity <= 0) return;
           if (!await checkActionAllowed(character, true)) return;
+          if (!useSlot(character, "item")) return;
           if (sanityOn && insane && Math.random() < 0.5) {
             campaignsAPI.patchCharacter(currentCampaign.id, character.id, { items: HE.discardItem(items, itemId) })
               .then(() => logEvent("🌀", `<b>${escapeHtml(character.fullName)}</b>, INSANO, quebrou ou jogou fora <b>${escapeHtml(item.name)}</b>; o item foi perdido e não foi consumido.`))
@@ -3698,6 +3706,7 @@ itemPreset.addEventListener("change", () => {
 // ---------- ervas ----------
 async function applyHerbUse(character, consumeIds, types, onError){
   if (!await checkActionAllowed(character, true)) return false;
+  if (!useSlot(character, "item")) return false;
   if (currentCampaign.sanityEnabled && Math.round(character.sanity || 0) >= 100 && Math.random() < 0.5) {
     const lostId = consumeIds[Math.floor(Math.random() * consumeIds.length)];
     const lost = (character.items || []).find((i) => i.id === lostId);
@@ -4347,3 +4356,14 @@ initBestiary({
   describeError,
 });
 
+
+initCombat({
+  campaign: () => currentCampaign,
+  characters: () => lastCharacterList,
+  api: campaignsAPI,
+  log: (icon, text) => logEvent(icon, text),
+  isNarrator: () => !!currentCampaign && isCurrentUserCampaignCreator(currentCampaign),
+  isMine: (character) => isMineForNotify(character),
+  isDead: (c) => (c.damage || 0) >= 100 + maxExtra(c),
+  classic: () => !isPercy(currentCampaign) && !isHunger(currentCampaign),
+});

@@ -1,3 +1,4 @@
+import { useSlot } from "./combat.js";
 // ============================================================
 // REVERSE LIFE — sistema Jogos Vorazes (interface da ficha)
 // Distrito (1–12, máx. 3 tributos cada) e passiva, localização na arena, infecção, efeitos,
@@ -523,6 +524,7 @@ async function useItem(character, itemId){
       msg = `${who} tomou o <b>Antídoto</b>: o veneno foi neutralizado.`;
     } else return;
 
+    if (!useSlot(character, "item")) return;
     await mutate(character, () => out);
     if (msg) { log_(logIcon, msg); toast(msg); }
     spendActionFx(character, { attrs: (f.type === "fish" || (f.type === "fire" && f.test)) ? ["agilidade"] : [] });   // usar item é uma ação
