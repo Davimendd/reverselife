@@ -586,7 +586,7 @@ export async function openAction(character, kind, entryId, actId){
   const r = resolveAction(character, kind, entryId, actId);
   if (!r) return;
   const { entry, act } = r;
-  if (act.pull) { openMagnet(character); return; }
+  if (act.pull) { openMagnet(character, kind, entry, act); return; }
   if (r.item && r.item.broken) { alert("Este item quebrou e não pode mais ser usado."); return; }
   if (r.item && r.item.atk && r.item.atk.ammo != null && r.item.atk.ammo <= 0) { alert("Sem munição: peça ao narrador para repor."); return; }
   if (r.item && r.item.mg && r.item.mg.charges != null && r.item.mg.charges <= 0) { alert("As cargas acabaram e o item quebrou."); return; }
@@ -712,8 +712,9 @@ export async function openAction(character, kind, entryId, actId){
 // ============================================================
 // Kit de Ferramentas de Hefesto: escolhe a peça (sua ou de um aliado), rola e mostra o conserto
 // ============================================================
-function openMagnet(holder){
+function openMagnet(holder, kind, entry, act){
   const h = fresh(holder);
+  const nrg = NRG.energyCost(kind, entry, act);
   const list = ctx.characters().filter((c) => !c.isMonster && c.id !== h.id)
     .flatMap((c) => (c.items || []).filter((it) => /^(arma|escudo)$/.test(it.category) && !it.unique).map((it) => ({ c, it })));
   const m = ensureModal();
@@ -729,10 +730,12 @@ function openMagnet(holder){
     if (!pick) { err.textContent = "Escolha um item."; return; }
     go.disabled = true;
     try {
-      if ((h.cds || {}).magnet > Date.now()) { err.textContent = "Magnetismo em recarga (15 min)."; return; }
+      const now = fresh(h);
+      if (!EN.cdState(now, entry, act).ready) { err.textContent = "Magnetismo ainda em recarga."; return; }
+      if (nrg > NRG.energyNow(now, Date.now())) { err.textContent = "Energia Divina insuficiente."; return; }
       if (!await checkActionAllowed(h, true)) { go.disabled = false; return; }
       const total = 1 + Math.floor(Math.random() * 6) + EN.effAttr(h, "intelecto", Date.now());
-      await mutateT(h, (d) => ({ cds: { ...(d.cds || {}), magnet: Date.now() + 15 * 60000 } }));
+      await mutateT(h, (d) => ({ cds: EN.startCd(d.cds, entry, act, Date.now()), energy: NRG.spendEnergy(d, nrg, Date.now()) }));
       let taken = null;
       if (total >= 5) {
         await mutateT(pick.c, (d) => { taken = (d.items || []).find((x) => x.id === pick.it.id); return taken ? { items: d.items.filter((x) => x.id !== pick.it.id) } : null; });
@@ -741,6 +744,8 @@ function openMagnet(holder){
       const msg = taken ? `arrancou <b>${esc(taken.name)}</b> de <b>${esc(pick.c.fullName)}</b>` : `tentou puxar <b>${esc(pick.it.name)}</b> de <b>${esc(pick.c.fullName)}</b>, mas falhou`;
       ctx.log("🧲", `<b>${esc(h.fullName)}</b> ${msg} com Magnetismo (rolou ${total}).`);
       err.innerHTML = `Rolou ${total}: ${msg}.`;
+      anvilStrike();
+      playFx({ god: godOf(h), kind: "power", title: entry.n, fxId: entry.id });
     } catch (e) { console.error(e); err.textContent = "Não foi possível puxar o item."; go.disabled = false; }
   });
 }
