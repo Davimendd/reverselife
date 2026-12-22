@@ -42,7 +42,8 @@ const IRIS_GLYPHS = {
   espelho_c: ["◇", "◈", "✧"],
   pingente: ["✦", "✧", "◆"],
 };
-const FX_VARIANTS = { circe: CIRCE_GLYPHS, hades: HADES_GLYPHS, iris: IRIS_GLYPHS };
+const AFRO_GLYPHS = { encanto: ["💘","✨"], coracao: ["💔","🥀"], euforia: ["💗","🌸","✨"], adaga_eros: ["🏹","💘"], rosa: ["🌹","🌸"], espelho_n: ["🪞","✨"] };
+const FX_VARIANTS = { afrodite: AFRO_GLYPHS, circe: CIRCE_GLYPHS, hades: HADES_GLYPHS, iris: IRIS_GLYPHS };
 // Íris: o arco-íris se desenha, as duas imagens se separam do corpo, a flecha risca a tela
 const RAINBOW = ["#ff4d4d", "#ffa64d", "#ffe14d", "#59d96b", "#4db8ff", "#6a5cff", "#c05cff"];
 function irisExtra(fxId){

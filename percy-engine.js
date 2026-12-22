@@ -151,6 +151,7 @@ export function makeFx(def, src, now = Date.now()){
   if (def.blockAction) f.blockAction = true;
   for (const k of ["adv", "dis", "retaliate", "rdt", "reflect", "only", "dodge", "breakOnAttack"]) if (def[k]) f[k] = def[k];
   if (def.bad) f.bad = 1;
+  if (def.look) f.look = def.look;              // aparência própria do efeito na ficha
   return f;
 }
 

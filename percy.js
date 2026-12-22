@@ -173,7 +173,7 @@ export function fxChips(character, writable, now, opts = {}){
     if (f.vuln > 1) bits.push(`<em title="o dano que chega ao corpo é multiplicado">💔 dano ×${String(f.vuln).replace(".", ",")}</em>`);
     if (f.burn) bits.push(`<em title="dano do próximo tique (cresce a cada ${f.burn.every}s)">🔥 próximo -${EN.burnNext(f)}</em>`);
     if (f.burn && f.tried) bits.push(`<em title="só dá para tentar uma vez">já tentou apagar</em>`);
-    return `<span class="pz-fxchip ${f.bad ? "bad" : "good"}" title="${esc(f.src || "")}">
+    return `<span class="pz-fxchip ${f.bad ? "bad" : "good"}${f.look ? ` afro afro-${esc(f.look)}` : ""}" title="${esc(f.src || "")}">
       <span class="pz-fxl">${esc(f.l)}</span>${bits.join("")}
       ${writable && f.burn && !f.tried ? `<button class="btn-mini" data-fx-douse="${f.id}" title="uma única tentativa: teste de Agilidade (Normal, 10+) para apagar o fogo">🧯 apagar</button>` : ""}
       ${writable && f.acts != null ? `<button class="btn-mini" data-fx-act="${f.id}" title="gastar 1 ação">-1</button>` : ""}
