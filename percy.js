@@ -419,7 +419,43 @@ export function narratorControls(character){
 // ============================================================
 // ligação dos botões da ficha
 // ============================================================
+let strikeAt = null;
+function anvilStrike(){
+  if (!strikeAt || !fxEnabled()) return;
+  const el = document.createElement("div");
+  el.className = "hef-strike";
+  el.style.left = `${strikeAt.x}px`; el.style.top = `${strikeAt.y}px`;
+  el.innerHTML = Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 26}deg;--d:${40 + (i * 37) % 60}px"></i>`).join("");
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+
+function forgeCard(card, c){
+  const hef = godOf(c)?.id === "hefesto";
+  card.classList.toggle("hef", hef);
+  card.querySelector(":scope > .hef-cracks")?.remove();
+  card.querySelectorAll("article.item-row").forEach((row) => {
+    const it = (c.items || []).find((i) => i.id === row.dataset.itemId);
+    if (!it) return;
+    if (it.magFrom) { row.classList.add("mag-taken"); row.insertAdjacentHTML("beforeend", `<span class="mag-seal">🧲 puxado de ${esc(it.magFrom)}</span>`); }
+    if (Date.now() - (it.def?.weldedAt || 0) < 60000) row.classList.add("welded");
+  });
+  if (!hef) return;
+  const now = Date.now();
+  const labels = EN.liveFx(c, now).map((f) => String(f.l));
+  const hot = labels.filter((l) => /^(🔥|🌋)/u.test(l)).length
+    + Object.entries(c.cds || {}).filter(([k, v]) => /^(punhos|manoplas|martelo):/.test(k) && v > now).length;
+  card.dataset.heat = labels.some((l) => l.startsWith("🛡️ Couraça")) ? 3 : Math.min(2, hot);
+  const hurt = (c.damage || 0) / maxDamageOf(c);
+  if (hurt >= 0.5) card.insertAdjacentHTML("beforeend", `<div class="hef-cracks ${hurt >= 0.8 ? "deep" : ""}" aria-hidden="true"></div>`);
+}
+
 export function bindCard(card, character){
+  forgeCard(card, fresh(character));
+  card.querySelectorAll("[data-pact]").forEach((b) => b.addEventListener("click", () => {
+    const r = b.getBoundingClientRect();
+    strikeAt = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }));
   card.querySelectorAll("[data-pact]").forEach((b) => b.addEventListener("click", () => {
     const [kind, entryId, actId] = b.dataset.pact.split("|");
     openAction(fresh(character), kind, entryId, actId);
@@ -447,6 +483,9 @@ export function bindCard(card, character){
     items: (d.items || []).map((i) => i.id === b.dataset.pitemRepair ? { ...i, def: { ...i.def, hp: i.def.hpMax, broken: false } } : i)
   }))));
   card.querySelectorAll("[data-pitem-fix]").forEach((b) => b.addEventListener("click", () => openKitRepair(fresh(character), b.dataset.pitemFix)));
+  const lit = EN.liveFx(fresh(character), Date.now()).map((f) => String(f.l));
+  card.classList.toggle("fx-brasa", lit.some((l) => /^(🔥|🛡️ Couraça|🌋|🥵)/u.test(l)));
+  card.classList.toggle("fx-ferro", lit.some((l) => /^(🧲|⛓️|🕸️|🦉)/u.test(l)));
   card.querySelectorAll("[data-kit-open]").forEach((b) => b.addEventListener("click", () => openKitRepair(fresh(character), null)));
   card.querySelectorAll("[data-pitem-reload]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
     items: (d.items || []).map((i) => i.id === b.dataset.pitemReload && i.atk ? { ...i, atk: { ...i.atk, ammo: i.atk.ammoMax ?? i.atk.ammo } } : i)
@@ -547,6 +586,7 @@ export async function openAction(character, kind, entryId, actId){
   const r = resolveAction(character, kind, entryId, actId);
   if (!r) return;
   const { entry, act } = r;
+  if (act.pull) { openMagnet(character); return; }
   if (r.item && r.item.broken) { alert("Este item quebrou e não pode mais ser usado."); return; }
   if (r.item && r.item.atk && r.item.atk.ammo != null && r.item.atk.ammo <= 0) { alert("Sem munição: peça ao narrador para repor."); return; }
   if (r.item && r.item.mg && r.item.mg.charges != null && r.item.mg.charges <= 0) { alert("As cargas acabaram e o item quebrou."); return; }
@@ -672,6 +712,39 @@ export async function openAction(character, kind, entryId, actId){
 // ============================================================
 // Kit de Ferramentas de Hefesto: escolhe a peça (sua ou de um aliado), rola e mostra o conserto
 // ============================================================
+function openMagnet(holder){
+  const h = fresh(holder);
+  const list = ctx.characters().filter((c) => !c.isMonster && c.id !== h.id)
+    .flatMap((c) => (c.items || []).filter((it) => /^(arma|escudo)$/.test(it.category) && !it.unique).map((it) => ({ c, it })));
+  const m = ensureModal();
+  m.innerHTML = `<div class="modal-card forja-card"><div class="terminal-bar"><span class="terminal-title">/bin/magnetismo</span><button class="modal-close" data-pz-close aria-label="Fechar">✕</button></div>
+    <div class="modal-body kit-modal"><h3 class="pz-modal-title">🧲 Puxar metal</h3><p>Role 1d6 + Intelecto. Com 5 ou mais, o item vai para a sua ficha.</p>
+    <div class="kit-list">${list.map(({ c, it }, i) => `<label class="kit-piece"><input type="radio" name="mag" value="${i}"><span class="kp-ico">⚙️</span><span class="kp-main"><b>${esc(it.name)}</b><small>${esc(c.fullName)}</small></span></label>`).join("") || "<p>Nenhuma arma ou escudo ao alcance.</p>"}</div>
+    <p class="modal-error" data-pz-err></p><button class="roll-btn" data-pz-go><span class="roll-btn-text">PUXAR</span></button></div></div>`;
+  m.classList.remove("hidden");
+  m.querySelector("[data-pz-close]").addEventListener("click", closeModal);
+  const go = m.querySelector("[data-pz-go]"), err = m.querySelector("[data-pz-err]");
+  go.addEventListener("click", async () => {
+    const pick = list[m.querySelector('input[name="mag"]:checked')?.value];
+    if (!pick) { err.textContent = "Escolha um item."; return; }
+    go.disabled = true;
+    try {
+      if ((h.cds || {}).magnet > Date.now()) { err.textContent = "Magnetismo em recarga (15 min)."; return; }
+      if (!await checkActionAllowed(h, true)) { go.disabled = false; return; }
+      const total = 1 + Math.floor(Math.random() * 6) + EN.effAttr(h, "intelecto", Date.now());
+      await mutateT(h, (d) => ({ cds: { ...(d.cds || {}), magnet: Date.now() + 15 * 60000 } }));
+      let taken = null;
+      if (total >= 5) {
+        await mutateT(pick.c, (d) => { taken = (d.items || []).find((x) => x.id === pick.it.id); return taken ? { items: d.items.filter((x) => x.id !== pick.it.id) } : null; });
+        if (taken) await mutateT(h, (d) => ({ items: [...(d.items || []), { ...taken, id: `mag${Date.now()}`, magFrom: pick.c.fullName, equipped: false, def: taken.def && { ...taken.def, equipped: false } }] }));
+      }
+      const msg = taken ? `arrancou <b>${esc(taken.name)}</b> de <b>${esc(pick.c.fullName)}</b>` : `tentou puxar <b>${esc(pick.it.name)}</b> de <b>${esc(pick.c.fullName)}</b>, mas falhou`;
+      ctx.log("🧲", `<b>${esc(h.fullName)}</b> ${msg} com Magnetismo (rolou ${total}).`);
+      err.innerHTML = `Rolou ${total}: ${msg}.`;
+    } catch (e) { console.error(e); err.textContent = "Não foi possível puxar o item."; go.disabled = false; }
+  });
+}
+
 function openKitRepair(holder, presetItemId){
   const h = fresh(holder);
   if (!findKit(migrateNarrativeItems(h.items) || h.items)) { alert("O kit de ferramentas está esgotado."); return; }
@@ -727,7 +800,7 @@ function openKitRepair(holder, presetItemId){
       if (!spent || spent.error) { errEl.textContent = (spent && spent.error) || "não foi possível usar o kit."; go.disabled = false; return; }
       // 2) aplica na peça escolhida (outra ficha ou a própria)
       let done = null;
-      const apply = (d) => { done = applyRepair(d.items, iid, roll.restored); return done.error ? null : { items: done.items }; };
+      const apply = (d) => { done = applyRepair(d.items, iid, roll.restored); return done.error ? null : { items: done.items.map((x) => x.id === iid ? { ...x, def: { ...x.def, weldedAt: Date.now() } } : x) }; };
       try { await mutateT(target, apply); } catch (e) { done = { error: "falha ao gravar" }; console.error("kit:", e); }
       if (!done || done.error) {
         await mutateT(h, (d) => ({ items: refundKitCharge(d.items, spent.kitId) })).catch(() => {});
@@ -796,6 +869,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
 
   // efeitos de tela e som: um por deus; ultimate e 20 natural ocupam a tela inteira
   const godFx = (kind === "comum" || kind === "ultimate" || kind === "presente") ? godOf(character) : null;
+  if (!plan.failed && godFx?.id === "hefesto") anvilStrike();
   if (!plan.failed) playFx({ god: godFx, monster: kind === "mon", kind: kind === "ultimate" ? "ultimate" : "power", crit: plan.crit, title: entry.n, fxId: entry.id });
   else if (plan.crit) playFx({ crit: true });
   const rows = [];
