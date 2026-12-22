@@ -739,14 +739,23 @@ function openMagnet(holder, kind, entry, act){
       let taken = null;
       if (total >= 5) {
         await mutateT(pick.c, (d) => { taken = (d.items || []).find((x) => x.id === pick.it.id); return taken ? { items: d.items.filter((x) => x.id !== pick.it.id) } : null; });
-        if (taken) await mutateT(h, (d) => ({ items: [...(d.items || []), { ...taken, id: `mag${Date.now()}`, magFrom: pick.c.fullName, equipped: false, def: taken.def && { ...taken.def, equipped: false } }] }));
+        if (taken) {
+          // o Firestore recusa campos undefined: "def" só entra quando o item tem um
+          const moved = { ...taken, id: `mag${Date.now()}`, magFrom: pick.c.fullName || "outra ficha", equipped: false };
+          if (taken.def) moved.def = { ...taken.def, equipped: false };
+          try { await mutateT(h, (d) => ({ items: [...(d.items || []), moved] })); }
+          catch (e) {
+            await mutateT(pick.c, (d) => ({ items: [...(d.items || []), taken] })); // devolve ao dono
+            throw e;
+          }
+        }
       }
       const msg = taken ? `arrancou <b>${esc(taken.name)}</b> de <b>${esc(pick.c.fullName)}</b>` : `tentou puxar <b>${esc(pick.it.name)}</b> de <b>${esc(pick.c.fullName)}</b>, mas falhou`;
       ctx.log("🧲", `<b>${esc(h.fullName)}</b> ${msg} com Magnetismo (rolou ${total}).`);
       err.innerHTML = `Rolou ${total}: ${msg}.`;
       anvilStrike();
       playFx({ god: godOf(h), kind: "power", title: entry.n, fxId: entry.id });
-    } catch (e) { console.error(e); err.textContent = "Não foi possível puxar o item."; go.disabled = false; }
+    } catch (e) { console.error(e); err.textContent = `Não foi possível puxar o item (${e.code || e.message}).`; go.disabled = false; }
   });
 }
 
