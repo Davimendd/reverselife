@@ -5,6 +5,7 @@
 // O narrador controla tudo; os jogadores só veem monstros revelados e podem atacá-los.
 // ============================================================
 
+import { showConfirm } from "./dialogs.js";
 import { applyAura } from "./fx-aura.js";
 import { ATTRS, maxDamageOf } from "./rules.js";
 import { combatOn, isHunger, fxChips, openAction, douseFire, esc, fmtMs } from "./percy.js";
@@ -210,13 +211,13 @@ function bind(host, monsters){
   }));
   host.querySelectorAll("[data-mon-upgrade]").forEach((b) => b.addEventListener("click", async () => {
     const m = find(b.dataset.monUpgrade); const t = m && tplOf(m); if (!t) return;
-    if (!confirm(`Atualizar "${m.fullName}" para o modelo atual? Vida máxima, atributos, resistências, fase 2 e ataques serão substituídos (o dano sofrido é mantido).`)) return;
+    if (!await showConfirm(`Atualizar "${m.fullName}" para o modelo atual? Vida máxima, atributos, resistências, fase 2 e ataques serão substituídos (o dano sofrido é mantido).`)) return;
     const data = snapshot({ ...t, tpl: t.id, v: t.v, attacks: withIds(t.attacks) });
     await ctx.api.updateMonster(cid, m.id, { ...data, cds: {} }).catch((e) => console.error(e));
   }));
   host.querySelectorAll("[data-mon-del]").forEach((b) => b.addEventListener("click", async () => {
     const m = find(b.dataset.monDel); if (!m) return;
-    if (!confirm(`Excluir "${m.fullName}" ${hg() ? "das ameaças" : "do bestiário"}? Isso não pode ser desfeito.`)) return;
+    if (!await showConfirm(`Excluir "${m.fullName}" ${hg() ? "das ameaças" : "do bestiário"}? Isso não pode ser desfeito.`)) return;
     await ctx.api.deleteMonster(cid, m.id).catch((e) => console.error(e));
   }));
   // efeitos ativos no monstro

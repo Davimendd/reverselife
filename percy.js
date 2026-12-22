@@ -5,6 +5,7 @@
 // Depende do motor em percy-engine.js e dos dados em olympus-data.js.
 // ============================================================
 
+import { showAlert, showConfirm } from "./dialogs.js";
 import { ATTRS, attrValue, D20_TESTS, d20Message, maxDamageOf, rollD20, fxRollFlag } from "./rules.js";
 import { GODS, GOD_BY_ID, godEntries, giftKey } from "./olympus-data.js";
 import { SUMMON_TEMPLATES } from "./bestiary-data.js";
@@ -239,32 +240,95 @@ export async function spendActionFx(character, usage = {}){
 }
 
 // Confere e consome atomicamente uma ação perdida por condição incapacitante.
-export async function checkActionAllowed(character, authoritative = false){
+// attempt { kind, entry, act }: a pessoa tentou um poder ou presente. Mesmo bloqueada, ele gasta
+// Energia Divina e entra em recarga. Itens, soco e testes não gastam nada.
+const POWER_KINDS = new Set(["comum", "presente", "ultimate"]);
+
+export async function checkActionAllowed(character, authoritative = false, attempt = null){
   const camp = ctx && ctx.campaign();
   if (!camp || !isPercy(camp) || !character) return true;
   const cur = fresh(character);
   if (!EN.actionBlockers(cur).length && !authoritative) return true;
-  let blocked = [];
+  const power = attempt && !cur.isMonster && POWER_KINDS.has(attempt.kind) ? attempt : null;
+  let blocked = [], left = [], spent = null;
   try {
     await mutateT(cur, (data) => {
-      const res = EN.consumeBlockedAction(data, Date.now());
+      const now = Date.now();
+      const res = EN.consumeBlockedAction(data, now);
       blocked = res.blocked;
-      return blocked.length ? { fx: res.fx } : null;
+      spent = null;   // a transação pode repetir
+      if (!blocked.length) return null;
+      left = EN.actionBlockers({ fx: res.fx }, now);
+      const patch = { fx: res.fx };
+      if (power) {
+        const nrg = NRG.energyCost(power.kind, power.entry, power.act);
+        if (EN.cdState(data, power.entry, power.act, now).ready && nrg <= NRG.energyNow(data, now)) {
+          patch.cds = EN.startCd(data.cds, power.entry, power.act, now);
+          if (nrg) patch.energy = NRG.spendEnergy(data, nrg, now);
+          const after = EN.cdState({ cds: patch.cds }, power.entry, power.act, now);
+          spent = { nrg, cooling: !after.ready };
+        }
+      }
+      return patch;
     });
   } catch (e) {
     console.error("percy action blocker:", e);
     blocked = EN.actionBlockers(cur);
     if (!blocked.length) {
-      alert("Não foi possível confirmar se a ação está liberada. A ação não foi executada.");
+      showAlert("Não foi possível confirmar se a ação está liberada. A ação não foi executada.");
       return false;
     }
+    showAlert(`⛔ ${cur.fullName} está impedido de agir por: ${blocked.map((f) => f.l).join("; ")}.\n\nNão foi possível registrar a tentativa: nada foi gasto e o bloqueio continua. Confira a conexão e tente de novo.`, { title: "/bin/acao_bloqueada" });
+    return false;
   }
   if (!blocked.length) return true;
   const names = blocked.map((f) => esc(f.l)).join("; ");
   const who = `<b>${esc(cur.fullName)}</b>`;
-  ctx.log("⛔", `${who} perdeu a ação por: ${names}.`);
-  alert(`${cur.fullName} está impedido de agir por: ${blocked.map((f) => f.l).join("; ")}. A ação foi perdida.`);
+  const cost = spent ? [spent.nrg ? `${spent.nrg} de Energia Divina` : "", spent.cooling ? "a recarga" : ""].filter(Boolean).join(" e ") : "";
+  ctx.log("⛔", `${who} perdeu a ação por: ${names}.${cost ? ` <b>${esc(power.act.l)}</b> consumiu ${cost}.` : ""}`);
+  showBlocked(cur, blocked, left, attempt, spent);
   return false;
+}
+
+// aviso detalhado de ação perdida
+function showBlocked(character, blocked, left, attempt, spent){
+  const foe = character.isMonster ? "o outro lado" : "o inimigo";
+  let result;
+  if (spent) {
+    const parts = [];
+    if (spent.nrg) parts.push(`gastou ${spent.nrg} de Energia Divina`);
+    if (spent.cooling) parts.push("entrou em recarga");
+    result = `"${attempt.act.l}" não teve efeito, mas ${parts.join(" e ") || "a ação foi perdida"}.`;
+  } else if (attempt && attempt.kind === "item") {
+    result = "Nada do inventário foi gasto (item, munição e cargas continuam iguais). Você apenas não agiu.";
+  } else {
+    result = "Nada foi gasto. Você apenas não agiu.";
+  }
+
+  let release;
+  const acts = Math.max(0, ...left.map((f) => f.acts || 0));
+  const fixed = left.filter((f) => f.acts == null);
+  if (fixed.length) {
+    const until = fixed.every((f) => f.until) ? Math.max(...fixed.map((f) => f.until)) : 0;
+    release = `Você continua bloqueado. Desperdiçar ações não remove ${fixed.map((f) => f.l).join("; ")}: ${until ? `só sai quando o tempo acabar (faltam ${fmtMs(until - Date.now())})` : "só sai quando o efeito for removido"}.`;
+    if (acts) release += ` Além disso, falta desperdiçar ${acts} ${acts === 1 ? "ação" : "ações"}.`;
+  } else if (acts) {
+    release = `Você continua bloqueado: falta desperdiçar ${acts} ${acts === 1 ? "ação" : "ações"}. O bloqueio só sai assim.`;
+  } else {
+    release = `O bloqueio saiu porque você desperdiçou esta ação. Ele só sai desse jeito. Aguarde ${foe} agir antes de tentar de novo.`;
+  }
+
+  showAlert(`⛔ ${character.fullName} perdeu a ação\n\nCausa: ${blocked.map((f) => f.l).join("; ")}.`, {
+    title: "/bin/acao_bloqueada",
+    sticky: true,
+    sections: [
+      fixed.length
+        ? { h: "Você não pode agir enquanto este efeito durar.", t: "Não tente outra ação: tentar de novo não encurta o bloqueio e um poder ou presente ainda gasta energia e recarga.", strong: true }
+        : { h: `Você não pode mais agir até ${foe} agir.`, t: `Passe a vez agora e só tente outra ação depois que ${foe} agir.`, strong: true },
+      { h: "O que esta tentativa gastou", t: result },
+      { h: "Quando o bloqueio sai", t: release },
+    ],
+  });
 }
 
 // ---------- efeitos ativos: painel em destaque no topo do Resumo ----------
@@ -495,11 +559,11 @@ export function bindCard(card, character){
     const toSel = card.querySelector("[data-drachma-to]"), amtEl = card.querySelector("[data-drachma-amt]");
     const amt = parseInt(amtEl.value, 10), have = fresh(character).drachmas || 0;
     if (!toSel.value) return;
-    if (!Number.isFinite(amt) || amt < 1) { alert("Informe quantas dracmas enviar (1 ou mais)."); return; }
-    if (amt > have) { alert(`Dracmas insuficientes: esta ficha tem ${have}.`); return; }
+    if (!Number.isFinite(amt) || amt < 1) { showAlert("Informe quantas dracmas enviar (1 ou mais)."); return; }
+    if (amt > have) { showAlert(`Dracmas insuficientes: esta ficha tem ${have}.`); return; }
     const target = ctx.characters().find((c) => c.id === toSel.value);
     if (!target) return;
-    if (!confirm(`Enviar ${amt} dracma${amt > 1 ? "s" : ""} de ${character.fullName} para ${target.fullName}?`)) return;
+    if (!await showConfirm(`Enviar ${amt} dracma${amt > 1 ? "s" : ""} de ${character.fullName} para ${target.fullName}?`)) return;
     send.disabled = true;
     try {
       await ctx.api.transferDrachmas(ctx.campaign().id, character.id, target.id, amt);
@@ -507,7 +571,7 @@ export function bindCard(card, character){
       amtEl.value = "";
     } catch (e) {
       console.error(e);
-      alert(e && e.message === "NO_DRACHMAS" ? "Dracmas insuficientes para enviar." : ctx.describeError(e, "não foi possível enviar as dracmas."));
+      showAlert(e && e.message === "NO_DRACHMAS" ? "Dracmas insuficientes para enviar." : ctx.describeError(e, "não foi possível enviar as dracmas."));
     } finally { send.disabled = false; }
   });
   const set = card.querySelector("[data-drachma-set]");
@@ -587,10 +651,10 @@ export async function openAction(character, kind, entryId, actId){
   if (!r) return;
   const { entry, act } = r;
   if (act.pull) { openMagnet(character, kind, entry, act); return; }
-  if (r.item && r.item.broken) { alert("Este item quebrou e não pode mais ser usado."); return; }
-  if (r.item && r.item.atk && r.item.atk.ammo != null && r.item.atk.ammo <= 0) { alert("Sem munição: peça ao narrador para repor."); return; }
-  if (r.item && r.item.mg && r.item.mg.charges != null && r.item.mg.charges <= 0) { alert("As cargas acabaram e o item quebrou."); return; }
-  if (!await checkActionAllowed(character)) return;
+  if (r.item && r.item.broken) { showAlert("Este item quebrou e não pode mais ser usado."); return; }
+  if (r.item && r.item.atk && r.item.atk.ammo != null && r.item.atk.ammo <= 0) { showAlert("Sem munição: peça ao narrador para repor."); return; }
+  if (r.item && r.item.mg && r.item.mg.charges != null && r.item.mg.charges <= 0) { showAlert("As cargas acabaram e o item quebrou."); return; }
+  if (!await checkActionAllowed(character, false, { kind, entry, act })) return;
   const chars = ctx.characters();
   const mons = monstersNow().filter((m) => m.id !== character.id);
   const all = [...chars, ...mons];
@@ -633,7 +697,7 @@ export async function openAction(character, kind, entryId, actId){
     return `<div class="pz-picker"><span class="modal-label">${label} <small>(até ${max})</small></span><div class="pz-pick-list" data-max="${max}" data-name="${name}">${rows || `<em>ninguém disponível</em>`}</div></div>`;
   };
   const corpses = act.needDefeated ? EN.drainTargets(allTargets(), character.id) : [];
-  if (act.needDefeated && !corpses.length) { alert("Nenhuma criatura derrotada por perto: o Bidente só absorve energia vital de quem caiu depois de você tê-la ferido."); return; }
+  if (act.needDefeated && !corpses.length) { showAlert("Nenhuma criatura derrotada por perto: o Bidente só absorve energia vital de quem caiu depois de você tê-la ferido."); return; }
   const corpseHtml = act.needDefeated ? `<div class="pz-picker"><span class="modal-label">criatura derrotada <small>(escolha uma)</small></span><div class="pz-pick-list" data-max="1" data-name="corpse">${corpses.map((c) => `<label class="pz-pick"><input type="checkbox" data-pick="corpse" value="${c.id}" ${corpses.length === 1 ? "checked" : ""}> <span>${c.isMonster ? `${esc(c.ico || "👹")} ` : ""}${esc(c.fullName)}</span></label>`).join("")}</div></div>` : "";
   const showDc = !!act.t && !autoDodge;
   const html = `
@@ -733,7 +797,7 @@ function openMagnet(holder, kind, entry, act){
       const now = fresh(h);
       if (!EN.cdState(now, entry, act).ready) { err.textContent = "Magnetismo ainda em recarga."; return; }
       if (nrg > NRG.energyNow(now, Date.now())) { err.textContent = "Energia Divina insuficiente."; return; }
-      if (!await checkActionAllowed(h, true)) { go.disabled = false; return; }
+      if (!await checkActionAllowed(h, true, { kind, entry, act })) { go.disabled = false; return; }
       const total = 1 + Math.floor(Math.random() * 6) + EN.effAttr(h, "intelecto", Date.now());
       await mutateT(h, (d) => ({ cds: EN.startCd(d.cds, entry, act, Date.now()), energy: NRG.spendEnergy(d, nrg, Date.now()) }));
       let taken = null;
@@ -761,7 +825,7 @@ function openMagnet(holder, kind, entry, act){
 
 function openKitRepair(holder, presetItemId){
   const h = fresh(holder);
-  if (!findKit(migrateNarrativeItems(h.items) || h.items)) { alert("O kit de ferramentas está esgotado."); return; }
+  if (!findKit(migrateNarrativeItems(h.items) || h.items)) { showAlert("O kit de ferramentas está esgotado."); return; }
   const chars = ctx.characters().filter((c) => !c.isMonster && (c.damage || 0) < maxDamageOf(c));
   const pieces = chars.flatMap((c) => (c.items || []).filter(repairable).map((it) => ({ c, it })));
   const kit = findKit(migrateNarrativeItems(h.items) || h.items);
@@ -838,7 +902,7 @@ function openKitRepair(holder, presetItemId){
 
 // ---------- execução: rola, entrega e registra ----------
 async function execute({ character, kind, entry, act, foes, allies, dcKey, opts, corpse }){
-  if (!await checkActionAllowed(character, true)) return `<div class="pz-line fail">A ação foi interrompida antes de ser executada.</div>`;
+  if (!await checkActionAllowed(character, true, { kind, entry, act })) return `<div class="pz-line fail">A ação foi interrompida antes de ser executada.</div>`;
   const cid = ctx.campaign().id;
   const now = Date.now();
   const campaign = ctx.campaign();
@@ -1221,7 +1285,7 @@ export async function douseFire(character, fxId){
   const ch = fresh(character), now = Date.now();
   const f = EN.liveFx(ch, now).find((x) => x.id === fxId);
   if (!f || !f.burn || f.tried || dousing.has(fxId)) return;
-  if (EN.actionBlockers(ch, now).length) { alert("Esta ficha não pode agir agora, então não dá para tentar apagar o fogo."); return; }
+  if (EN.actionBlockers(ch, now).length) { showAlert("⛔ Esta ficha está impedida de agir, então não dá para tentar apagar o fogo.\n\nNada foi gasto. Esta tentativa não conta como ação desperdiçada: o bloqueio continua.", { title: "/bin/acao_bloqueada" }); return; }
   dousing.add(fxId);
   try {
     const camp = ctx.campaign();

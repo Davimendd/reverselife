@@ -1,3 +1,4 @@
+import { showAlert, showConfirm } from "./dialogs.js";
 import { applyAura } from "./fx-aura.js";
 import { isConfigured, getDb, getFirestoreFns } from "./firebase-core.js";
 import { getCurrentHandle, getCurrentUid, ensureHandle } from "./identity.js";
@@ -1196,7 +1197,7 @@ if (notifyBtn) {
     if (!("Notification" in window)) return;
 
     if (Notification.permission === "denied") {
-      alert("As notificações foram bloqueadas para este site. Para reativar, libere manualmente nas configurações de notificação do seu navegador.");
+      showAlert("As notificações foram bloqueadas para este site. Para reativar, libere manualmente nas configurações de notificação do seu navegador.");
       return;
     }
 
@@ -1222,11 +1223,11 @@ if (notifyBtn) {
 if (notifyTestBtn) {
   notifyTestBtn.addEventListener("click", async () => {
     if (!("Notification" in window)) {
-      alert("Este navegador não suporta notificações (comum no Safari do iPhone/iPad fora do app instalado).");
+      showAlert("Este navegador não suporta notificações (comum no Safari do iPhone/iPad fora do app instalado).");
       return;
     }
     if (Notification.permission !== "granted") {
-      alert("Ative as notificações primeiro, clicando no sino.");
+      showAlert("Ative as notificações primeiro, clicando no sino.");
       return;
     }
     const ok = await showAppNotification("🧪 Teste — Reverse Life", {
@@ -1234,7 +1235,7 @@ if (notifyTestBtn) {
       icon: "icons/icon-192.png"
     });
     if (!ok) {
-      alert("Erro ao tentar mostrar a notificação de teste — veja o console (F12) para detalhes.");
+      showAlert("Erro ao tentar mostrar a notificação de teste — veja o console (F12) para detalhes.");
     }
   });
 }
@@ -1912,7 +1913,7 @@ function renderNarratorsPanel(campaign){
   narratorsEl.querySelectorAll("[data-narr-del]").forEach((b) => b.addEventListener("click", async () => {
     const uid = b.dataset.narrDel;
     const who = co.find((n) => n.uid === uid);
-    if (!who || !confirm(`Remover o cargo de narrador de ${who.handle}?`)) return;
+    if (!who || !await showConfirm(`Remover o cargo de narrador de ${who.handle}?`)) return;
     try {
       await campaignsAPI.patchCampaign(campaign.id, { narratorUids: (campaign.narratorUids || []).filter((u) => u !== uid), coNarrators: co.filter((n) => n.uid !== uid) });
       logEvent("🎙️", `<b>${escapeHtml(getCurrentHandle())}</b> removeu o cargo de narrador de <b>${escapeHtml(who.handle)}</b>.`);
@@ -1920,7 +1921,7 @@ function renderNarratorsPanel(campaign){
   }));
   const leave = document.getElementById("narrLeave");
   if (leave) leave.addEventListener("click", async () => {
-    if (!confirm("Deixar de ser narrador desta campanha? Só o dono poderá nomear você de novo.")) return;
+    if (!await showConfirm("Deixar de ser narrador desta campanha? Só o dono poderá nomear você de novo.")) return;
     try {
       await campaignsAPI.patchCampaign(campaign.id, { narratorUids: (campaign.narratorUids || []).filter((u) => u !== me), coNarrators: co.filter((n) => n.uid !== me) });
       logEvent("🎙️", `<b>${escapeHtml(getCurrentHandle())}</b> deixou o cargo de narrador.`);
@@ -3960,12 +3961,12 @@ function renderRulesPanel(campaign){
       if (key === "bleeding") { patch.bleedingEnabled = !bleedOn; label = "sangramento"; if (!patch.bleedingEnabled && !sanityOn) patch.herbsEnabled = false; }
       if (key === "herbs") { patch.herbsEnabled = !herbsOn; label = "ervas"; }
       if (key === "percy") {
-        if (!percyRule && !confirm("Ativar o sistema Percy Jackson?\n\nIsso muda TODAS as fichas da campanha: ponto forte/fraco viram personalidade, cada semideus passa a ter parente divino, poderes, presente divino, soco e dracmas, e alimento/bebida saem do inventário.\n\nFichas já existentes precisam que o dono escolha o parente divino (botão ✎ na ficha).")) return;
+        if (!percyRule && !await showConfirm("Ativar o sistema Percy Jackson?\n\nIsso muda TODAS as fichas da campanha: ponto forte/fraco viram personalidade, cada semideus passa a ter parente divino, poderes, presente divino, soco e dracmas, e alimento/bebida saem do inventário.\n\nFichas já existentes precisam que o dono escolha o parente divino (botão ✎ na ficha).")) return;
         patch.percyEnabled = !percyRule; label = "Percy Jackson (semideuses)";
         if (patch.percyEnabled) patch.hungerGamesEnabled = false;
       }
       if (key === "hunger_games") {
-        if (!hgRule && !confirm("Ativar o sistema Jogos Vorazes?\n\nIsso muda TODAS as fichas da campanha: cada tributo passa a ter Distrito (máx. 3 por distrito) e passiva, a Cornucópia e a arena ganham painel próprio, o bestiário vira Ameaças e a campanha liga fome/sede, sanidade, sangramento e ervas.\n\nFichas já existentes precisam que o dono escolha o distrito (botão ✎ na ficha). O sistema Percy Jackson será desligado.")) return;
+        if (!hgRule && !await showConfirm("Ativar o sistema Jogos Vorazes?\n\nIsso muda TODAS as fichas da campanha: cada tributo passa a ter Distrito (máx. 3 por distrito) e passiva, a Cornucópia e a arena ganham painel próprio, o bestiário vira Ameaças e a campanha liga fome/sede, sanidade, sangramento e ervas.\n\nFichas já existentes precisam que o dono escolha o distrito (botão ✎ na ficha). O sistema Percy Jackson será desligado.")) return;
         patch.hungerGamesEnabled = !hgRule; label = "Jogos Vorazes";
         if (patch.hungerGamesEnabled) Object.assign(patch, { percyEnabled: false, hungerThirstEnabled: true, sanityEnabled: true, bleedingEnabled: true, herbsEnabled: true });
       }

@@ -5,6 +5,7 @@
 // banquete da Última Ceia. Reivindicar um item exige colar um texto de cena (mín. 10 letras).
 // ============================================================
 
+import { showConfirm } from "./dialogs.js";
 import { D20_TESTS, maxDamageOf, carryCapacity, itemsCarried } from "./rules.js";
 import { REGIONS, REGION_BY_ID, CORNUCOPIA, regionLabel, WEAPONS, SUPPLIES, SPONSOR_POOL, THREAT_BY_ID, DISTRICT_BY_N } from "./hunger-data.js";
 import { ARENA_EVENTS, EVENT_BY_ID, PLANTS, ZONES, buildBanquet, poisonResult, rollPoison, goodDishResult, BANQUET_BY_ID, BANQUET_BY_NAME } from "./hunger-events.js";
@@ -588,7 +589,7 @@ function bind(host){
   const q = (s) => host.querySelector(s);
   const reset = q("[data-hg-reset]");
   if (reset) reset.addEventListener("click", async () => {
-    if (!confirm("Resetar a Cornucópia?\n\nO estoque volta ao início da edição (todas as armas e suprimentos disponíveis de novo). As fichas dos jogadores não são alteradas.")) return;
+    if (!await showConfirm("Resetar a Cornucópia?\n\nO estoque volta ao início da edição (todas as armas e suprimentos disponíveis de novo). As fichas dos jogadores não são alteradas.")) return;
     try { await ctx.api.seedCornucopia(cid(), HE.initialStock()); ctx.log("🏺", `<b>${esc(ctx.handle())}</b> resetou a <b>Cornucópia</b>: um novo estoque de armas e suprimentos está disponível.`); } catch (e) { err(errMsg(e)); }
   });
   const add = q("[data-hg-locadd]");
@@ -678,7 +679,7 @@ async function removeBanquet(){
   const dishes = data.drops.filter((d) => d.kind === "dish");
   if (!dishes.length) return;
   const left = dishes.reduce((a, d) => a + Math.max(0, d.qty), 0);
-  if (!confirm(`Remover o banquete da Última Ceia?\n\n${left ? `Ainda há ${left} porções que ninguém comeu: elas somem para todos.` : "Todas as porções já foram servidas."}\nOs efeitos já aplicados nas fichas continuam, e os antídotos escondidos não são afetados.`)) return;
+  if (!await showConfirm(`Remover o banquete da Última Ceia?\n\n${left ? `Ainda há ${left} porções que ninguém comeu: elas somem para todos.` : "Todas as porções já foram servidas."}\nOs efeitos já aplicados nas fichas continuam, e os antídotos escondidos não são afetados.`)) return;
   try {
     for (const d of dishes) await ctx.api.deleteDrop(cid(), d.id);
     ctx.log("🧹", `<b>${esc(ctx.handle())}</b> mandou recolher o <b>banquete</b>: a mesa foi levada pelos Idealizadores.`);
@@ -999,7 +1000,7 @@ async function startEvent(type, region, minutes){
 
 async function endEvent(evId){
   const rec = eventsOf().find((e) => e.id === evId);
-  if (!rec || !confirm(`Encerrar este evento?\n\nOs efeitos e as etapas agendadas deste evento serão removidos de todas as fichas.`)) return;
+  if (!rec || !await showConfirm(`Encerrar este evento?\n\nOs efeitos e as etapas agendadas deste evento serão removidos de todas as fichas.`)) return;
   try {
     await ctx.api.patchCampaign(cid(), { arenaEvents: eventsOf().map((e) => (e.id === evId ? { ...e, endedAt: Date.now() } : e)) });
     for (const c of ctx.characters()) {

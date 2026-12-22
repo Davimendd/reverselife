@@ -16,6 +16,7 @@ Site de apoio a mesas de RPG de terror: campanhas com fichas de personagem, inve
 - `sound.js` — efeitos sonoros sintetizados (sem arquivos de áudio)
 - `app.js` — lógica do dado, animação e feed em tempo real
 - `campaigns.js` — lógica de campanhas, personagens, dano, ferimentos, inventário e fome/sede
+- `dialogs.js` — avisos e confirmações do próprio site (use `showAlert` / `showConfirm`, nunca `alert()` / `confirm()`)
 - `icons.js` — ícones SVG de traço usados na ficha
 - `olympus-data.js`, `percy-engine.js`, `percy.js` — sistema Percy Jackson (dados dos deuses, regras e interface)
 - `guides.js`, `guides.css` — aba de Guias com trilha do Acampamento, tutorial interativo, arena de treino, comparação, glossário, filtros por estilo e favoritos locais

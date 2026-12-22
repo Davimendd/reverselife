@@ -7,11 +7,11 @@
 // rolagens em tempo real ou dados das campanhas.
 //
 // Ao publicar uma nova versão do site, aumente o número em
-// CACHE_NAME (ex: "reverse-life-v83") pra forçar os navegadores
+// CACHE_NAME (ex: "reverse-life-v84") pra forçar os navegadores
 // a buscarem os arquivos atualizados em vez de usar o cache antigo.
 // ============================================================
 
-const CACHE_NAME = "reverse-life-v83";
+const CACHE_NAME = "reverse-life-v84";
 const FONT_CACHE = "reverse-life-fonts";      // fontes do Google: ficam guardadas para o app abrir bonito offline
 
 const APP_SHELL = [
@@ -44,6 +44,7 @@ const APP_SHELL = [
   "./olympus-lines.js",
   "./percy-engine.js",
   "./percy.js",
+  "./dialogs.js",
   "./percy-items.js",
   "./divine-missions.js",
   "./percy-fx.js",
