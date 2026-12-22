@@ -34,6 +34,18 @@ export function kindsOf(f){
   return [f.bad ? "fraco" : "bencao"];
 }
 
+// filetes: [posição %, largura px, comprimento px, duração s, atraso s]
+const DRIPS = [[3,6,74,5.2,0],[11,3,38,4.1,1.7],[27,4,22,6,3.1],[52,3,16,5.5,.8],[71,4,28,4.6,2.4],[88,3,52,5.8,.3],[95,7,96,4.8,2]];
+function bleed(box){
+  DRIPS.forEach(([x, w, h, t, d]) => {
+    const drip = document.createElement("i"), drop = document.createElement("b");
+    drip.className = "drip"; drop.className = "drop";
+    const vars = `--x:${x}%;--w:${w}px;--h:${h}px;--t:${t}s;--d:-${d}s`;
+    drip.style.cssText = drop.style.cssText = vars;
+    box.append(drip, drop);
+  });
+}
+
 export function applyAura(card, entity, state = {}, now = Date.now()){
   if (!card || !entity || state.dead) return;
   const found = new Map();
@@ -45,12 +57,15 @@ export function applyAura(card, entity, state = {}, now = Date.now()){
     .forEach((f) => kindsOf(f).forEach((k) => add(k, f.l)));
   if (!found.size) return;
   // os genéricos ficam por último para não tomar o lugar das animações específicas
-  const rank = (k) => (k === "fraco" || k === "bencao" ? 1 : 0);
+  const rank = (k) => (k === "sangue" ? -1 : k === "fraco" || k === "bencao" ? 1 : 0);
   const kinds = [...found.keys()].sort((a, b) => rank(a) - rank(b));
   const el = (cls) => { const d = document.createElement("div"); d.className = cls; return d; };
   const layer = el("aura-layer");
   layer.setAttribute("aria-hidden", "true");
-  kinds.slice(0, 3).forEach((k) => layer.appendChild(el(`aura a-${k}`)));
+  kinds.slice(0, 3).forEach((k) => {
+    const a = layer.appendChild(el(`aura a-${k}`));
+    if (k === "sangue") bleed(a);
+  });
   const strip = el("aura-strip");
   kinds.forEach((k) => {
     const b = el(`aura-badge a-${k}`), n = found.get(k).length;

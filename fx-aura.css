@@ -8,6 +8,7 @@
 .a-pedra{--a:#a39b8f}.a-preso{--a:#b58a4c}.a-medo{--a:#8d5cff}.a-sono{--a:#6f7fd8}.a-mente{--a:#ff5ca8}.a-caido{--a:#e0b35a}
 .a-maldito{--a:#4fd1b5}.a-perigo{--a:#ff2d2d}.a-cura{--a:#3ee58f}.a-escudo{--a:#6fb6ff}.a-imagem{--a:#c9d4ff}.a-vulneravel{--a:#ff4d6d}
 .a-insano{--a:#c13cff}.a-infectado{--a:#b4c41e}.a-bencao{--a:#f2c14e}.a-fraco{--a:#9b5560}
+.aura-badge.a-sangue{background:linear-gradient(#c4101f,#5c0008);animation:au-heart 1.3s infinite}
 
 /* partículas que sobem ou caem */
 .a-fogo::after,.a-veneno::after,.a-cura::after,.a-bencao::after,.a-infectado::after{background:radial-gradient(circle,var(--a) 2px,transparent 4px) 0 0/23px 48px,radial-gradient(circle,var(--a) 1px,transparent 3px) 11px 17px/31px 48px;animation:au-up 2.4s linear infinite;opacity:.6}
@@ -16,8 +17,29 @@
 .a-gelo::after,.a-sono::after,.a-agua::after{background:radial-gradient(circle,var(--a) 1.5px,transparent 3px) 0 0/19px 48px,radial-gradient(circle,#fff 1px,transparent 2px) 9px 23px/29px 48px;animation:au-down 3s linear infinite;opacity:.6}
 .a-agua{background:linear-gradient(0deg,#1763c955,transparent 60%)}.a-agua::after{animation-duration:1.3s}
 .a-gelo{background:linear-gradient(135deg,#bfeaff45,transparent 30%,transparent 70%,#bfeaff45)}
-.a-sangue::after{background:linear-gradient(var(--a),var(--a)) 4px 0/2px 48px no-repeat,repeating-linear-gradient(90deg,transparent 0 17px,var(--a) 17px 19px,transparent 19px 41px);-webkit-mask:repeating-linear-gradient(transparent 0,#000 40px,transparent 48px);mask:repeating-linear-gradient(transparent 0,#000 40px,transparent 48px);animation:au-down 2.6s linear infinite;opacity:.4}
-.a-sangue{background:linear-gradient(180deg,#a0001860,transparent 25%)}
+/* sangramento: borda encharcada, filetes, gotas, respingos, poça e batimento */
+.a-sangue{box-shadow:inset 0 0 0 2px #a80016,inset 0 0 34px -4px #c4001a;animation:au-heart 1.3s infinite;
+  background:
+    radial-gradient(circle at 96% 62%,#8c0010cc 0 5px,transparent 6px),radial-gradient(circle at 92% 70%,#8c0010aa 0 2px,transparent 3px),
+    radial-gradient(circle at 98% 76%,#8c0010aa 0 3px,transparent 4px),radial-gradient(circle at 3% 82%,#8c0010bb 0 4px,transparent 5px),
+    radial-gradient(circle at 6% 74%,#8c001099 0 2px,transparent 3px),
+    radial-gradient(ellipse 60% 26px at 30% 100%,#90001299,transparent 75%),radial-gradient(ellipse 45% 18px at 78% 100%,#900012aa,transparent 75%),
+    linear-gradient(180deg,#8a0012aa,transparent 26px)}
+/* barra grossa no topo com escorridos irregulares */
+.a-sangue::after{inset:0 0 auto;height:15px;opacity:1;-webkit-mask:none;mask:none;
+  background:linear-gradient(#b00018,#80000f) top/100% 5px no-repeat,
+    radial-gradient(ellipse 7px 9px at 50% 0,#90001a 96%,transparent) 0 3px/29px 12px repeat-x,
+    radial-gradient(ellipse 11px 6px at 50% 0,#90001a 96%,transparent) 13px 3px/47px 12px repeat-x}
+.drip,.drop{position:absolute;left:var(--x);width:var(--w);animation:var(--t) var(--d) infinite}
+.drip{top:3px;height:var(--h);border-radius:0 0 9px 9px;transform-origin:top;animation-name:au-run;animation-timing-function:ease-out;
+  background:linear-gradient(90deg,#60000a,#c4101f 45%,#70000c)}
+.drip::after{content:"";position:absolute;left:-1.5px;right:-1.5px;bottom:-2px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff5a66,#a00014 45%,#60000a)}
+.drop{top:0;margin-top:var(--h);height:calc(var(--w) * 1.7);border-radius:50% 50% 50% 50%/70% 70% 35% 35%;background:#b50a1a;opacity:0;animation-name:au-drop;animation-timing-function:cubic-bezier(.6,0,1,1)}
+.has-aura.aura-main-sangue{animation:au-glow 1.3s infinite}
+@keyframes au-run{0%{transform:scaleY(.15);opacity:0}8%{opacity:1}60%,85%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1);opacity:0}}
+@keyframes au-drop{0%,55%{top:0;opacity:0}58%{opacity:1}95%{opacity:1}100%{top:calc(100% - var(--h) - 8px);opacity:0}}
+@keyframes au-heart{0%,28%,100%{filter:brightness(1)}8%{filter:brightness(1.55)}18%{filter:brightness(1.3)}}
+@keyframes au-glow{0%,28%,100%{box-shadow:0 0 0 0 #c4001a00}8%{box-shadow:0 0 18px 1px #c4001a99}18%{box-shadow:0 0 12px 0 #c4001a66}}
 
 /* texturas */
 .a-preso::after{background:repeating-linear-gradient(45deg,transparent 0 14px,var(--a) 14px 17px),repeating-linear-gradient(-45deg,transparent 0 14px,var(--a) 14px 17px);opacity:.45}
@@ -40,4 +62,4 @@
 @keyframes au-beat{50%{opacity:.35}}
 @keyframes au-zap{0%,12%,18%{filter:brightness(1);opacity:.5}8%,14%{filter:brightness(1.8);opacity:1;background:#ffe44d30}}
 @keyframes au-ghost{50%{box-shadow:inset 14px 0 18px -8px var(--a),inset -14px 0 18px -8px var(--a)}}
-@media (prefers-reduced-motion:reduce){.aura,.aura::after{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.aura,.aura::after,.drip,.drop,.aura-badge,.has-aura{animation:none!important}}
