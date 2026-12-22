@@ -151,7 +151,9 @@ export function makeFx(def, src, now = Date.now()){
   if (def.blockAction) f.blockAction = true;
   for (const k of ["adv", "dis", "retaliate", "rdt", "reflect", "only", "dodge", "breakOnAttack"]) if (def[k]) f[k] = def[k];
   if (def.bad) f.bad = 1;
-  if (def.look) f.look = def.look;              // aparência própria do efeito na ficha
+  if (def.look) f.look = def.look;
+  if (def.noHarm) f.noHarm = true;              // não ataca quem encantou
+  if (def.noAttack) f.noAttack = true;          // não ataca ninguém              // aparência própria do efeito na ficha
   return f;
 }
 

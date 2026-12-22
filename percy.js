@@ -853,6 +853,12 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   }
   const nrg = isPercy(campaign) && !character.isMonster ? NRG.energyCost(kind, entry, act, (character.items || []).find((i) => `item:${i.id}` === entry.id)) : 0;
   if (nrg > NRG.energyNow(character, now)) return `<div class="pz-line fail">⚡ Energia Divina insuficiente: precisa de ${nrg}.</div>`;
+  if (act.foe) {
+    const mine = EN.liveFx(character, now);
+    if (mine.some((f) => f.noAttack)) return `<div class="pz-line fail">💘 ${esc(character.fullName)} está em euforia e não consegue atacar nem usar habilidades ofensivas.</div>`;
+    const loved = foes.find((t) => mine.some((f) => f.charm === t.id));
+    if (loved) return `<div class="pz-line fail">💘 ${esc(character.fullName)} está fascinado e não consegue atacar ${esc(loved.fullName)}. Escolha outro alvo.</div>`;
+  }
   if (act.needDefeated) {
     const ok = corpse && EN.drainTargets([fresh(corpse)], character.id).length;
     if (!ok) return `<div class="pz-line fail">Não há mais energia vital a absorver desta criatura.</div>`;
@@ -863,6 +869,20 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   const actualFoes = selfAttack ? [character] : foes;
   const plan = EN.planAction({ caster: character, foes: actualFoes, allies, entry, act, dcKey, opts, disadv: character.isMonster ? false : ctx.disadv(character), now, sanityOn: !!campaign.sanityEnabled, autoDefense: isPercy(campaign) });
   const who = `<b>${esc(character.fullName)}</b>`;
+
+  plan.targets.forEach((t) => (t.fx || []).forEach((f) => {
+    if (!f.noHarm) return;
+    f.charm = character.id;
+    f.l = `💘 Fascinado por ${character.fullName} (não pode atacar)`;
+  }));
+  if (act.dmg) {
+    const breaks = (x) => x.noAttack || x.charm === character.id;
+    for (const t of actualFoes) {
+      if (!(fresh(t).fx || []).some(breaks)) continue;
+      try { await mutateT(t, (d) => ({ fx: (d.fx || []).filter((x) => !breaks(x)) })); }
+      catch (err) { console.warn("encanto não removido", err); }
+    }
+  }
 
   // dado 3D do teste do conjurador (ataque ou poder): rola e fecha antes dos efeitos de tela
   if (plan.test && Array.isArray(plan.test.rolls)) {
