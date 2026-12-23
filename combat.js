@@ -27,6 +27,15 @@ function state(ch){
   return s;
 }
 
+// Só é ataque o que mira ou causa algo em inimigos; reforço e cura gastam uma ação de item.
+export const isHostile = (act, foes) => !!(act.foe || act.dmg || act.melee || act.ranged || act.rs || act.summon || foes?.length);
+export function costBadge(entry){
+  if (!on()) return "";
+  const n = (entry.acts || []).filter((a) => isHostile(a)).length;
+  const [cls, text] = !n ? ["buff", "🎒 gasta ação de item"] : n === entry.acts.length ? ["atk", "⚔️ gasta o ataque"] : ["mix", "⚔️ ou 🎒 conforme a opção"];
+  return `<span class="cb-cost ${cls}">${text}</span>`;
+}
+
 // Confere o limite e já registra a ação. type: "atk", "item" ou nada (só confere).
 export function useSlot(ch, type){
   if (!ctx || !on() || !ch || ch.isMonster) return true;
@@ -105,7 +114,7 @@ function card({ ch, s, out: o }, narr, t){
       <span class="cb-tag">${o ? "fora do combate" : frozen ? "aguardando a vez" : s.tag[1]}</span>
       ${s.lost && s.why ? `<small>${esc(s.why)}</small>` : ""}
       <div class="cb-hp" title="dano: ${hurt}% do limite"><i style="width:${100 - hurt}%" class="${hurt >= 75 ? "low" : hurt >= 50 ? "mid" : ""}"></i></div></div>
-    ${o || s.dead ? "" : `<div class="cb-slots">${slot(SWORD, s.atk, "ataque")}${items.map((u) => slot(BAG, u, "item")).join("")}</div>`}
+    ${o || s.dead ? "" : `<div class="cb-slots">${slot(SWORD, s.atk, "ataque")}${items.map((u) => slot(BAG, u, "item/reforço")).join("")}</div>`}
     ${narr ? `<button class="cb-out" data-cb="out" data-id="${esc(ch.id)}" title="${o ? "incluir no combate" : "tirar do combate"}">${o ? "＋" : "✕"}</button>` : ""}
   </article>`;
 }
@@ -126,6 +135,8 @@ function announce(){
   document.body.append(el);
   setTimeout(() => el.remove(), 1600);
 }
+
+let rulesOpen = false;
 
 export function renderCombat(){
   const view = $("campaignDetailView"), pane = $("cbPane");
@@ -150,9 +161,12 @@ export function renderCombat(){
       <div class="cb-side p">${SHIELD}<b>Jogadores</b><small>${live.length} em combate</small></div>
       <div class="cb-round"><small>rodada</small><b>${c.round}</b></div>
       <div class="cb-side t">${SKULL}<b>Ameaças</b><small>${t ? "agindo agora" : "aguardando"}</small></div>
-      <p>${t ? (narr ? "As fichas estão travadas. Aja e depois devolva a vez." : "Suas ações voltam quando a vez retornar.") : "Cada ficha: 1 ataque e 1 item, ou 2 itens sem atacar."}</p>
+      <p>${t ? (narr ? "As fichas estão travadas. Aja e depois devolva a vez." : "Suas ações voltam quando a vez retornar.") : "Cada ficha: 1 ataque e 1 item, ou 2 itens sem atacar. Poderes de reforço ou cura contam como item."}</p>
       ${narr ? `<div class="cb-cmd"><button class="cb-main" data-cb="turn">${t ? "Devolver aos jogadores" : "Passar para as ameaças"}</button><button class="cb-ghost" data-cb="stop">Encerrar combate</button></div>` : ""}
     </div>
+    <details class="cb-rules"${rulesOpen ? " open" : ""}><summary>O que gasta cada ação?</summary>
+      <p><b>⚔️ Ataque (1 por rodada):</b> soco, armas e todo poder, presente ou item que atinge, causa efeito em ameaças ou convoca quem ataca.</p>
+      <p><b>🎒 Item (até 2 sem atacar):</b> itens comuns e também poderes e presentes que só reforçam ou curam, na própria ficha ou em aliados.</p></details>
     ${t || !live.length ? "" : `<div class="cb-track" title="${done} de ${live.length} concluíram">${live.map((r) => `<i class="${r.s.tag[0]}" title="${esc(r.ch.fullName)}: ${r.s.tag[1]}"></i>`).join("")}</div>
     <p class="cb-summary">${done === live.length ? "Todos concluíram. A rodada pode passar para as ameaças." : `${done} de ${live.length} concluíram`}</p>`}
     ${t ? section("Jogadores em espera", rows.filter((r) => !r.out)) : GROUPS.map(([title, tags]) => section(title, rows.filter((r) => !r.out && tags.includes(r.s.tag[0])))).join("")}
@@ -187,6 +201,7 @@ export function initCombat(c){
   ctx = c;
   ["click", "change"].forEach((type) => document.addEventListener(type, guard, true));
   $("cbTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; renderCombat(); } });
+  $("cbPane").addEventListener("toggle", (e) => { if (e.target.matches(".cb-rules")) rulesOpen = e.target.open; }, true);
   $("cbPane").addEventListener("click", (e) => { const b = e.target.closest("[data-cb]"); if (b) command(b.dataset.cb, b.dataset.id); });
 }
 export function resetCombatTab(){ tab = "chars"; }

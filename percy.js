@@ -1,4 +1,4 @@
-import { useSlot } from "./combat.js";
+import { useSlot, isHostile, costBadge } from "./combat.js";
 // ============================================================
 // REVERSE LIFE — sistema Percy Jackson (interface e integração)
 // Seções da ficha, modal de uso de poderes/armas, entrega de dano e efeitos
@@ -148,7 +148,7 @@ function entryCard(character, kind, entry, writable, now, god){
   return `<article class="pz-card kind-${kind} ${anyReady ? "is-ready" : "is-spent"}">
     <span class="pz-mark" aria-hidden="true">${god.ico}</span>
     ${relic}
-    <header><b class="pz-name">${esc(entry.n)}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span></header>
+    <header><b class="pz-name">${esc(entry.n)}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span>${costBadge(entry)}</header>
     <span class="pz-tags">${esc(entry.tags)}</span>
     <p class="pz-desc">${esc(entry.d)}</p>
     <details class="pz-fx"><summary>ver efeitos</summary><ul>${entry.fx.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>
@@ -905,7 +905,7 @@ function openKitRepair(holder, presetItemId){
 
 // ---------- execução: rola, entrega e registra ----------
 async function execute({ character, kind, entry, act, foes, allies, dcKey, opts, corpse }){
-  if (!await checkActionAllowed(character, true, { kind, entry, act }) || !useSlot(character, kind === "item" && !(act.dmg || act.melee || act.ranged || foes?.length) ? "item" : "atk")) return `<div class="pz-line fail">A ação foi interrompida antes de ser executada.</div>`;
+  if (!await checkActionAllowed(character, true, { kind, entry, act }) || !useSlot(character, kind !== "punch" && !isHostile(act, foes) ? "item" : "atk")) return `<div class="pz-line fail">A ação foi interrompida antes de ser executada.</div>`;
   const cid = ctx.campaign().id;
   const now = Date.now();
   const campaign = ctx.campaign();

@@ -46,3 +46,5 @@ background:linear-gradient(105deg,rgba(77,184,255,.3),transparent 46%),linear-gr
 @media (prefers-reduced-motion:reduce){.cb-splash,.cb-splash div{animation:none}}
 .cb-strip{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-bottom:2px solid var(--s);color:var(--s)}
 .cb-locked .character-card{filter:grayscale(.8)}
+.cb-rules{margin-top:14px;padding:10px 14px;border:1px solid #333;background:#0b0b0e;color:#ccc}.cb-rules summary{cursor:pointer;color:#fff}
+.cb-cost{display:inline-block;padding:2px 8px;border:1px solid currentColor;font-size:.75rem;color:#ff6b7a}.cb-cost.buff{color:#4cd48a}.cb-cost.mix{color:#f2b84b}
