@@ -4364,6 +4364,7 @@ initCombat({
   log: (icon, text) => logEvent(icon, text),
   isNarrator: () => !!currentCampaign && isCurrentUserCampaignCreator(currentCampaign),
   isMine: (character) => isMineForNotify(character),
+  maxHp: (c) => 100 + maxExtra(c),
   isDead: (c) => (c.damage || 0) >= 100 + maxExtra(c),
   classic: () => !isPercy(currentCampaign) && !isHunger(currentCampaign),
 });

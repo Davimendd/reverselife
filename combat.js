@@ -87,45 +87,76 @@ async function command(cmd, id){
   finally { busy = false; }
 }
 
-const pips = (icon, used, max, label) => `<span class="cb-pips" title="${label}: ${used} de ${max}"><i>${icon}</i>${Array.from({ length: max }, (_, i) => `<b class="${i < used ? "used" : ""}"></b>`).join("")}</span>`;
-const ORDER = { wait: 0, part: 1, lock: 2, done: 3, off: 4 };
+const SWORD = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4l-1 5-9 9-4-4 9-9zM5 13l6 6M3 21l4-4"/></svg>`;
+const BAG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l1.500 13h-15zM9 8V6a3 3 0 016 0v2"/></svg>`;
+const SKULL = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 00-5 14v4h10v-4a8 8 0 00-5-14zM9 11h.010M15 11h.010M11 17v4M14 17v4"/></svg>`;
+const SHIELD = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></svg>`;
+const slot = (icon, used, label) => `<span class="cb-slot ${used ? "used" : ""}" title="${label}: ${used ? "gasto" : "disponível"}">${icon}<small>${label}</small></span>`;
+const GROUPS = [["Ainda podem agir", ["wait", "part"]], ["Bloqueados", ["lock"]], ["Já concluíram", ["done"]], ["Caídos", ["off"]]];
+
+function card({ ch, s, out: o }, narr, t){
+  const name = String(ch.fullName || "?");
+  const max = ctx.maxHp(ch), hurt = Math.min(100, Math.round(((ch.damage || 0) / max) * 100));
+  const frozen = t && !s.dead && !s.lost;
+  const items = s.atk ? [s.items >= 1] : [s.items >= 1, s.items >= 2];
+  return `<article class="cb-card ${o ? "off" : frozen ? "frozen" : s.tag[0]}">
+    <div class="cb-face">${ch.photoUrl ? `<img src="${esc(ch.photoUrl)}" alt="">` : esc(name[0])}</div>
+    <div class="cb-info"><strong>${esc(name)}</strong>
+      <span class="cb-tag">${o ? "fora do combate" : frozen ? "aguardando a vez" : s.tag[1]}</span>
+      ${s.lost && s.why ? `<small>${esc(s.why)}</small>` : ""}
+      <div class="cb-hp" title="dano: ${hurt}% do limite"><i style="width:${100 - hurt}%" class="${hurt >= 75 ? "low" : hurt >= 50 ? "mid" : ""}"></i></div></div>
+    ${o || s.dead ? "" : `<div class="cb-slots">${slot(SWORD, s.atk, "ataque")}${items.map((u) => slot(BAG, u, "item")).join("")}</div>`}
+    ${narr ? `<button class="cb-out" data-cb="out" data-id="${esc(ch.id)}" title="${o ? "incluir no combate" : "tirar do combate"}">${o ? "＋" : "✕"}</button>` : ""}
+  </article>`;
+}
+
+// anúncio em tela cheia quando a vez muda
+let seen = null;
+function announce(){
+  const c = cfg(), id = ctx.campaign().id;
+  const now = on() ? `${id}|${c.id}|${c.round}|${c.turn}` : `${id}|off`;
+  const changed = seen && seen !== now && seen.startsWith(`${id}|`) && on();
+  seen = now;
+  if (!changed) return;
+  document.querySelector(".cb-splash")?.remove();
+  const el = document.createElement("div");
+  el.className = `cb-splash ${threats() ? "threats" : ""}`;
+  el.setAttribute("role", "status");
+  el.innerHTML = `<div>${threats() ? SKULL : SHIELD}<b>${threats() ? "Vez das ameaças" : "Vez dos jogadores"}</b><span>rodada ${c.round}</span></div>`;
+  document.body.append(el);
+  setTimeout(() => el.remove(), 1600);
+}
 
 export function renderCombat(){
   const view = $("campaignDetailView"), pane = $("cbPane");
   if (!ctx?.campaign() || !pane) return;
-  const narr = ctx.isNarrator(), c = cfg();
+  const narr = ctx.isNarrator(), c = cfg(), t = threats();
+  announce();
   view.classList.toggle("cb-on", tab === "combat");
-  view.classList.toggle("cb-locked", threats() && !narr);
+  view.classList.toggle("cb-locked", t && !narr);
   $("cbTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
-  $("cbDot").className = on() ? (threats() ? "red" : "blue") : "";
+  $("cbDot").className = on() ? (t ? "red" : "blue") : "";
   if (!on()) {
-    pane.innerHTML = `<div class="cb-idle"><div class="cb-emblem">⚔️</div><h3>Sem combate no momento</h3>
-      ${narr ? `<p>Ao iniciar, a campanha passa a alternar entre jogadores e ameaças.</p><button class="cb-main" data-cb="start">Iniciar combate</button>` : `<p>O narrador inicia o combate quando a hora chegar.</p>`}</div>`;
+    pane.innerHTML = `<div class="cb-idle"><div class="cb-duel">${SHIELD}<em>×</em>${SKULL}</div><h3>O campo está em silêncio</h3>
+      ${narr ? `<p>Inicie o combate para alternar entre jogadores e ameaças.</p><button class="cb-main" data-cb="start">Iniciar combate</button>` : `<p>O narrador inicia o combate quando a hora chegar.</p>`}</div>`;
     return;
   }
   const rows = ctx.characters().map((ch) => ({ ch, s: state(ch), out: out(ch) }))
-    .sort((a, b) => a.out - b.out || ORDER[a.s.tag[0]] - ORDER[b.s.tag[0]] || String(a.ch.fullName).localeCompare(b.ch.fullName));
+    .sort((a, b) => String(a.ch.fullName).localeCompare(b.ch.fullName));
   const live = rows.filter((r) => !r.out && !r.s.dead);
   const done = live.filter((r) => ["done", "lock"].includes(r.s.tag[0])).length;
-  const t = threats();
-  pane.innerHTML = `<div class="cb-banner ${t ? "threats" : "players"}">
-      <div class="cb-round"><b>${c.round}</b><small>rodada</small></div>
-      <div class="cb-title"><h3>${t ? "Vez das ameaças" : "Vez dos jogadores"}</h3>
-        <p>${t ? (narr ? "As fichas dos jogadores estão travadas. Aja e depois devolva a vez." : "Suas ações estão travadas até a vez voltar.") : "1 ataque + 1 item, ou até 2 itens sem atacar."}</p></div>
+  const section = (title, list) => list.length ? `<h4 class="cb-head">${title}<span>${list.length}</span></h4><div class="cb-grid">${list.map((r) => card(r, narr, t)).join("")}</div>` : "";
+  pane.innerHTML = `<div class="cb-arena ${t ? "threats" : "players"}">
+      <div class="cb-side p">${SHIELD}<b>Jogadores</b><small>${live.length} em combate</small></div>
+      <div class="cb-round"><small>rodada</small><b>${c.round}</b></div>
+      <div class="cb-side t">${SKULL}<b>Ameaças</b><small>${t ? "agindo agora" : "aguardando"}</small></div>
+      <p>${t ? (narr ? "As fichas estão travadas. Aja e depois devolva a vez." : "Suas ações voltam quando a vez retornar.") : "Cada ficha: 1 ataque e 1 item, ou 2 itens sem atacar."}</p>
       ${narr ? `<div class="cb-cmd"><button class="cb-main" data-cb="turn">${t ? "Devolver aos jogadores" : "Passar para as ameaças"}</button><button class="cb-ghost" data-cb="stop">Encerrar combate</button></div>` : ""}
     </div>
-    ${t ? "" : `<div class="cb-progress"><div style="width:${live.length ? (done / live.length) * 100 : 0}%"></div></div>
-    <p class="cb-summary">${done} de ${live.length} fichas concluíram. ${live.filter((r) => r.s.tag[0] === "wait").length} ainda não agiram.</p>`}
-    <div class="cb-grid">${rows.map(({ ch, s, out: o }) => {
-      const img = ch.photoUrl;
-      return `<article class="cb-card ${o ? "off" : t && !s.dead && !s.lost ? "frozen" : s.tag[0]}">
-        <div class="cb-face">${img ? `<img src="${esc(img)}" alt="">` : esc(String(ch.fullName || "?")[0])}</div>
-        <div class="cb-info"><strong>${esc(ch.fullName)}</strong>
-          <span class="cb-tag">${o ? "fora do combate" : t && !s.dead && !s.lost ? "aguardando a vez" : s.tag[1]}</span>
-          ${s.lost && s.why ? `<small>${esc(s.why)}</small>` : ""}
-          <div>${pips("⚔️", s.atk, 1, "ataque")}${pips("🎒", s.items, s.atk ? 1 : 2, "itens")}</div></div>
-        ${narr ? `<button class="cb-ghost cb-out" data-cb="out" data-id="${esc(ch.id)}" title="${o ? "incluir no combate" : "tirar do combate"}">${o ? "＋" : "✕"}</button>` : ""}
-      </article>`; }).join("") || "<p>Nenhuma ficha nesta campanha.</p>"}</div>`;
+    ${t || !live.length ? "" : `<div class="cb-track" title="${done} de ${live.length} concluíram">${live.map((r) => `<i class="${r.s.tag[0]}" title="${esc(r.ch.fullName)}: ${r.s.tag[1]}"></i>`).join("")}</div>
+    <p class="cb-summary">${done === live.length ? "Todos concluíram. A rodada pode passar para as ameaças." : `${done} de ${live.length} concluíram`}</p>`}
+    ${t ? section("Jogadores em espera", rows.filter((r) => !r.out)) : GROUPS.map(([title, tags]) => section(title, rows.filter((r) => !r.out && tags.includes(r.s.tag[0])))).join("")}
+    ${section("Fora do combate", rows.filter((r) => r.out))}`;
 }
 
 // Faixa na própria ficha; no D6/D20 é por ela que se registra o ataque.
