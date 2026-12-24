@@ -5,7 +5,7 @@
 // O narrador controla tudo; os jogadores só veem monstros revelados e podem atacá-los.
 // ============================================================
 
-import { showConfirm } from "./dialogs.js";
+import { showConfirm, showAlert } from "./dialogs.js";
 import { applyAura } from "./fx-aura.js";
 import { ATTRS, maxDamageOf } from "./rules.js";
 import { combatOn, isHunger, fxChips, openAction, douseFire, esc, fmtMs } from "./percy.js";
@@ -14,6 +14,24 @@ import { MONSTER_TEMPLATES, TEMPLATE_BY_ID, TIERS, RESIST_TYPES, DAMAGE_TYPES } 
 import * as EN from "./percy-engine.js";
 
 let ctx = null;
+
+// foto reduzida no navegador e salva no próprio documento (sem Firebase Storage)
+async function toPhoto(file){
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, 720 / Math.max(img.width, img.height));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+  return cv.toDataURL("image/jpeg", 0.72);
+}
+function zoomPhoto(m){
+  const d = document.createElement("dialog");
+  d.className = "mon-zoom";
+  d.innerHTML = `<img src="${esc(m.photoUrl)}" alt=""><b>${esc(m.fullName)}</b>`;
+  d.onclick = () => d.close();
+  d.onclose = () => d.remove();
+  document.body.appendChild(d); d.showModal();
+}
 export function initBestiary(c){ ctx = c; }
 
 const ATTR_OPTS = ATTRS.map((a) => `<option value="${a.key}">${a.label}</option>`).join("");
@@ -36,7 +54,7 @@ function statusWord(m){
   return ["ileso", "ok"];
 }
 
-const FIELDS = ["fullName", "kind", "ico", "attrs", "hpMax", "armor", "attacks", "tier", "color", "desc", "tactics", "actions", "resist", "regen", "regenStop", "enrage", "traits", "tpl", "v"];
+const FIELDS = ["fullName", "kind", "ico", "attrs", "hpMax", "armor", "attacks", "tier", "color", "desc", "tactics", "actions", "resist", "regen", "regenStop", "enrage", "traits", "tpl", "v", "photoUrl", "photoY"];
 const snapshot = (m) => JSON.parse(JSON.stringify(Object.fromEntries(FIELDS.filter((k) => m[k] !== undefined).map((k) => [k, m[k]]))));
 const withIds = (attacks) => (attacks || []).map((a, i) => ({ ...a, id: a.id || `at_${Date.now().toString(36)}${i}` }));
 const tplOf = (m) => (m.tpl && TEMPLATE_BY_ID[m.tpl]) || (!hg() && MONSTER_TEMPLATES.find((t) => t.fullName === m.fullName)) || null;
@@ -102,8 +120,13 @@ function cardHtml(m, narr, now){
     </details>` : "";
   return `<article class="mon-card ${m.summon ? "is-summon" : ""} ${dead ? "is-dead" : ""} ${m.revealed ? "" : "is-hidden"} ${p2 ? "is-enraged" : ""} tier-${m.tier || "none"}" data-mon="${m.id}" style="--mc:${esc(color)}">
     ${narr && tier ? `<span class="mon-tier" style="--tc:${tier.color}">${tier.label}</span>` : ""}
-    <header>
+    <div class="mon-art ${m.photoUrl ? "has-photo" : ""}">
+      ${m.photoUrl ? `<button type="button" class="mon-pic" data-mon-zoom="${m.id}" aria-label="Ampliar foto"><img src="${esc(m.photoUrl)}" alt="${esc(m.fullName)}" style="object-position:50% ${Number(m.photoY ?? 30)}%"></button>` : ""}
       <span class="mon-ico">${esc(m.ico || "👹")}</span>
+      ${narr ? `<label class="mon-cam">📷 ${m.photoUrl ? "trocar" : "adicionar foto"}<input type="file" accept="image/*" data-mon-photo="${m.id}" hidden></label>` : ""}
+      ${dead ? `<span class="mon-stamp">derrotado</span>` : ""}
+    </div>
+    <header>
       <div class="mon-title"><b class="mon-name">${esc(m.fullName)}</b><small>${esc(m.kind || "Monstro")}</small></div>
       ${narr ? `<button type="button" class="btn-mini mon-vis ${m.revealed ? "on" : ""}" data-mon-reveal="${m.id}" title="${m.revealed ? "esconder dos jogadores" : "revelar aos jogadores"}">${m.revealed ? "👁 revelado" : "🙈 oculto"}</button>` : ""}
     </header>
@@ -166,6 +189,12 @@ function bind(host, monsters){
   const nb = host.querySelector("[data-mon-new]");
   if (nb) nb.addEventListener("click", () => openEditor(null));
 
+  host.querySelectorAll("[data-mon-zoom]").forEach((b) => b.addEventListener("click", () => { const m = find(b.dataset.monZoom); if (m) zoomPhoto(m); }));
+  host.querySelectorAll("[data-mon-photo]").forEach((i) => i.addEventListener("change", async () => {
+    const file = i.files[0]; if (!file) return;
+    try { await ctx.api.updateMonster(cid, i.dataset.monPhoto, { photoUrl: await toPhoto(file), photoY: 30 }); }
+    catch (e) { console.error(e); showAlert("Não foi possível salvar essa foto. Tente uma imagem JPG ou PNG."); }
+  }));
   host.querySelectorAll("[data-mon-atk]").forEach((b) => b.addEventListener("click", () => {
     const [id, atkId] = b.dataset.monAtk.split("|");
     const m = find(id);
@@ -311,6 +340,14 @@ function openEditor(monster){
       <div class="modal-body">
         ${editing ? "" : `<label class="modal-label">começar de um modelo</label>
         <select class="modal-select" data-mm-tpl><option value="">em branco</option>${templates().map((t) => `<option value="${t.id}">${t.ico} ${esc(t.fullName)} — ${esc(t.kind)}${t.tier ? ` · ${TIERS[t.tier].label}` : ""}</option>`).join("")}</select>`}
+        <div class="mon-photo-edit">
+          <div class="mon-photo-prev" data-mm-prev></div>
+          <div class="mon-photo-ctl">
+            <label class="btn-mini">📷 escolher foto<input type="file" accept="image/*" data-mm-file hidden></label>
+            <button type="button" class="btn-mini" data-mm-nophoto>remover foto</button>
+            <label>enquadramento vertical<input type="range" min="0" max="100" data-mm-y></label>
+          </div>
+        </div>
         <div class="mon-form" data-mm-form></div>
         <p class="modal-error" data-mm-err></p>
         <button class="roll-btn" data-mm-save><span class="roll-btn-text">${editing ? "SALVAR" : "ADICIONAR AO BESTIÁRIO"}</span></button>
@@ -373,6 +410,25 @@ function openEditor(monster){
     q("[data-mm-addtrait]").onclick = () => { q("[data-mm-traits]").insertAdjacentHTML("beforeend", traitRow({})); wireRows(); };
   };
   fill(base);
+  let photoUrl = base.photoUrl || "", photoY = base.photoY ?? 30;
+  const showPhoto = () => {
+    q("[data-mm-prev]").innerHTML = photoUrl ? `<img src="${esc(photoUrl)}" alt="prévia" style="object-position:50% ${Number(photoY)}%">` : "sem foto<br>clique ou arraste";
+    q("[data-mm-nophoto]").hidden = q("[data-mm-y]").parentElement.hidden = !photoUrl;
+    q("[data-mm-y]").value = photoY;
+  };
+  const pick = async (file) => {
+    if (!file) return;
+    try { photoUrl = await toPhoto(file); photoY = 30; q("[data-mm-err]").textContent = ""; showPhoto(); }
+    catch (e) { q("[data-mm-err]").textContent = "não consegui ler essa imagem. Use JPG ou PNG."; }
+  };
+  const prev = q("[data-mm-prev]");
+  q("[data-mm-file]").onchange = (e) => pick(e.target.files[0]);
+  prev.onclick = () => q("[data-mm-file]").click();
+  prev.ondragover = (e) => e.preventDefault();
+  prev.ondrop = (e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); };
+  q("[data-mm-nophoto]").onclick = () => { photoUrl = ""; showPhoto(); };
+  q("[data-mm-y]").oninput = (e) => { photoY = Number(e.target.value); showPhoto(); };
+  showPhoto();
   q("[data-mm-close]").onclick = () => host.classList.add("hidden");
   const tpl = q("[data-mm-tpl]");
   if (tpl) tpl.onchange = () => {
@@ -429,7 +485,7 @@ function openEditor(monster){
     }
     const traits = [...host.querySelectorAll(".mon-trait-row")].map((r) => ({ n: r.querySelector('[data-t="n"]').value.trim(), d: r.querySelector('[data-t="d"]').value.trim() })).filter((t) => t.n);
     const data = { fullName, kind: val("kind"), ico: val("ico") || "👹", tier: val("tier"), color: val("color") || "#d81e1e", desc: val("desc"), tactics: val("tactics"),
-      hpMax, armor, actions: Math.min(6, Math.max(1, parseInt(val("actions"), 10) || 1)), regen, regenStop: regen ? regenStop : [], resist, enrage, traits, attrs, attacks,
+      photoUrl, photoY, hpMax, armor, actions: Math.min(6, Math.max(1, parseInt(val("actions"), 10) || 1)), regen, regenStop: regen ? regenStop : [], resist, enrage, traits, attrs, attacks,
       ...(tplRef.tpl ? { tpl: tplRef.tpl, v: tplRef.v } : {}) };
     const btn = q("[data-mm-save]"); btn.disabled = true;
     try {

@@ -107,3 +107,31 @@
   .mon-attr-grid.six{ grid-template-columns:repeat(3, minmax(0, 1fr)); }
   .mon-trait-row{ grid-template-columns:1fr auto; } .mon-trait-row [data-t="d"]{ grid-column:1 / 2; }
 }
+
+/* retrato da criatura */
+.mon-art{ position:relative; margin:-14px -14px -4px; height:150px; display:flex; align-items:center; justify-content:center; overflow:hidden;
+  border-bottom:2px solid var(--mc);
+  background:repeating-radial-gradient(circle, transparent 0 25px, color-mix(in srgb, var(--mc) 16%, transparent) 26px 27px), radial-gradient(circle, color-mix(in srgb, var(--mc) 35%, #000), #050505 75%); }
+.mon-art.has-photo{ height:230px; }
+.mon-pic{ position:absolute; inset:0; padding:0; border:0; background:#000; cursor:zoom-in; }
+.mon-pic img{ width:100%; height:100%; object-fit:cover; display:block; }
+.mon-pic::after{ content:""; position:absolute; inset:0; background:linear-gradient(transparent 55%, rgba(0,0,0,.8)); box-shadow:inset 0 0 40px #000; }
+.mon-art .mon-ico{ width:88px; height:88px; font-size:48px; border-radius:50%; }
+.mon-art.has-photo .mon-ico{ position:absolute; left:10px; bottom:10px; width:46px; height:46px; font-size:24px; pointer-events:none; }
+.mon-cam{ position:absolute; right:8px; bottom:8px; padding:4px 10px; font-size:11.5px; color:#fff; background:rgba(0,0,0,.75); border:1px solid var(--mc); cursor:pointer; }
+.mon-cam:focus-within, .mon-pic:focus-visible{ outline:2px solid #fff; outline-offset:-2px; }
+.mon-card.is-hidden .mon-pic img{ filter:saturate(.35) brightness(.7); }
+.mon-stamp{ position:absolute; z-index:2; transform:rotate(-12deg); padding:4px 18px; border:3px double #ff5a5a; color:#ff5a5a; background:rgba(0,0,0,.7); font:700 24px var(--disp); letter-spacing:.2em; text-transform:uppercase; pointer-events:none; }
+.mon-name{ font-size:25px; line-height:1.1; white-space:normal; overflow-wrap:anywhere; }
+.mon-bar{ height:18px; }
+.mon-attrs{ display:grid; grid-template-columns:repeat(5, 1fr); }
+.mon-attr{ min-width:0; border-bottom:2px solid var(--mc); }
+.mon-zoom{ padding:8px; max-width:min(94vw, 760px); background:#070707; border:2px solid #8a1f1f; color:#eee; text-align:center; cursor:zoom-out; }
+.mon-zoom::backdrop{ background:rgba(0,0,0,.88); }
+.mon-zoom img{ display:block; max-width:100%; max-height:80vh; margin:0 auto 8px; }
+.mon-photo-edit{ display:flex; flex-wrap:wrap; gap:12px; margin:10px 0; }
+.mon-photo-prev{ width:180px; height:135px; display:flex; align-items:center; justify-content:center; text-align:center; font-size:12px; color:var(--mute); border:1px dashed #8a1f1f; cursor:pointer; overflow:hidden; }
+.mon-photo-prev img{ width:100%; height:100%; object-fit:cover; }
+.mon-photo-ctl{ display:flex; flex-direction:column; align-items:flex-start; gap:8px; font-size:12px; }
+.mon-photo-ctl [hidden]{ display:none; }
+.mon-photo-ctl input[type=range]{ display:block; accent-color:#d81e1e; }
