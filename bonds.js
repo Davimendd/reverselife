@@ -21,23 +21,36 @@ export function bondsHtml(c){
   const others = C.characters().filter((x) => x.id !== c.id && !dead(x) && !list.some((b) => b.id === x.id));
   const ready = Date.now() - (c.bondAidAt || 0) >= 5 * H;
   const btn = (a, i, t) => `<button class="btn-mini" data-bond="${a}" data-c="${c.id}" data-i="${i}">${t}</button>`;
-  return `<section class="sheet-section bonds"><div class="section-title"><span>vínculos ${list.length}/3</span></div>
-  <details><summary>O que se ganha e o que se arrisca</summary>
-  <p><b>Em vida:</b> +3 no próximo teste para salvar o vínculo (a cada 5 h).</p>
-  <p><b>Se morrer:</b> fúria divina por 2 h, ou até o fim da iniciativa.</p>
-  <ul>${Object.values(T).map((t) => `<li><b>${t.n}</b> (${t.f}): ${t.d}.</li>`).join("")}</ul>
-  <p><b>Mútuo:</b> +1 no bônus do tipo e +1d8 de dano. <b>Segunda perda durante a fúria:</b> recargas zeradas, energia cheia e ultimate sem custo.</p>
-  <p class="bond-cost"><b>O preço, sempre:</b> ao fim da fúria, Luto por 6 h: -4 em todos os atributos, desvantagem em todos os testes, energia zerada e +30% de sanidade perdida (se ativa). Depois de aprovado, só o narrador desfaz.</p></details>
-  ${list.map((b, i) => { const o = by(b.id); if (!o) return ""; const gold = b.ok && mutual(c, o);
-    return `<div class="bond ${gold ? "gold" : ""}"><b>${T[b.type].n}: ${esc(o.fullName)}</b>${b.note ? `<em>${esc(b.note)}</em>` : ""}
-    <small>${dead(o) ? "☠️ caiu" : b.ok ? (gold ? "vínculo mútuo" : "desperto") : "aguardando o narrador"}</small>
-    ${!b.ok && narr ? btn("ok", i, "aprovar") : ""}${narr || (mine && !b.ok) ? btn("del", i, "desfazer") : ""}
-    ${b.ok && mine && !dead(o) && !dead(c) ? (ready ? btn("aid", i, "salvar (+3)") : "<small>socorro recarregando</small>") : ""}</div>`; }).join("")}
+  const face = (x) => { const p = x.photoUrl; return `<span class="bk-face">${p ? `<img src="${esc(p)}" alt="">` : esc((x.fullName || "?")[0])}</span>`; };
+  const card = (b, i) => {
+    const o = by(b.id); if (!o) return "";
+    const t = T[b.type], [ico, ...name] = t.n.split(" "), gold = b.ok && mutual(c, o);
+    const state = dead(o) ? "fallen" : !b.ok ? "wait" : gold ? "gold" : "live";
+    const label = { fallen: "O fio se partiu", wait: "Aguardando o narrador", gold: "Vínculo mútuo", live: "Desperto" }[state];
+    return `<article class="bk bk-${b.type} ${state}">
+      <div class="bk-thread">${face(c)}<span class="bk-line"><i>${ico}</i></span>${face(o)}</div>
+      <h4>${esc(o.fullName)}</h4><p class="bk-kind">${name.join(" ")}, ${label.toLowerCase()}</p>
+      ${b.note ? `<blockquote>${esc(b.note)}</blockquote>` : ""}
+      <p class="bk-gain">Se cair, <b>${t.f}</b>: ${t.d}${gold ? ", e ainda +1 no atributo e +1d8 de dano" : ""}.</p>
+      <div class="bk-actions">${!b.ok && narr ? btn("ok", i, "aprovar") : ""}
+      ${b.ok && mine && !dead(o) && !dead(c) ? (ready ? btn("aid", i, "salvar (+3)") : "<small>socorro recarregando</small>") : ""}
+      ${narr || (mine && !b.ok) ? btn("del", i, "desfazer") : ""}</div></article>`;
+  };
+  return `<section class="sheet-section bonds"><div class="section-title"><span>fios do destino</span><em class="fx-count">${list.length}/3</em></div>
+  ${list.map(card).join("")}
+  ${Array.from({ length: Math.max(0, 3 - list.length) }, () => `<div class="bk-empty">Fio ainda não tecido</div>`).join("")}
   ${mine && list.length < 3 && others.length ? `<div class="bond-new">
     <select class="modal-select" data-bf="id" aria-label="ficha">${others.map((o) => `<option value="${o.id}">${esc(o.fullName)}</option>`).join("")}</select>
     <select class="modal-select" data-bf="type" aria-label="tipo">${Object.entries(T).map(([k, t]) => `<option value="${k}">${t.n}</option>`).join("")}</select>
     <input class="modal-input" data-bf="note" maxlength="80" placeholder="o que os une?">
-    ${btn("add", 0, "criar vínculo")}</div>` : ""}</section>`;
+    ${btn("add", 0, "tecer vínculo")}</div>` : ""}
+  <details><summary>O que se ganha e o que se arrisca</summary>
+    <div class="bk-terms"><p class="win"><b>Em vida</b> +3 no próximo teste para salvar o outro, a cada 5 h.</p>
+    <p class="win"><b>Se cair</b> Fúria divina por 2 h, ou até o fim da iniciativa.</p>
+    <p class="lose"><b>Depois</b> Luto por 6 h: -4 em tudo, desvantagem, energia zerada e +30% de sanidade perdida (se ativa).</p></div>
+    <ul>${Object.values(T).map((t) => `<li><b>${t.n}</b>: ${t.d}.</li>`).join("")}</ul>
+    <p>Mútuo dá +1 no atributo e +1d8. Uma segunda perda durante a fúria zera recargas, enche a energia e libera a ultimate sem custo. Aprovado o vínculo, só o narrador desfaz.</p>
+  </details></section>`;
 }
 
 async function click(e){
