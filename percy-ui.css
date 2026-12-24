@@ -162,3 +162,37 @@
 @keyframes afroPulso{ 50%{ box-shadow:0 0 18px rgba(240,138,168,.8); } }
 @keyframes afroBrilho{ to{ background-position:-250% 0; } }
 @media (prefers-reduced-motion:reduce){ .pz-fxchip.afro{ animation:none; } }
+
+/* ---------- seletor de alvos ---------- */
+.pz-picker .pz-pick-list{ display:block; max-height:min(300px,42vh); padding:6px; }
+.tp-tabs{ display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:4px 0 6px; }
+.tp-tab{ min-height:38px; cursor:pointer; font:inherit; font-size:13px; color:var(--off); background:var(--black-2); border:1px solid var(--line); }
+.tp-tab span{ opacity:.6; }
+.tp-tab em{ margin-left:6px; font-style:normal; color:var(--gold); }
+.tp-tab.on{ border-color:var(--gold); color:var(--gold); }
+.tp-tab.threat.on{ border-color:var(--red-bright); color:#fff; background:rgba(216,30,30,.22); }
+.tp-pane{ display:grid; gap:6px; }
+.tp-pane[hidden]{ display:none; }
+.pz-picker .pz-pick{ position:relative; display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid var(--line); transition:border-color .15s, background .15s; }
+.pz-picker .pz-pick:hover{ border-color:var(--gold-soft); }
+.pz-picker .pz-pick input{ position:absolute; opacity:0; width:1px; height:1px; }
+.pz-picker .pz-pick:focus-within{ outline:2px solid var(--gold); outline-offset:-2px; }
+.pz-picker .pz-pick.on{ border-color:var(--gold); background:rgba(255,210,74,.10); }
+.pz-picker .pz-pick.threat.on{ border-color:var(--red-bright); background:rgba(216,30,30,.20); }
+.pz-picker .pz-pick.full{ opacity:.45; cursor:not-allowed; }
+.pz-picker .pz-pick.dead{ text-decoration:none; }
+.pz-picker .pz-pick.dead b{ text-decoration:line-through; }
+.tp-avatar{ flex:0 0 34px; height:34px; display:grid; place-items:center; border:1px solid var(--line); border-radius:50%; font-size:17px; }
+.threat .tp-avatar{ border-color:var(--red-bright); }
+.tp-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.tp-main b{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tp-main small{ font-size:11px; opacity:.65; }
+.tp-bar{ display:block; height:4px; background:rgba(255,255,255,.12); }
+.tp-bar i{ display:block; height:100%; background:var(--ok); }
+.tp-bar.mid i{ background:var(--crit); }
+.tp-bar.low i{ background:var(--red-bright); }
+.tp-hp{ font-size:11px; opacity:.75; white-space:nowrap; }
+.tp-check{ width:16px; text-align:center; visibility:hidden; color:var(--gold); }
+.pz-pick.on .tp-check{ visibility:visible; }
+.tp-chosen{ display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+.tp-chip{ cursor:pointer; font:inherit; font-size:12px; color:var(--off); background:transparent; border:1px solid var(--gold-soft); border-radius:99px; padding:3px 10px; }

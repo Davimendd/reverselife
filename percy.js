@@ -18,6 +18,7 @@ import { giftIcon } from "./gift-icons.js";
 import * as NRG from "./percy-energy.js";
 import { playFx, fxEnabled, setFxEnabled } from "./percy-fx.js";
 import { autoOpt, actWarnings } from "./scene.js";
+import { targetPickerHtml, wireTargetPickers } from "./target-picker.js";
 import { isHungerCampaign, coatDice, cutSanity, discardItem, isInsane } from "./hunger-engine.js";
 import { attackHeroHtml } from "./hunger-fx.js";
 import { rollOverlay } from "./dice3d.js";
@@ -690,15 +691,11 @@ export async function openAction(character, kind, entryId, actId){
   if (act.cost) lines.push(`Custo: <b>${act.cost}%</b> de dano para você`);
   const cd = EN.cdLabel(act); if (cd) lines.push(`Recarga: ${cd}`);
 
-  const pick = (name, label, max, withSelf, preSelf) => {
-    const list = (name === "ally" ? chars : all).filter((c) => (withSelf || c.id !== character.id));
-    if (name === "foe") list.sort((a, b) => (a.id === character.id) - (b.id === character.id));   // você por último
-    const rows = list.map((c) => {
-      const me = c.id === character.id;
-      return `<label class="pz-pick ${isDead(c) ? "dead" : ""}"><input type="checkbox" data-pick="${name}" value="${c.id}" ${me && preSelf ? "checked" : ""} ${isDead(c) ? "disabled" : ""}> <span>${c.isMonster ? `${esc(c.ico || "👹")} ` : ""}${esc(c.fullName)}${me ? " (você)" : ""}</span></label>`;
-    }).join("");
-    return `<div class="pz-picker"><span class="modal-label">${label} <small>(até ${max})</small></span><div class="pz-pick-list" data-max="${max}" data-name="${name}">${rows || `<em>ninguém disponível</em>`}</div></div>`;
-  };
+  const pick = (name, label, max, withSelf, preSelf) => targetPickerHtml({
+    name, label, max, preSelf, meId: character.id, narrator: ctx.isNarrator(), uid: ctx.uid ? ctx.uid() : null,
+    list: (name === "ally" ? chars : all).filter((c) => (withSelf || c.id !== character.id)),
+    threatsFirst: !character.isMonster || !!character.summon,   // monstro atacando abre direto nas fichas
+  });
   const corpses = act.needDefeated ? EN.drainTargets(allTargets(), character.id) : [];
   if (act.needDefeated && !corpses.length) { showAlert("Nenhuma criatura derrotada por perto: o Bidente só absorve energia vital de quem caiu depois de você tê-la ferido."); return; }
   const corpseHtml = act.needDefeated ? `<div class="pz-picker"><span class="modal-label">criatura derrotada <small>(escolha uma)</small></span><div class="pz-pick-list" data-max="1" data-name="corpse">${corpses.map((c) => `<label class="pz-pick"><input type="checkbox" data-pick="corpse" value="${c.id}" ${corpses.length === 1 ? "checked" : ""}> <span>${c.isMonster ? `${esc(c.ico || "👹")} ` : ""}${esc(c.fullName)}</span></label>`).join("")}</div></div>` : "";
@@ -728,16 +725,7 @@ export async function openAction(character, kind, entryId, actId){
   m.querySelector("[data-pz-close]").addEventListener("click", closeModal);
   m.querySelector("[data-pz-fx]").addEventListener("change", (e) => setFxEnabled(e.target.checked));
 
-  // limite de seleção por lista
-  m.querySelectorAll(".pz-pick-list").forEach((list) => {
-    const max = parseInt(list.dataset.max, 10);
-    const sync = () => {
-      const boxes = [...list.querySelectorAll("input[type=checkbox]")];
-      const n = boxes.filter((b) => b.checked).length;
-      boxes.forEach((b) => { if (!b.checked) b.disabled = n >= max || b.closest(".pz-pick").classList.contains("dead"); });
-    };
-    list.addEventListener("change", sync); sync();
-  });
+  wireTargetPickers(m);   // abas, limite de seleção e resumo
 
   m.querySelector("[data-pz-go]").addEventListener("click", async (ev) => {
     const btn = ev.currentTarget;
