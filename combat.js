@@ -143,7 +143,13 @@ export function renderCombat(){
   if (!ctx?.campaign() || !pane) return;
   const narr = ctx.isNarrator(), c = cfg(), t = threats();
   announce();
+  // a aba do bestiário só existe quando a seção tem algo para mostrar a este usuário
+  const monBtn = $("cbTabs").querySelector('[data-tab="mon"]'), host = $("bestiarySection");
+  monBtn.hidden = host.hidden;
+  monBtn.textContent = ctx.threatsLabel() ? "Ameaças" : "Bestiário";
+  if (tab === "mon" && host.hidden) tab = "chars";
   view.classList.toggle("cb-on", tab === "combat");
+  view.classList.toggle("cb-mon", tab === "mon");
   view.classList.toggle("cb-locked", t && !narr);
   $("cbTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   $("cbDot").className = on() ? (t ? "red" : "blue") : "";

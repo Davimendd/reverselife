@@ -1349,7 +1349,7 @@ sceneHost.id = "scenePanel"; sceneHost.className = "scene-panel"; sceneHost.hidd
 rulesPanelEl.insertAdjacentElement("afterend", sceneHost);
 const hermesHost = document.createElement('section'); hermesHost.id = 'hermesShop'; hermesHost.className = 'hermes-shop'; hermesHost.hidden = true; sceneHost.insertAdjacentElement('afterend', hermesHost);
 const divineMissionHost = document.createElement('section'); divineMissionHost.id = 'divineMissionBoard'; divineMissionHost.className = 'divine-board'; divineMissionHost.hidden = true; hermesHost.insertAdjacentElement('afterend', divineMissionHost);
-function renderBestiaryNow(){ renderBestiary(bestiaryHost, lastMonsters); }
+function renderBestiaryNow(){ renderBestiary(bestiaryHost, lastMonsters); renderCombat(); }
 // monstros que o usuário pode ver: o narrador vê todos, os jogadores só os revelados
 function visibleMonsters(){
   const narr = !!currentCampaign && isCurrentUserCampaignCreator(currentCampaign);
@@ -4367,4 +4367,5 @@ initCombat({
   maxHp: (c) => 100 + maxExtra(c),
   isDead: (c) => (c.damage || 0) >= 100 + maxExtra(c),
   classic: () => !isPercy(currentCampaign) && !isHunger(currentCampaign),
+  threatsLabel: () => isHunger(currentCampaign),
 });
