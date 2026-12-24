@@ -15,6 +15,7 @@ import { migrateNarrativeItems, kitRepair, KIT_KEY, kitUsable, findKit, repairab
 import { resultCardHtml, repairCardHtml, fxChip } from "./result-card.js";
 import { icon } from "./icons.js";
 import { giftIcon } from "./gift-icons.js";
+import { intercept } from "./bonds.js";
 import * as NRG from "./percy-energy.js";
 import { playFx, fxEnabled, setFxEnabled } from "./percy-fx.js";
 import { autoOpt, actWarnings } from "./scene.js";
@@ -1005,11 +1006,12 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   }
   // 1) alvos
   for (const t of plan.targets) {
-    const target = fresh(t.target);
+    let target = fresh(t.target);
     const packet = { dt: act.dt || "", dmg: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, stopBleed: !!t.stopBleed, fx: t.fx, src: plan.src, bleed: t.bleed || 0, pierce: !!t.pierce,
       by: character.isMonster ? undefined : character.id,
       magic: ["mágico", "arcano", "luminoso", "radiante"].includes(act.dt),
       used: t.resist && t.resist.opposed && t.resist.attr === "agilidade" ? EN.liveFx(target, now).filter((f) => f.dodge).map((f) => f.id) : [] };
+    target = intercept(character, target, packet);
     const hasEffect = packet.energy > 0 || packet.used.length || packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length;
     const bits = [];
     if (t.resist && t.resist.opposed) bits.push(`defesa ${attrLabel(t.resist.attr)}: 1d20 (${t.resist.die}) + ${t.resist.bonus} = ${t.resist.total} vs ataque ${t.resist.need} → <b>${t.hit ? "atingido" : "esquivou"}</b>`);

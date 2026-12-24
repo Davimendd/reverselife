@@ -1,4 +1,4 @@
-import { initBonds, bondsHtml } from "./bonds.js";
+import { initBonds, bondsHtml, waitHtml } from "./bonds.js";
 import { showAlert, showConfirm } from "./dialogs.js";
 import { applyAura } from "./fx-aura.js";
 import { isConfigured, getDb, getFirestoreFns } from "./firebase-core.js";
@@ -3004,6 +3004,7 @@ function renderCharacterCard(character){
       <button class="expand-toggle ${isExpanded ? "open" : ""}" aria-label="Expandir ficha">▾</button>
     </div>
 
+    ${waitHtml(character)}
     <div class="character-card-details" ${isExpanded ? "" : "hidden"}>
       <div class="ctl-tabs sheet-tabs" role="tablist" aria-label="Seções da ficha">
         ${sheetTabList.map(([id, label]) => `<button type="button" class="ctl-tab ${id === sheetTab ? "on" : ""}" role="tab" aria-selected="${id === sheetTab}" data-sheet-tab="${id}">${label}</button>`).join("")}

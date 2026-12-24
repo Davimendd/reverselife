@@ -219,3 +219,6 @@
 .bond-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;text-align:center;background:radial-gradient(circle,#5a0000,#000 70%);animation:bondIn .6s}
 .bond-screen b{display:block;font-size:2rem;color:#ffd27a}.bond-screen span{color:#fff}
 @keyframes bondIn{from{opacity:0}}@media (prefers-reduced-motion:reduce){.bond-screen{animation:none}}
+
+.bk-wait{display:grid;justify-items:center;gap:.35rem;margin:.6rem;padding:.8rem;text-align:center;border:1px solid #e8b948;border-radius:10px;background:#e8b94814}
+.bk-clock{font-size:1.8rem;font-variant-numeric:tabular-nums;color:#ffd27a}
