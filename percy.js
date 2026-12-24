@@ -209,7 +209,7 @@ export function percySections(character){
     <section class="sheet-section pz-section">${energyBar(character, Date.now())}</section>
     <section class="sheet-section pz-section">
       ${sectionTitle("vigor", "poderes")}
-      <div class="pz-cards">${god.powers.map((p) => pre("comum", p)).join("")}</div>
+      <div class="pz-cards">${god.powers.map((p) => pre("comum", p)).join("")}${(character.fx || []).filter((f) => f.borrowGod).map((f) => pre("comum", GOD_BY_ID[f.borrowGod].powers[0])).join("")}</div>
     </section>
     <section class="sheet-section pz-section">
       ${sectionTitle("vigor", "ultimate")}
@@ -644,7 +644,8 @@ function resolveAction(character, kind, entryId, actId){
     return { entry, act, label: act.l, item: it };
   }
   const god = godOf(character);
-  const found = god && godEntries(god.id).find((e) => e.entry.id === entryId);
+  const lent = (character.fx || []).find((f) => f.borrowGod);
+  const found = god && [...godEntries(god.id), ...(lent ? godEntries(lent.borrowGod) : [])].find((e) => e.entry.id === entryId);
   if (!found) return null;
   const act = found.entry.acts.find((a) => a.id === actId);
   return act ? { entry: found.entry, act, label: act.l } : null;
@@ -924,6 +925,14 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   const actualFoes = selfAttack ? [character] : foes;
   const plan = EN.planAction({ caster: character, foes: actualFoes, allies, entry, act, dcKey, opts, disadv: character.isMonster ? false : ctx.disadv(character), now, sanityOn: !!campaign.sanityEnabled, autoDefense: isPercy(campaign) });
   const who = `<b>${esc(character.fullName)}</b>`;
+
+  // vínculos: poder em dobro, ultimate sem custo e poder herdado valem uma vez
+  const power = /^(comum|ultimate)$/.test(String(kind)), used = {};
+  if (power && (character.fx || []).some((f) => f.dbl)) { used.dbl = 1; plan.targets.forEach((t) => { if (t.dmg) t.dmg.total *= 2; if (t.heal) t.heal *= 2; }); }
+  if (kind === "ultimate") used.freeUlt = 1;
+  const lentGod = (character.fx || []).find((f) => f.borrowGod)?.borrowGod;
+  if (lentGod && godEntries(lentGod).some((e) => e.entry.id === entry.id)) used.borrowGod = 1;
+  if (Object.keys(used).length && !plan.failed) setTimeout(() => mutateT(character, (d) => ({ fx: (d.fx || []).map((f) => { const g = { ...f }; Object.keys(used).forEach((k) => delete g[k]); return g; }) })), 1500);
 
   plan.targets.forEach((t) => (t.fx || []).forEach((f) => {
     if (!f.noHarm) return;

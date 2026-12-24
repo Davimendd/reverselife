@@ -1,3 +1,4 @@
+import { initBonds, bondsHtml } from "./bonds.js";
 import { showAlert, showConfirm } from "./dialogs.js";
 import { applyAura } from "./fx-aura.js";
 import { isConfigured, getDb, getFirestoreFns } from "./firebase-core.js";
@@ -3148,6 +3149,7 @@ function renderCharacterCard(character){
             <span class="trait-chip-value">${escapeHtml(character.weakness || "—")}</span>
           </div>
         </div>`}
+        ${percyOn ? bondsHtml(character) : ""}
         <div class="injuries-box">
           <span class="injuries-label">ferimentos e limitações</span>
           <textarea class="injuries-textarea" data-char-id="${character.id}" ${canEditInjuries ? "" : "disabled"} placeholder="${canEditInjuries ? "descreva ferimentos, sequelas, limitações..." : "somente o narrador ou quem criou a ficha pode editar."}">${escapeHtml(character.injuries || "")}</textarea>
@@ -4321,6 +4323,13 @@ initPercy({
   monsters: () => visibleMonsters(),
   describeError,
   disadv: (character) => disadvantageFor(character),
+});
+
+initBonds({
+  campaign: () => currentCampaign, characters: () => lastCharacterList, api: campaignsAPI, log: (i, t) => logEvent(i, t),
+  isNarrator: () => !!currentCampaign && isCurrentUserCampaignCreator(currentCampaign),
+  isMine: (c) => isMineForNotify(c), isPercy
+
 });
 
 initHunger({

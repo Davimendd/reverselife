@@ -196,3 +196,11 @@
 .pz-pick.on .tp-check{ visibility:visible; }
 .tp-chosen{ display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
 .tp-chip{ cursor:pointer; font:inherit; font-size:12px; color:var(--off); background:transparent; border:1px solid var(--gold-soft); border-radius:99px; padding:3px 10px; }
+
+.bonds details{margin:.4rem 0 .8rem;line-height:1.5}.bonds summary{cursor:pointer}.bond-cost{color:#ff7b7b}
+.bond{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;padding:.6rem 0;border-top:1px solid #ffffff22}
+.bond em{width:100%;opacity:.75}.bond.gold>b{color:#e8b948}
+.bond-new{display:grid;gap:.4rem;margin-top:.6rem}
+.bond-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;text-align:center;background:radial-gradient(circle,#5a0000,#000 70%);animation:bondIn .6s}
+.bond-screen b{display:block;font-size:2rem;color:#ffd27a}.bond-screen span{color:#fff}
+@keyframes bondIn{from{opacity:0}}@media (prefers-reduced-motion:reduce){.bond-screen{animation:none}}

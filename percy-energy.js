@@ -19,7 +19,7 @@ export function energyUsed(char, now = Date.now()){
   return Math.max(0, Math.min(max, e.used) - max * Math.max(0, now - e.at) / ENERGY_REFILL_MS);
 }
 export const energyNow = (char, now = Date.now()) => Math.floor(energyMax(char) - energyUsed(char, now));
-export const spendEnergy = (char, cost, now = Date.now()) => ({ used: Math.min(energyMax(char), energyUsed(char, now) + cost), at: now });
+export const spendEnergy = (char, cost, now = Date.now()) => ({ used: Math.min(energyMax(char), energyUsed(char, now) + (cost >= 85 && cost < 999 && (char.fx || []).some((f) => f.freeUlt) ? 0 : cost)), at: now });
 export const gainEnergy = (char, amount, now = Date.now()) => ({ used: Math.max(0, energyUsed(char, now) - amount), at: now });
 
 const avg = (dice) => {
