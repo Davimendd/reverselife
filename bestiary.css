@@ -135,3 +135,31 @@
 .mon-photo-ctl{ display:flex; flex-direction:column; align-items:flex-start; gap:8px; font-size:12px; }
 .mon-photo-ctl [hidden]{ display:none; }
 .mon-photo-ctl input[type=range]{ display:block; accent-color:#d81e1e; }
+
+/* minimizar */
+.bestiary-grid{ align-items:start; }
+.mon-bulk{ display:flex; gap:6px; justify-content:flex-end; margin-bottom:10px; }
+.mon-card.is-min > :not(.mon-art, header, .mon-hp){ display:none; }
+.mon-card.is-min .mon-art{ height:58px; }
+.mon-card.is-min .mon-art .mon-ico{ width:40px; height:40px; font-size:22px; }
+.mon-card.is-min :is(.mon-cam, .mon-stamp, .mon-tier){ display:none; }
+
+/* Hyperion: titã da luz e dos astros */
+.mon-card.is-titan{ grid-column:1 / -1; border:2px solid #ffc93c;
+  background:radial-gradient(1px 1px at 20% 30%, #fff, transparent 100%) 0 0/90px 70px, radial-gradient(1px 1px at 70% 60%, #ffe9a8, transparent 100%) 0 0/130px 110px, linear-gradient(#2a1c05, #07060f 55%);
+  box-shadow:0 0 40px -4px #ffb300aa, inset 0 0 60px -20px #ffc93c; }
+.mon-card.is-titan .mon-art{ height:300px; isolation:isolate; background:radial-gradient(circle, #fff6c8 0 6%, #ffc93c 12%, #7a3d00 32%, #07060f 68%); }
+.mon-card.is-titan .mon-art::before{ content:""; position:absolute; width:900px; height:900px; flex:none;
+  background:repeating-conic-gradient(#ffd76a55 0 4deg, transparent 4deg 18deg); -webkit-mask:radial-gradient(#000, transparent 65%); mask:radial-gradient(#000, transparent 65%); animation:titanRays 60s linear infinite; }
+.mon-card.is-titan .mon-art.has-photo::before{ z-index:2; mix-blend-mode:screen; opacity:.45; pointer-events:none; }
+.mon-card.is-titan .mon-art > .mon-ico{ position:relative; z-index:3; }
+.mon-card.is-titan .mon-art.has-photo > .mon-ico{ position:absolute; }
+.mon-card.is-titan :is(.mon-cam, .mon-stamp){ z-index:4; }
+.mon-card.is-titan .mon-name{ font-size:38px; letter-spacing:.18em; text-transform:uppercase; color:#ffe9a8; text-shadow:0 0 18px #ffb300; }
+.mon-card.is-titan header{ text-align:center; }
+.mon-card.is-titan .mon-bar{ height:26px; border-color:#ffc93c; }
+.mon-card.is-titan .mon-hp .mon-bar-fill{ background:linear-gradient(90deg, #b85c00, #ffc93c, #fff6c8); }
+.mon-card.is-titan.is-min .mon-art{ height:70px; }
+.mon-card.is-titan.is-min .mon-name{ font-size:24px; }
+@keyframes titanRays{ to{ transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce){ .mon-card.is-titan .mon-art::before{ animation:none; } }

@@ -15,6 +15,20 @@ import * as EN from "./percy-engine.js";
 
 let ctx = null;
 
+// cards minimizados: preferência de quem está vendo, guardada neste aparelho
+const MIN_KEY = "rl_mon_min";
+const minimized = (() => { try { return new Set(JSON.parse(localStorage.getItem(MIN_KEY) || "[]")); } catch { return new Set(); } })();
+function setMin(cards, on){
+  cards.forEach((c) => {
+    c.classList.toggle("is-min", on);
+    const b = c.querySelector(".mon-min");
+    b.textContent = on ? "▸" : "▾"; b.setAttribute("aria-expanded", !on);
+    on ? minimized.add(c.dataset.mon) : minimized.delete(c.dataset.mon);
+  });
+  try { localStorage.setItem(MIN_KEY, JSON.stringify([...minimized])); } catch {}
+}
+const isTitan = (m) => m.tpl === "hyperion";
+
 // foto reduzida no navegador e salva no próprio documento (sem Firebase Storage)
 async function toPhoto(file){
   const img = await createImageBitmap(file);
@@ -118,7 +132,7 @@ function cardHtml(m, narr, now){
       ${m.tactics ? `<p class="mon-tactics"><b>Tática:</b> ${esc(m.tactics)}</p>` : ""}
       ${(m.traits || []).length ? `<ul class="mon-traits">${m.traits.map((t) => `<li><b>${esc(t.n)}.</b> ${esc(t.d || "")}</li>`).join("")}</ul>` : ""}
     </details>` : "";
-  return `<article class="mon-card ${m.summon ? "is-summon" : ""} ${dead ? "is-dead" : ""} ${m.revealed ? "" : "is-hidden"} ${p2 ? "is-enraged" : ""} tier-${m.tier || "none"}" data-mon="${m.id}" style="--mc:${esc(color)}">
+  return `<article class="mon-card ${isTitan(m) ? "is-titan" : ""} ${minimized.has(m.id) ? "is-min" : ""} ${m.summon ? "is-summon" : ""} ${dead ? "is-dead" : ""} ${m.revealed ? "" : "is-hidden"} ${p2 ? "is-enraged" : ""} tier-${m.tier || "none"}" data-mon="${m.id}" style="--mc:${esc(color)}">
     ${narr && tier ? `<span class="mon-tier" style="--tc:${tier.color}">${tier.label}</span>` : ""}
     <div class="mon-art ${m.photoUrl ? "has-photo" : ""}">
       ${m.photoUrl ? `<button type="button" class="mon-pic" data-mon-zoom="${m.id}" aria-label="Ampliar foto"><img src="${esc(m.photoUrl)}" alt="${esc(m.fullName)}" style="object-position:50% ${Number(m.photoY ?? 30)}%"></button>` : ""}
@@ -127,6 +141,7 @@ function cardHtml(m, narr, now){
       ${dead ? `<span class="mon-stamp">derrotado</span>` : ""}
     </div>
     <header>
+      <button type="button" class="btn-mini mon-min" aria-label="Minimizar ou expandir ficha" aria-expanded="${!minimized.has(m.id)}">${minimized.has(m.id) ? "▸" : "▾"}</button>
       <div class="mon-title"><b class="mon-name">${esc(m.fullName)}</b><small>${esc(m.kind || "Monstro")}</small></div>
       ${narr ? `<button type="button" class="btn-mini mon-vis ${m.revealed ? "on" : ""}" data-mon-reveal="${m.id}" title="${m.revealed ? "esconder dos jogadores" : "revelar aos jogadores"}">${m.revealed ? "👁 revelado" : "🙈 oculto"}</button>` : ""}
     </header>
@@ -161,7 +176,7 @@ export function renderBestiary(host, monsters){
   if (!host || !ctx) return;
   const camp = ctx.campaign();
   const narr = ctx.isNarrator();
-  const list = (monsters || []).filter(visible);
+  const list = (monsters || []).filter(visible).sort((a, b) => isTitan(b) - isTitan(a));
   if (!combatOn(camp) || (!narr && !list.length)) { host.hidden = true; host.innerHTML = ""; return; }
   host.hidden = false;
   const now = Date.now();
@@ -172,6 +187,7 @@ export function renderBestiary(host, monsters){
       ${narr ? `<button class="roll-btn small-btn" data-mon-new><span class="roll-btn-text">${hg() ? "+ AMEAÇA" : "+ MONSTRO"}</span></button>` : ""}
     </div>
     <p class="bestiary-note">${narr ? (hg() ? "Seu espaço reservado: NPCs inimigos e bestantes ocultos só aparecem para você. Revele-os quando entrarem em cena. Atacam e são atacados com a mesma mecânica das fichas (D20 + atributos)." : "Seu espaço reservado: monstros ocultos só aparecem para você. Revele-os quando entrarem em cena. Atacam e são atacados com a mesma mecânica das fichas.") : (hg() ? "Ameaças reveladas pelo narrador. Escolha-as como alvo ao atacar com uma arma do inventário." : "Criaturas que o narrador revelou. Você pode escolhê-las como alvo ao atacar ou usar poderes.")}</p>
+    ${list.length > 1 ? `<div class="mon-bulk"><button type="button" class="btn-mini" data-min-all="1">▸ minimizar todas</button><button type="button" class="btn-mini" data-min-all="">▾ expandir todas</button></div>` : ""}
     <div class="bestiary-grid">${list.length ? list.map((m) => cardHtml(m, narr, now)).join("") : `<p class="empty-state">${hg() ? "nenhuma ameaça ainda. Use <b>+ AMEAÇA</b> e comece por um dos modelos." : "nenhum monstro no bestiário ainda. Use <b>+ MONSTRO</b> e comece por um dos modelos."}</p>`}</div>`;
   host.querySelectorAll("article.mon-card[data-mon]").forEach((c) => {
     const m = list.find((x) => x.id === c.dataset.mon);
@@ -186,6 +202,8 @@ function bind(host, monsters){
   const find = (id) => (monsters || []).find((m) => m.id === id);
   const mut = (id, fn) => ctx.api.mutateCharacter(cid, id, fn, "monster").catch((e) => console.error("bestiário:", e));
 
+  host.querySelectorAll(".mon-min").forEach((b) => b.addEventListener("click", () => { const c = b.closest(".mon-card"); setMin([c], !c.classList.contains("is-min")); }));
+  host.querySelectorAll("[data-min-all]").forEach((b) => b.addEventListener("click", () => setMin(host.querySelectorAll(".mon-card"), !!b.dataset.minAll)));
   const nb = host.querySelector("[data-mon-new]");
   if (nb) nb.addEventListener("click", () => openEditor(null));
 
