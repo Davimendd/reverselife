@@ -166,7 +166,8 @@ export function fxChips(character, writable, now, opts = {}){
   if (!list.length) return "";
   return `<div class="pz-fx-list">${list.map((f) => {
     const bits = [];
-    if (f.until) bits.push(`<em class="pz-timer" data-until="${f.until}">${fmtMs(f.until - now)}</em>`);
+    if (f.fight) bits.push(`<em>até o fim da iniciativa</em>`);
+    else if (f.until || f.ends) bits.push(`<em class="pz-timer" data-until="${f.until || f.ends}">${fmtMs((f.until || f.ends) - now)}</em>`);
     if (f.acts != null) bits.push(`<em>${f.acts} ${f.acts === 1 ? "ação" : "ações"}</em>`);
     if (EN.actionBlockers({ fx: [f] }, now).length) bits.push(`<em>⛔ bloqueia ação</em>`);
     if (f.hits != null) bits.push(`<em>${f.hits} golpe${f.hits === 1 ? "" : "s"}</em>`);
@@ -355,7 +356,8 @@ export function percyEffects(character){
   const bad = list.filter((f) => f.bad).length;
   const card = (f) => {
     const pills = [];
-    if (f.until) pills.push(`<span class="fx-pill fx-time" title="tempo restante">⏱ <b class="pz-timer" data-until="${f.until}">${fmtMs(f.until - now)}</b></span>`);
+    if (f.fight) pills.push(`<span class="fx-pill fx-time">⏱ até o fim da iniciativa</span>`);
+    else if (f.until || f.ends) pills.push(`<span class="fx-pill fx-time" title="tempo restante">⏱ <b class="pz-timer" data-until="${f.until || f.ends}">${fmtMs((f.until || f.ends) - now)}</b></span>`);
     if (f.sched && f.sched.length) { const nx = Math.min(...f.sched.map((e) => e.at)); pills.push(`<span class="fx-pill fx-time" title="próxima etapa">⏱ próx. etapa <b class="pz-timer" data-until="${nx}">${fmtMs(nx - now)}</b></span>`); }
     if (f.acts != null) pills.push(`<span class="fx-pill">${f.acts} ${f.acts === 1 ? "ação" : "ações"}</span>`);
     if (EN.actionBlockers({ fx: [f] }, now).length) pills.push(`<span class="fx-pill">⛔ bloqueia ação</span>`);

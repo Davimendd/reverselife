@@ -1,6 +1,6 @@
 // Vínculos (Percy Jackson): 3 por ficha, fúria divina e luto
 import * as NRG from "./percy-energy.js";
-import { maxExtra } from "./rules.js";
+import { maxDamageOf } from "./rules.js";
 import { effAttr } from "./percy-engine.js";
 import { playFx } from "./percy-fx.js";
 let C, seen = new Set();
@@ -13,7 +13,7 @@ const T = {
   mentor: { n: "🦉 Mentor", f: "Legado", m: { intelecto: 3 }, d: "+3 Intelecto e um poder comum do mentor, uma vez" }
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-const dead = (c) => (c.damage || 0) >= 100 + maxExtra(c);
+const dead = (c) => (c.damage || 0) >= maxDamageOf(c);
 const mutual = (me, o) => (o.bonds || []).some((b) => b.id === me.id && b.ok);
 const write = (c, fn) => C.api.mutateCharacter(C.campaign().id, c.id, fn);
 
@@ -54,7 +54,7 @@ async function revive(o, id){
   if (!free) return;
   const die = 1 + Math.floor(Math.random() * 20), bonus = effAttr(o, "carisma") + (mutual(o, c) ? 3 : 0);
   const ok = die === 20 || die + bonus >= 15;
-  if (ok) await write(c, () => ({ damage: 99 + maxExtra(c), bleeding: null }));
+  if (ok) await write(c, () => ({ damage: Math.floor(maxDamageOf(c) * 0.99), bleeding: null }));
   C.log(ok ? "💫" : "🥀", `<b>${esc(o.fullName)}</b> tentou reanimar <b>${esc(c.fullName)}</b>: ${die} + ${bonus} = ${die + bonus} (precisa 15). <b>${ok ? "O coração volta a bater!" : "Falhou."}</b>`);
 }
 
@@ -112,13 +112,16 @@ async function click(e){
     C.log("🛡️", `<b>${esc(c.fullName)}</b> fica de guarda por <b>${esc(o.fullName)}</b>.`);
     return;
   }
-  await write(c, () => ({ bonds: list }));
+  // desfazer também zera a marca de "já teve fúria", para o vínculo poder ser refeito
+  const gone = act === "del" ? c.bonds[i].id : null;
+  await write(c, (d) => ({ bonds: list, ...(gone ? { bondFired: (d.bondFired || []).filter((x) => x !== gone) } : {}) }));
 }
 
 async function rage(c, b, o){
   const t = T[b.type], gold = mutual(c, o);
   let done = false;
   await write(c, (d) => {
+    done = false;
     if ((d.bondFired || []).includes(o.id)) return null;
     done = true;
     const now = Date.now(), again = (d.fx || []).some((f) => f.bondFury), fight = !!C.campaign().combat?.on;
@@ -138,6 +141,7 @@ async function mourn(c){
   const fight = !!C.campaign().combat?.on;
   let ended = false;
   await write(c, (d) => {
+    ended = false;
     const now = Date.now(), keep = [], over = [];
     let changed = false;
     (d.fx || []).forEach((f) => {
