@@ -163,3 +163,9 @@
 .mon-card.is-titan.is-min .mon-name{ font-size:24px; }
 @keyframes titanRays{ to{ transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce){ .mon-card.is-titan .mon-art::before{ animation:none; } }
+
+/* poderes e narrações */
+.mon-powers section{ padding:8px 0; border-top:1px solid #2a1a1a; }
+.mon-powers b{ color:var(--off); font-size:13.5px; }
+.mon-powers p{ margin:3px 0 6px; color:var(--mute); }
+.mon-powers blockquote{ margin:0; padding:4px 10px; border-left:3px solid var(--mc); font-style:italic; color:var(--off); }

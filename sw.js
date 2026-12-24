@@ -11,7 +11,7 @@
 // a buscarem os arquivos atualizados em vez de usar o cache antigo.
 // ============================================================
 
-const CACHE_NAME = "reverse-life-v91";
+const CACHE_NAME = "reverse-life-v92";
 const FONT_CACHE = "reverse-life-fonts";      // fontes do Google: ficam guardadas para o app abrir bonito offline
 
 const APP_SHELL = [
@@ -58,6 +58,7 @@ const APP_SHELL = [
   "./fx-aura.css",
   "./scene.js",
   "./bestiary.js",
+  "./monster-lore.js",
   "./bestiary-data.js",
   "./hunger-data.js",
   "./hunger-engine.js",

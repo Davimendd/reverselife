@@ -11,9 +11,11 @@ import { ATTRS, maxDamageOf } from "./rules.js";
 import { combatOn, isHunger, fxChips, openAction, douseFire, esc, fmtMs } from "./percy.js";
 import { THREAT_TEMPLATES } from "./hunger-data.js";
 import { MONSTER_TEMPLATES, TEMPLATE_BY_ID, TIERS, RESIST_TYPES, DAMAGE_TYPES } from "./bestiary-data.js";
+import { explain, narration } from "./monster-lore.js";
 import * as EN from "./percy-engine.js";
 
 let ctx = null;
+const openPowers = new Set();   // mantém o painel aberto quando o card é redesenhado
 
 // cards minimizados: preferência de quem está vendo, guardada neste aparelho
 const MIN_KEY = "rl_mon_min";
@@ -155,6 +157,7 @@ function cardHtml(m, narr, now){
     ${fxChips(m, narr, now)}
     ${summonBar}
     ${own ? `<div class="mon-attacks">${attacks || `<em class="pz-hint">sem ataques cadastrados</em>`}</div>` : ""}
+    ${narr && atks.length ? `<details class="mon-lore mon-powers" ${openPowers.has(m.id) ? "open" : ""}><summary>poderes e narrações</summary>${atks.map((a) => `<section><b>${esc(a.name)}</b><p>${esc(explain(a))}</p><blockquote>${esc(narration(m, a))}</blockquote></section>`).join("")}</details>` : ""}
     ${narr ? `${traits}
       <div class="mon-tools">
         <span class="mon-tools-label">vida</span>
@@ -204,6 +207,7 @@ function bind(host, monsters){
 
   host.querySelectorAll(".mon-min").forEach((b) => b.addEventListener("click", () => { const c = b.closest(".mon-card"); setMin([c], !c.classList.contains("is-min")); }));
   host.querySelectorAll("[data-min-all]").forEach((b) => b.addEventListener("click", () => setMin(host.querySelectorAll(".mon-card"), !!b.dataset.minAll)));
+  host.querySelectorAll(".mon-powers").forEach((d) => d.addEventListener("toggle", () => { const id = d.closest("[data-mon]").dataset.mon; d.open ? openPowers.add(id) : openPowers.delete(id); }));
   const nb = host.querySelector("[data-mon-new]");
   if (nb) nb.addEventListener("click", () => openEditor(null));
 
