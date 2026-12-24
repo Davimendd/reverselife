@@ -74,7 +74,7 @@ export function bondsHtml(c){
       ${b.note ? `<blockquote>${esc(b.note)}</blockquote>` : ""}
       <p class="bk-gain">Se cair, <b>${t.f}</b>: ${t.d}${gold ? ", e ainda +1 no atributo e +1d8 de dano" : ""}.</p>
       <div class="bk-actions">${!b.ok && narr ? btn("ok", i, "aprovar") : ""}
-      ${b.ok && mine && !dead(o) && !dead(c) ? ((c.fx || []).some((f) => f.guard === o.id) ? "<small>protegendo: o próximo golpe é seu</small>" : btn("aid", i, "proteger")) : ""}
+      ${b.ok && mine && !dead(o) && !dead(c) ? ((c.fx || []).some((f) => f.guard === o.id) ? "<small>protegendo: o próximo golpe é seu</small>" : (Date.now() - (c.bondGuardAt || 0) >= 1800000 ? btn("aid", i, "proteger") : `<small>proteger de novo em <span class="bk-clock bk-cd" data-until="${c.bondGuardAt + 1800000}">${clock(c.bondGuardAt + 1800000 - Date.now())}</span></small>`)) : ""}
       ${narr || (mine && !b.ok) ? btn("del", i, "desfazer") : ""}</div></article>`;
   };
   return `<section class="sheet-section bonds"><div class="section-title"><span>fios do destino</span><em class="fx-count">${list.length}/3</em></div>
@@ -86,7 +86,7 @@ export function bondsHtml(c){
     <input class="modal-input" data-bf="note" maxlength="80" placeholder="o que os une?">
     ${btn("add", 0, "tecer vínculo")}</div>` : ""}
   <details><summary>O que se ganha e o que se arrisca</summary>
-    <div class="bk-terms"><p class="win"><b>Em vida</b> Proteger: você toma o próximo ataque contra o outro, com 40% menos dano (vale por 1 h, um vínculo por vez). Se ele cair, você tem 10 min para uma tentativa de reanimação (d20 + Carisma, precisa 15; +3 se mútuo). Se der certo, ele volta com 99% de dano.</p>
+    <div class="bk-terms"><p class="win"><b>Em vida</b> Proteger: você toma o próximo ataque contra o outro, com 40% menos dano (vale por 1 h, um vínculo por vez, e só pode ser usado a cada 30 min). Se ele cair, você tem 10 min para uma tentativa de reanimação (d20 + Carisma, precisa 15; +3 se mútuo). Se der certo, ele volta com 99% de dano.</p>
     <p class="win"><b>Se não voltar em 10 min</b> Fúria divina por 2 h, ou até o fim da iniciativa.</p>
     <p class="lose"><b>Depois</b> Luto por 6 h: -4 em tudo, desvantagem, energia zerada e +30% de sanidade perdida (se ativa).</p></div>
     <ul>${Object.values(T).map((t) => `<li><b>${t.n}</b>: ${t.d}.</li>`).join("")}</ul>
@@ -106,7 +106,9 @@ async function click(e){
   else if (act === "revive") return revive(c, el.dataset.i);
   else {
     const o = C.characters().find((x) => x.id === list[i].id);
-    await write(c, (d) => ({ fx: [...(d.fx || []).filter((f) => !f.guard), { id: `guard-${c.id}`, l: `Protegendo ${o.fullName}`, src: "Vínculo", guard: o.id, until: Date.now() + 3600000 }] }));
+    let used = false;
+    await write(c, (d) => Date.now() - (d.bondGuardAt || 0) < 1800000 ? null : (used = true, { bondGuardAt: Date.now(), fx: [...(d.fx || []).filter((f) => !f.guard), { id: `guard-${c.id}`, l: `Protegendo ${o.fullName}`, src: "Vínculo", guard: o.id, until: Date.now() + 3600000 }] }));
+    if (!used) return;
     C.log("🛡️", `<b>${esc(c.fullName)}</b> fica de guarda por <b>${esc(o.fullName)}</b>.`);
     return;
   }
