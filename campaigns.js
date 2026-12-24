@@ -22,6 +22,7 @@ import * as HE from "./hunger-engine.js";
 import { DISTRICT_BY_N } from "./hunger-data.js";
 import { sellValue, itemEffects, percyPresetOptions, percyItemInfo, buildPercyItem, addPercyItem, PERCY_BY_KEY, PERCY_CATALOG, TIER_LABEL } from "./percy-items.js";
 import { DIVINE_MISSIONS, MISSION_TIERS } from "./divine-missions.js";
+import { deathScreen } from "./percy-screens.js";
 import { GODS } from "./olympus-data.js";
 import { initScene, renderScene, sceneVisual, sceneFilterMatches, sceneBadge, openSceneMenu } from "./scene.js";
 import { healCardHtml, showResultOverlay } from "./result-card.js";
@@ -1289,6 +1290,7 @@ function checkForNotifications(newList){
       // morte — vale pra qualquer um que tenha a campanha aberta, não só o dono
       if (prev.damage < curr.max && curr.damage >= curr.max) {
         if (isHunger(currentCampaign)) { try { fallenTributeFx(character); } catch (e) { console.warn("tela do tributo caído:", e); } }     // canhão + tela escura do tributo caído
+        else if (currentCampaign?.percyEnabled && !character.isMonster) { try { deathScreen(character); } catch (e) { console.warn("tela do semideus caído:", e); } }
         sendNotification(`☠️ ${character.fullName} morreu`, "O personagem chegou ao limite de dano.");
       } else if (mine && curr.damage !== prev.damage) {
         if (curr.damage > prev.damage) {

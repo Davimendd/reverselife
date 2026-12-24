@@ -2,8 +2,10 @@
 import * as NRG from "./percy-energy.js";
 import { maxDamageOf } from "./rules.js";
 import { effAttr } from "./percy-engine.js";
-import { playFx } from "./percy-fx.js";
+import { furyScreen } from "./percy-screens.js";
 let C, seen = new Set();
+// lembra as telas já vistas, para não repetir ao recarregar a página
+const shown = (k) => { if (seen.has(k)) return true; seen.add(k); try { if (localStorage.getItem(k)) return true; localStorage.setItem(k, "1"); } catch {} return false; };
 const H = 3600000, A = ["forca","agilidade","vigor","carisma","intelecto"];
 const all = (n) => Object.fromEntries(A.map((k) => [k, n]));
 const T = {
@@ -158,15 +160,6 @@ async function mourn(c){
   if (ended) C.log("🥀", `A fúria de <b>${esc(c.fullName)}</b> se apaga. Começa o <b>Luto</b>.`);
 }
 
-function screen(c, f){
-  const d = document.createElement("div");
-  d.className = "bond-screen";
-  d.innerHTML = `<div><b>${esc(f.l)}</b><span>${esc(c.fullName)}</span></div>`;
-  d.onclick = () => d.remove();
-  document.body.append(d);
-  setTimeout(() => d.remove(), 3500);
-}
-
 let busy = false;
 async function tick(){
   const camp = C.campaign();
@@ -175,7 +168,7 @@ async function tick(){
   try {
     for (const c of C.characters()) {
       if (!(C.isMine(c) || C.isNarrator())) continue;
-      for (const f of c.fx || []) if (f.bondFury && C.isMine(c) && !seen.has(c.id + f.id)) { seen.add(c.id + f.id); screen(c, f); playFx({ god: c.percy?.god, kind: "ultimate", title: "Fúria divina" }); }
+      for (const f of c.fx || []) if (f.bondFury && C.isMine(c) && !shown(`rl_fury_${c.id}_${f.id}_${f.ends}`)) furyScreen(c, { ...f, fallenName: C.characters().find((x) => `fury-${x.id}` === f.id)?.fullName });
       if (dead(c)) continue;
       for (const b of c.bonds || []) {
         const o = C.characters().find((x) => x.id === b.id);
