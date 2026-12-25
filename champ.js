@@ -4,6 +4,7 @@ import { attrValue } from "./rules.js";
 import { GOD_BY_ID } from "./olympus-data.js";
 import { showAlert, showConfirm } from "./dialogs.js";
 import { PERKS, perkText } from "./champ-perks.js";
+import { rankHtml } from "./champ-rank.js";
 import { helpHtml } from "./champ-help.js";
 
 const ZONES = ["Base Vermelha", "Bosque Vermelho", "Riacho", "Bosque Azul", "Base Azul"];
@@ -118,10 +119,6 @@ function tiles(host){
     sel.replaceWith(box);
   });
 }
-function podium(rank){
-  const top = [1, 0, 2].filter((i) => rank[i]);
-  return `<div class="cp-podium">${top.map((i) => `<div class="p${i + 1}">${face(rank[i].id)}<span>${nm(rank[i].id)}</span><b>${rank[i].sum}</b><em>${i + 1}º</em></div>`).join("")}</div>`;
-}
 function fanfare(){
   try {
     const a = new AudioContext();
@@ -182,7 +179,9 @@ function draw(host){
     if (narr && moved.length) { const n = structuredClone(c); moved.forEach((id) => { n.p[id].team = teamOf(c, id); }); save({ champ: n }).catch((e) => console.error(e)); }
   }
   else {
-    h += `<div class="cp-title ${c.type}"><h4>${STAGES[c.type][c.stage]}</h4><span>${NAMES[c.type]}</span><b>Rodada ${c.round}</b></div>`;
+    h += `<div class="cp-title ${c.type}"><h4>${STAGES[c.type][c.stage]}</h4><span>${NAMES[c.type]}</span><b>Rodada ${c.round}${c.type === "ctf" ? " de 10" : ""}</b></div>`;
+    const steps = c.type === "ctf" ? Array.from({ length: 10 }, (_, i) => [i + 1, c.round - 1]) : STAGES[c.type].map((n) => [n, c.stage]);
+    h += `<ol class="cp-steps-bar">${steps.map(([t, now], i) => `<li class="${i < now ? "done" : i === now ? "now" : ""}">${t}</li>`).join("")}</ol>`;
     if (c.type !== "ctf") h += `${scene(c)}<p class="cp-goal">${GOAL[c.type][c.stage]}</p>`;
     if (c.type === "ctf") h += `<div class="cp-map">${ZONES.map((z, i) => `<div class="z${i}"><small>${z}</small>${["r", "a"].map((t) => c.flag[t].pos === i && !c.flag[t].by ? `<em class="${t}">⚑</em>` : "").join("")}${Object.entries(c.p).filter(([, p]) => p.pos === i && visible(c, p)).map(([id, p]) => `<span class="${p.team} ${p.down ? "down" : ""} ${who(id)?.creatorUid === uid ? "me" : ""}">${face(id)}${nm(id)}${c.flag[foe(p.team)].by === id ? " ⚑" : ""}${p.down ? " ✚" : ""}</span>`).join("")}</div>`).join("")}</div>`;
     if (c.win) h += `<p class="cp-goal">🏆 Vitória de ${TEAM[c.win]}! Aguarde o narrador encerrar a competição.</p>`;
@@ -195,7 +194,7 @@ function draw(host){
     }
     h += results(c);
   }
-  h += `<h4>Ranking do acampamento</h4>` + (rank.length ? `${podium(rank)}<table><tr><th>Semideus</th><th>Bandeira</th><th>Campeões</th><th>Chalés</th><th>Total</th></tr>${rank.map((r) => `<tr><td>${nm(r.id)}</td><td>${r.ctf || 0}</td><td>${r.prova || 0}</td><td>${r.chale || 0}</td><td><b>${r.sum}</b></td></tr>`).join("")}</table>` : "<p>Sem pontos ainda.</p>");
+  h += rankHtml(rank, { nm, face, mine: (id) => who(id)?.creatorUid === uid, medals: (id) => who(id)?.medals?.length || 0 });
   if (narr && rank.length && !c?.on) h += `<select data-men>${rank.map((r) => opt(r.id, nm(r.id))).join("")}</select><select data-tit>${["Coragem", "Liderança", "Inteligência", "Espírito de Equipe"].map((t) => opt(t, t)).join("")}</select>${camp.champBest ? `<small>Maior teste: ${nm(camp.champBest.id)} (${camp.champBest.v})</small>` : ""}<button data-ch="award">Fazer a premiação</button>`;
   host.innerHTML = h;
   tiles(host);
