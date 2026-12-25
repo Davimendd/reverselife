@@ -72,6 +72,9 @@ export async function syncImpostor(anchor){
 // impostores sorteados antes desta versão começam a contar agora
 const startClock = (d) => { if (!d.data().decayAt) fs.updateDoc(ref(d.id), { decayAt: Date.now() }).catch(() => {}); };
 
+// brasas subindo pela tela
+const embers = (n = 36) => `<div class="imp-embers" aria-hidden="true">${Array.from({ length: n }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;animation-delay:-${(Math.random() * 6).toFixed(1)}s;animation-duration:${(3 + Math.random() * 4).toFixed(1)}s;--x:${Math.round(Math.random() * 120 - 60)}px"></i>`).join("")}</div>`;
+
 function remorse(target, self){
   const el = document.createElement("div");
   el.className = "imp-screen imp-remorse";
@@ -222,12 +225,16 @@ function revealScreen(ch){
   if (!at || Date.now() - at > 600000) return;
   try { if (localStorage.getItem(k)) return; localStorage.setItem(k, "1"); } catch { return; }
   const el = document.createElement("div");
-  el.className = "imp-screen";
+  el.className = "imp-screen imp-unmask";
   el.setAttribute("role", "alert");
-  el.innerHTML = `<div>${ch.photo ? `<img src="${esc(ch.photo)}" alt="">` : ""}<h2>${esc(ch.fullName)}</h2><p>era o impostor.</p><small>toque para fechar</small></div>`;
+  const img = ch.photo ? `<img src="${esc(ch.photo)}" alt="">` : `<i>${esc((ch.fullName || "?")[0])}</i>`;
+  el.innerHTML = `${embers(50)}<div class="imp-flash"></div><div class="imp-stage">
+    <div class="imp-portrait"><span class="imp-wave"></span><span class="imp-wave"></span>
+      <div class="imp-face">${img}<div class="imp-half l">${img}</div><div class="imp-half r">${img}</div></div><span class="imp-slash"></span></div>
+    <h2>${esc(ch.fullName)}</h2><p class="imp-was">era o impostor.</p><small>toque para fechar</small></div>`;
   el.onclick = () => el.remove();
   document.body.append(el);
-  setTimeout(() => el.remove(), 8000);
+  setTimeout(() => el.remove(), 11000);
 }
 
 // cerimônia do sorteio: igual para todos; o destino só aparece para quem tocar
@@ -239,13 +246,16 @@ function drawScreen(at){
   const el = document.createElement("div");
   el.className = "imp-screen imp-draw";
   el.setAttribute("role", "dialog");
-  el.innerHTML = `<div><p class="imp-omin">As Parcas estão escolhendo…</p><div class="imp-ring">${list.map((c) => `<span>${face(c)}</span>`).join("")}</div>
-    <div class="imp-end" hidden><span class="imp-eyes" aria-hidden="true">👁️ 👁️</span><h2>Há um impostor entre nós</h2><p>Olhe bem para quem está ao seu lado.</p>
+  el.innerHTML = `${embers()}<div class="imp-stage"><p class="imp-omin">As Parcas estão escolhendo…</p><div class="imp-ring">${list.map((c) => `<span>${face(c)}</span>`).join("")}</div>
+    <div class="imp-end" hidden><div class="imp-eyes" aria-hidden="true"><i></i><i></i></div><h2>Há um impostor entre nós</h2><p>Olhe bem para quem está ao seu lado.</p>
     <button data-fate>ver meu destino</button> <button data-close>fechar</button></div></div>`;
   document.body.append(el);
   const faces = [...el.querySelectorAll(".imp-ring span")];
   const q = (x) => el.querySelector(x);
-  const finish = () => { q(".imp-ring").remove(); q(".imp-omin").remove(); q(".imp-end").hidden = false; };
+  const finish = () => {
+    q(".imp-ring").classList.add("swallow"); q(".imp-omin").remove();
+    setTimeout(() => { q(".imp-ring").remove(); q(".imp-end").hidden = false; el.classList.add("struck"); }, 800);
+  };
   let step = 0, last = -1;
   const spin = () => {
     faces[last]?.classList.remove("on");
