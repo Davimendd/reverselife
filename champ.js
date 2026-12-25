@@ -14,7 +14,7 @@ const MAT = { tabua: "Tábua", corda: "Corda", escudo: "Escudo" };
 const SPOTS = ["A1","A2","A3","B1","B2","B3","C1","C2","C3"];
 const HELP = {
   geral: ["Cada um escolhe em segredo. Quando o narrador revela, tudo acontece junto. Os dados são rolados pelo site: d20 + atributo.", "Poder divino: +4 (o ultimate dá +8), cada poder uma vez por competição. Item do inventário: +2, uma vez por competição, sem gastar o item. Aqui não se gasta Energia Divina.", "Quem não participa pode torcer: +1 nos testes do escolhido na rodada.", "Cada competição vale até 100 pontos. Premiação pela soma: 100, 75, 50, 30 (4º ao 7º) e 15 dracmas. Os três primeiros e a menção honrosa ganham medalha na ficha."],
-  ctf: ["Objetivo: pegar a bandeira adversária e levá-la até a sua base. Após 10 rodadas, vence quem a levou mais longe.", "Ações: avançar, recuar, atacar alguém na sua zona (Força contra Agilidade), proteger a zona, pegar ou devolver a bandeira (Agilidade 15), armar armadilha, cuidar de um aliado (Carisma 10), apoiar um aliado na mesma zona (+3, Estrategista +5).", "Funções: Atacante +3 ao pegar a bandeira; Guardião +3 ao proteger; Batedor enxerga 2 zonas e percebe armadilhas; Estrategista faz armadilhas mais difíceis; Curandeiro +5 ao cuidar.", "Fôlego 2: ao zerar, você vai para a enfermaria por 1 rodada. O dano não passa para a ficha. Névoa: você só vê inimigos próximos. Poseidon ganha +3 no Riacho.", "Pontos: rodada 2, captura 50, devolver 20, derrubar o portador 15, curar ou armadilha 10, vitória da equipe +25 e +20 dracmas."],
+  ctf: ["Objetivo: pegar a bandeira adversária e levá-la até a sua base. Após 10 rodadas, vence quem a levou mais longe; se empatar, a equipe com mais pontos (e, persistindo, um sorteio).", "Ações: avançar, recuar, atacar alguém na sua zona (Força contra Agilidade), proteger a zona, pegar ou devolver a bandeira (Agilidade 15), armar armadilha, cuidar de um aliado (Carisma 10), apoiar um aliado na mesma zona (+3, Estrategista +5).", "Funções: Atacante +3 ao pegar a bandeira; Guardião +3 ao proteger; Batedor enxerga 2 zonas e percebe armadilhas; Estrategista faz armadilhas mais difíceis; Curandeiro +5 ao cuidar.", "Fôlego 2: ao zerar, você vai para a enfermaria por 1 rodada. O dano não passa para a ficha. Névoa: você só vê inimigos próximos. Poseidon ganha +3 no Riacho.", "Pontos: rodada 2, captura 50, devolver 20, derrubar o portador 15, curar ou armadilha 10, vitória da equipe +25 e +20 dracmas."],
   prova: ["Tiro ao Alvo (Agilidade): alvo 10 vale 5, alvo 15 vale 10, alvo 18 vale 13.", "Obstáculos (Agilidade): rota segura 10 vale 6, rota arriscada 15 vale 12.", "Duelo (Força contra Agilidade): até 2 desafios por semideus, fôlego 3. Acerto vale 8, derrubar vale 25."],
   chale: ["Enigma: o narrador lê a charada, todos respondem em segredo e ele marca os acertos (30).", "Artefato: escondido num mapa 3x3. Escolha um local. Intelecto 15 revela uma pista. Quem acertar ganha 40.", "Travessia (Intelecto 12): escolha um material. Acerto avança e vale 10. Resultado abaixo de 8 quebra o material."],
 };
@@ -62,7 +62,7 @@ const visible = (c, p) => {
 const ICON = { adv: "👣", back: "↩️", atk: "⚔️", guard: "🛡️", grab: "🚩", trap: "🕸️", heal: "🌿", help: "🤝", 10: "🎯", 15: "🏹", 18: "🦅", tabua: "🪵", corda: "🪢", escudo: "🛡️" };
 const face = (id) => who(id)?.photoUrl ? `<img src="${esc(who(id).photoUrl)}" alt="">` : `<i>${esc((who(id)?.fullName || "?")[0])}</i>`;
 // troca a lista de ações por botões grandes, mais fáceis de tocar
-const HINT = { adv: "Anda 1 zona rumo à base inimiga", back: "Anda 1 zona rumo à sua base", atk: "Força contra a Agilidade de um inimigo na sua zona", guard: "Ataca o primeiro inimigo que entrar na zona", grab: "Pega a bandeira inimiga (Agilidade 15) ou devolve a sua", trap: "Deixa uma armadilha escondida nesta zona", heal: "Recupera um aliado ferido (Carisma 10)", help: "Dá bônus a um aliado na sua zona" };
+const HINT = { adv: "Anda 1 zona rumo à base inimiga", back: "Anda 1 zona rumo à sua base", atk: "Força contra a Agilidade de um inimigo na sua zona", guard: "Ataca um inimigo que esteja ou entre na sua zona", grab: "Pega a bandeira inimiga (Agilidade 15) ou devolve a sua", trap: "Deixa uma armadilha escondida nesta zona", heal: "Recupera um aliado ferido (Carisma 10)", help: "Dá bônus a um aliado na sua zona" };
 function goal(c, id){
   const p = c.p[id], enemy = c.flag[foe(p.team)], mine = c.flag[p.team];
   if (enemy.by === id) return "Você está com a bandeira! Recue até a sua base para vencer.";
@@ -98,6 +98,17 @@ function scene(c){
   if (c.stage === 1) return `<div class="cp-scene map"><div class="cp-grid">${SPOTS.map((x) => `<span class="${c.found && choices._mapa?.spot === x ? "yes" : c.out?.includes(x) ? "no" : ""}">${x}</span>`).join("")}</div><span>${c.found ? "Artefato encontrado!" : "Riscados já foram vasculhados."}</span></div>`;
   const need = list.length * 2, pct = Math.min(100, c.cross / need * 100);
   return `<div class="cp-scene river"><div class="cp-cross"><u style="width:${pct}%"></u></div><b>${pct >= 100 ? "O grupo atravessou!" : `Travessia: ${c.cross} de ${need} passos`}</b><div>${Object.entries(MAT).map(([k, n]) => `<span>${ICON[k]} ${n}: ${c.mat[k]}</span>`).join("")}</div></div>`;
+}
+const draft = {};
+function restore(host){
+  host.querySelectorAll(".cp-form").forEach((box) => {
+    const id = box.dataset.id, k = key(C()), sent = choices[id]?.k === k ? choices[id] : {};
+    box.querySelectorAll("[data-f]").forEach((el) => {
+      const v = draft[k + id + el.dataset.f] ?? sent[el.dataset.f];
+      if (v == null || el.type === "hidden") return;
+      if (el.type === "radio") el.checked = el.value === String(v); else el.value = v;
+    });
+  });
 }
 function tiles(host){
   host.querySelectorAll('select[data-f="a"]').forEach((sel) => {
@@ -156,7 +167,8 @@ function draw(host){
     h += `<div class="cp-title ${c.type}"><h4>${STAGES[c.type][c.stage]}</h4><span>${NAMES[c.type]}</span><b>Rodada ${c.round}</b></div>`;
     if (c.type !== "ctf") h += `${scene(c)}<p class="cp-goal">${GOAL[c.type][c.stage]}</p>`;
     if (c.type === "ctf") h += `<div class="cp-map">${ZONES.map((z, i) => `<div class="z${i}"><small>${z}</small>${["r", "a"].map((t) => c.flag[t].pos === i && !c.flag[t].by ? `<em class="${t}">⚑</em>` : "").join("")}${Object.entries(c.p).filter(([, p]) => p.pos === i && visible(c, p)).map(([id, p]) => `<span class="${p.team} ${p.down ? "down" : ""} ${who(id)?.creatorUid === uid ? "me" : ""}">${face(id)}${nm(id)}${c.flag[foe(p.team)].by === id ? " ⚑" : ""}${p.down ? " ✚" : ""}</span>`).join("")}</div>`).join("")}</div>`;
-    h += chars().filter((x) => x.creatorUid === uid).map((x) => (c.p[x.id] ? form(c, x.id) : cheer(c, x.id))).join("");
+    if (c.win) h += `<p class="cp-goal">🏆 Vitória de ${TEAM[c.win]}! Aguarde o narrador encerrar a competição.</p>`;
+    else h += chars().filter((x) => x.creatorUid === uid).map((x) => (c.p[x.id] ? form(c, x.id) : cheer(c, x.id))).join("");
     if (narr) {
       const sent = Object.keys(c.p).filter((id) => choices[id]?.k === key(c));
       h += `<div class="cp-ready"><progress max="${Object.keys(c.p).length}" value="${sent.length}"></progress>${sent.length} de ${Object.keys(c.p).length} já escolheram</div>`;
@@ -169,6 +181,8 @@ function draw(host){
   if (narr && rank.length && !c?.on) h += `<select data-men>${rank.map((r) => opt(r.id, nm(r.id))).join("")}</select><select data-tit>${["Coragem", "Liderança", "Inteligência", "Espírito de Equipe"].map((t) => opt(t, t)).join("")}</select>${camp.champBest ? `<small>Maior teste: ${nm(camp.champBest.id)} (${camp.champBest.v})</small>` : ""}<button data-ch="award">Fazer a premiação</button>`;
   host.innerHTML = h;
   tiles(host);
+  if (c?.on) restore(host);
+  host.onchange = (e) => { const box = e.target.closest(".cp-form"); if (box && C()?.on) draft[key(C()) + box.dataset.id + e.target.dataset.f] = e.target.value; };
   host.querySelector(".cp-help").ontoggle = (e) => { helpOpen = e.target.open; };
 }
 
@@ -208,21 +222,29 @@ function resolve(c, ok){
       say(`${nm(id)} ${a === "adv" ? "avançou" : "recuou"} para ${ZONES[p.pos]}.`);
       const i = c.traps.findIndex((t) => t.z === p.pos && t.team !== p.team);
       if (i >= 0) { const t = c.traps.splice(i, 1)[0]; if (roll(id, "intelecto", p.role === "bat" ? 6 : 0) < (c.p[t.by].role === "est" ? 18 : 15)) { pts(t.by, 10); say("Uma armadilha disparou!"); hurt(id, t.by); } else say(`${nm(id)} percebeu uma armadilha.`); }
-      by("guard").filter((g) => c.p[g].pos === p.pos && c.p[g].team !== p.team).slice(0, 1).forEach((g) => { if (!p.down && roll(g, "forca", c.p[g].role === "gua" ? 3 : 0) > roll(id, "agilidade")) hurt(id, g); });
       const f = c.flag[foe(p.team)]; if (f.by === id) f.pos = p.pos;
     }));
+    by("guard").forEach((g) => {
+      const G = c.p[g]; if (G.down) return;
+      const near = ids.filter((x) => c.p[x].team !== G.team && c.p[x].pos === G.pos && !c.p[x].down);
+      const t = near.find((x) => c.flag[G.team].by === x) || near[0];
+      if (!t) return void say(`${nm(g)} vigiou, mas nenhum inimigo apareceu.`);
+      if (roll(g, "forca", G.role === "gua" ? 3 : 0) > roll(t, "agilidade")) hurt(t, g); else say(`${nm(t)} passou pela guarda de ${nm(g)}.`);
+    });
     by("grab").forEach((id) => {
       const p = c.p[id], mine = c.flag[p.team], f = c.flag[foe(p.team)];
       if (!mine.by && mine.pos === p.pos && mine.pos !== home(p.team)) { mine.pos = home(p.team); pts(id, 20); say(`${nm(id)} devolveu a bandeira à base.`); }
       else if (!f.by && f.pos === p.pos) { if (roll(id, "agilidade", p.role === "atk" ? 3 : 0) >= 15) { f.by = id; say(`🚩 ${nm(id)} pegou a bandeira de ${TEAM[foe(p.team)]}!`); } else say(`${nm(id)} não conseguiu pegar a bandeira (precisava de 15).`); }
       else say(`${nm(id)} não achou bandeira para pegar aqui.`);
     });
-    ["r", "a"].forEach((t) => {
+    (Math.random() < 0.5 ? ["r", "a"] : ["a", "r"]).forEach((t) => {
       const f = c.flag[foe(t)];
       c.far[t] = Math.max(c.far[t], Math.abs(f.pos - home(foe(t))));
       if (!c.win && f.by && f.pos === home(t)) { c.win = t; pts(f.by, 50); say(`🏆 A equipe de ${TEAM[t]} capturou a bandeira!`); }
     });
-    if (!c.win && c.round >= 10 && c.far.r !== c.far.a) { c.win = c.far.r > c.far.a ? "r" : "a"; say(`🏆 Tempo esgotado: vitória de ${TEAM[c.win]}.`); }
+    if (!c.win && c.round >= 10) {
+      const sum = (t) => Object.values(c.p).reduce((n, p) => n + (p.team === t ? p.pts : 0), 0);
+      c.win = c.far.r !== c.far.a ? (c.far.r > c.far.a ? "r" : "a") : sum("r") !== sum("a") ? (sum("r") > sum("a") ? "r" : "a") : Math.random() < 0.5 ? "r" : "a"; say(`🏆 Tempo esgotado: vitória de ${TEAM[c.win]}.`); }
   } else {
     Object.entries(pick).forEach(([id, ch]) => {
       if (c.type === "prova" && c.stage < 2) {
@@ -260,6 +282,10 @@ async function act(host, b){
   try {
     if (cmd === "send") {
       const box = b.closest(".cp-form"), v = (f) => (box.querySelector(`[data-f="${f}"]:checked`) || box.querySelector(`[data-f="${f}"]`))?.value || "";
+      if (C().type === "ctf" && ["atk", "help"].includes(v("a"))) {
+        const me = C().p[box.dataset.id], t = C().p[v("t")];
+        if (!t || (t.team === me.team) !== (v("a") === "help")) return void showAlert(v("a") === "atk" ? "Escolha um inimigo na sua zona para atacar." : "Escolha um aliado na sua zona para apoiar.");
+      }
       await fs.setDoc(fs.doc(db, "campaigns", camp.id, "champChoices", box.dataset.id), { uid, k: key(c), a: v("a"), t: v("t") });
       document.activeElement?.blur();
     } else if (!ctx.isNarrator()) return;

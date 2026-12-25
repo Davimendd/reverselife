@@ -79,7 +79,7 @@ background:linear-gradient(105deg,rgba(77,184,255,.3),transparent 46%),linear-gr
 .cp-map .z2{background:repeating-linear-gradient(170deg,#12566b 0 14px,#0f4558 14px 28px)}
 .cp-map em{font-style:normal;font-size:40px;line-height:1;animation:cpWave 2.4s ease-in-out infinite}.cp-map em.r{color:#ff6b62}.cp-map em.a{color:#7bbcff}
 .cp-map span{display:grid;justify-items:center;gap:3px}.cp-map span.down{opacity:.4;filter:grayscale(1)}
-#champPane :is(.cp-map,.cp-roster,.cp-podium) :is(img,i){width:42px;height:42px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font-style:normal;background:var(--sea);border:3px solid var(--br)}
+#champPane :is(.cp-map,.cp-roster,.cp-podium,.cp-lane) :is(img,i){width:42px;height:42px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font-style:normal;background:var(--sea);border:3px solid var(--br)}
 #champPane .cp-map span.r :is(img,i){border-color:#ff6b62}#champPane .cp-map span.a :is(img,i){border-color:#7bbcff}
 .cp-roster{display:flex;flex-wrap:wrap;gap:8px}.cp-roster>div{display:grid;justify-items:center;gap:4px;width:96px;padding:10px 4px;border:1px solid #d3ab5f66;border-radius:48px 48px 8px 8px;text-align:center;font-size:12px}
 .cp-form{display:grid;gap:10px;padding:14px;border:1px solid var(--br);border-radius:10px;background:#102338}
