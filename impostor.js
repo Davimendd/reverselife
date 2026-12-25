@@ -1,6 +1,6 @@
 // Impostor (Percy Jackson). O segredo fica em campaigns/{id}/impostor/{fichaId}:
 // só narradores e o dono da ficha conseguem ler. Depois de revelado, ficha.impostor é público.
-import { getDb, getFirestoreFns } from "./firebase-core.js";
+import { getDb, getFirestoreFns, getAuthInstance } from "./firebase-core.js";
 import { showAlert, showConfirm } from "./dialogs.js";
 import { applyPacket, rollDice } from "./percy-engine.js";
 import * as NRG from "./percy-energy.js";
@@ -42,14 +42,17 @@ const dead = (c) => (c.damage || 0) >= maxDamageOf(c);
 export function initImpostor(c){ C = c; }
 export function stopImpostor(){
   offs.forEach((off) => off()); offs.clear(); secrets.clear(); key = ""; bar?.remove(); bar = null;
+  document.querySelector(".imp-draw")?.remove();
 }
 export const impostorTab = (ch) => secrets.has(ch.id) && (C.isNarrator() || C.isMine(ch));
 
 export async function syncImpostor(anchor){
   const camp = C.campaign();
   if (!camp || !C.isPercy(camp)) return stopImpostor();
-  drawScreen(camp.impostorDraw);
   db = await getDb(); if (!db) return;
+  const uid = (await getAuthInstance())?.currentUser?.uid || "";
+  if (C.campaign()?.id !== camp.id) return;
+  drawScreen(C.campaign().impostorDraw, uid);
   fs = await getFirestoreFns();
   if (C.campaign()?.id !== camp.id) return;
   const narr = C.isNarrator(), k = `${camp.id}:${narr}`;
@@ -237,33 +240,41 @@ function revealScreen(ch){
   setTimeout(() => el.remove(), 11000);
 }
 
-// cerimônia do sorteio: igual para todos; o destino só aparece para quem tocar
-function drawScreen(at){
-  const list = C.characters(), k = `rl-imp-draw-${cid()}-${at}`;
-  if (!at || !list.length || Date.now() - at > 600000) return;
-  try { if (localStorage.getItem(k)) return; localStorage.setItem(k, "1"); } catch { return; }
+// cerimônia do sorteio: toda conta que entrar na campanha vê uma vez; o destino só aparece para quem tocar
+function drawScreen(at, uid){
+  const list = C.characters(), k = `rl-imp-draw-${uid}-${cid()}-${at}`;
+  if (!at || !list.length || document.querySelector(`.imp-draw[data-k="${k}"]`)) return;
+  try { if (localStorage.getItem(k)) return; } catch {}
   document.querySelector(".imp-screen")?.remove();
   const el = document.createElement("div");
-  el.className = "imp-screen imp-draw";
-  el.setAttribute("role", "dialog");
-  el.innerHTML = `${embers()}<div class="imp-stage"><p class="imp-omin">As Parcas estão escolhendo…</p><div class="imp-ring">${list.map((c) => `<span>${face(c)}</span>`).join("")}</div>
-    <div class="imp-end" hidden><div class="imp-eyes" aria-hidden="true"><i></i><i></i></div><h2>Há um impostor entre nós</h2><p>Olhe bem para quem está ao seu lado.</p>
+  el.className = "imp-screen imp-draw"; el.dataset.k = k;
+  el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Sorteio do impostor");
+  const size = Math.max(34, Math.min(64, Math.floor(620 / list.length)));
+  el.innerHTML = `${embers()}<div class="imp-stage"><p class="imp-omin">As Parcas estão tecendo o destino…</p>
+    <div class="imp-loom" style="--s:${size}px"><b class="imp-thread" aria-hidden="true"></b><em aria-hidden="true">👁️</em>
+      ${list.map((c, i) => `<span class="imp-tarot" style="--a:${i * 360 / list.length}deg;--i:${i}"><span><span>${face(c)}</span><span aria-hidden="true">🎭</span></span></span>`).join("")}</div>
+    <p class="imp-name" aria-hidden="true"></p>
+    <div class="imp-end" hidden><div class="imp-mask" aria-hidden="true">🎭</div><h2>Há um impostor entre nós</h2><p>Olhe bem para quem está ao seu lado.</p>
     <button data-fate>ver meu destino</button> <button data-close>fechar</button></div></div>`;
   document.body.append(el);
-  const faces = [...el.querySelectorAll(".imp-ring span")];
-  const q = (x) => el.querySelector(x);
-  const finish = () => {
-    q(".imp-ring").classList.add("swallow"); q(".imp-omin").remove();
-    setTimeout(() => { q(".imp-ring").remove(); q(".imp-end").hidden = false; el.classList.add("struck"); }, 800);
-  };
-  let step = 0, last = -1;
+  const q = (x) => el.querySelector(x), cards = [...el.querySelectorAll(".imp-tarot")], loom = q(".imp-loom");
+  const seen = () => { try { localStorage.setItem(k, "1"); } catch {} };
+  const end = () => { if (!el.isConnected) return; loom.remove(); q(".imp-omin").remove(); q(".imp-name").remove(); q(".imp-end").hidden = false; el.classList.add("struck"); seen(); };
+  // o fio gira sempre no mesmo sentido, cada vez mais devagar
+  let step = 0, last = 0, angle = 0;
   const spin = () => {
-    faces[last]?.classList.remove("on");
-    last = (last + 1 + Math.floor(Math.random() * Math.max(1, faces.length - 1))) % faces.length;
-    faces[last].classList.add("on");
-    if (++step < 26) setTimeout(spin, 70 + step * step * 0.6); else setTimeout(finish, 900);
+    if (!el.isConnected) return;
+    const jump = 1 + Math.floor(Math.random() * Math.max(1, cards.length - 1));
+    cards[last].classList.remove("on");
+    last = (last + jump) % cards.length; angle += (jump % cards.length || cards.length) * 360 / cards.length;
+    cards[last].classList.add("on");
+    q(".imp-thread").style.transform = `rotate(${angle}deg)`;
+    q(".imp-name").textContent = list[last].fullName || "?";
+    if (++step < 24) return setTimeout(spin, 90 + step * step * 0.8);
+    // suspense: o fio se rompe e todas as cartas viram máscaras, sem entregar ninguém
+    setTimeout(() => { cards[last].classList.remove("on"); loom.classList.add("cut"); q(".imp-name").textContent = "O fio foi cortado."; setTimeout(end, 2200); }, 1000);
   };
-  matchMedia("(prefers-reduced-motion: reduce)").matches ? finish() : spin();
+  matchMedia("(prefers-reduced-motion: reduce)").matches ? end() : setTimeout(spin, 900);
   q("[data-close]").onclick = () => el.remove();
   q("[data-fate]").onclick = (e) => {
     const me = [...secrets.keys()].map(byId).find((c) => c && C.isMine(c));

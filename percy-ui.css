@@ -249,10 +249,6 @@
 .imp-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:auto;padding:20px;text-align:center;color:#fff;background:radial-gradient(#4a0612,#000 75%)}
 .imp-screen>div>img{width:180px;height:180px;object-fit:cover;border:3px solid #d0102c;border-radius:50%}
 .imp-screen h2{font:700 2.6rem var(--font-title);margin:16px 0;text-shadow:0 0 24px #ff1f3d}
-.imp-ring{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:560px}
-.imp-ring span{opacity:.25;transition:.1s}.imp-ring img,.imp-ring i{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;object-fit:cover;background:#2b0c12;font-style:normal}
-.imp-ring span.on{opacity:1;transform:scale(1.2);filter:drop-shadow(0 0 14px #ff1f3d)}
-.imp-eyes{font-size:2.6rem;display:block;animation:imp-in 1.6s ease}.imp-end h2{animation:imp-in 1.2s ease}.imp-fate{font-size:1.2rem;color:#ff9aa5}
 @keyframes imp-in{from{opacity:0;transform:scale(1.5);filter:blur(8px)}}
 @media (prefers-reduced-motion:reduce){.imp-eyes,.imp-end h2{animation:none}}
 .imp-omen{display:flex;gap:10px;align-items:flex-start;margin:8px 0;padding:10px 12px;border:1px solid #7a1224;background:linear-gradient(100deg,#2a0710,#0d0508);color:#f3e6e8}
@@ -272,10 +268,6 @@
 .imp-stage{position:relative;display:grid;justify-items:center;z-index:1}
 .imp-embers{position:fixed;inset:0;overflow:hidden;pointer-events:none}
 .imp-embers i{position:absolute;bottom:-10px;width:4px;height:4px;border-radius:50%;background:#ff5a3c;box-shadow:0 0 8px 2px #e0142f;animation:imp-rise linear infinite}
-.imp-ring.swallow{animation:imp-swallow .8s ease-in forwards}
-.imp-ring span.on{animation:imp-jolt .18s}
-.imp-eyes{display:flex;gap:60px;justify-content:center;animation:none}
-.imp-eyes i{width:74px;height:30px;border-radius:50%;background:radial-gradient(ellipse 5px 15px,#000 98%,transparent),radial-gradient(#ffd0a0,#ff1f3d 45%,#4a0008);box-shadow:0 0 30px #ff1f3d;animation:imp-open 4s ease infinite}
 .struck .imp-stage{animation:imp-shake .5s}
 .imp-end h2{animation:imp-slam .7s .5s both,imp-glitch 3s 1.4s infinite}
 .imp-flash{position:fixed;inset:0;background:#fff;pointer-events:none;opacity:0;animation:imp-flash .7s 1.9s}
@@ -319,3 +311,21 @@
   .imp-embers,.imp-flash,.imp-half,.imp-slash,.imp-wave{display:none}
   .imp-face>img,.imp-face>i{opacity:1}
 }
+
+/* sorteio v2: tear das Parcas */
+.imp-loom{position:relative;width:min(86vw,62vh,420px);aspect-ratio:1;margin:12px 0;container-type:size;border-radius:50%;border:1px solid #c51e3666;box-shadow:0 0 60px #a5001c66 inset,0 0 0 10px #0006,0 0 0 11px #d9a85c55}
+.imp-loom>em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:3rem;filter:drop-shadow(0 0 18px #ff1f3d)}
+.imp-thread{position:absolute;left:calc(50% - 1px);bottom:50%;width:2px;height:38cqw;transform-origin:bottom;background:linear-gradient(#fff,#ff1f3d 30%,#ff1f3d00);box-shadow:0 0 10px #ff1f3d;transition:transform .25s ease-out,height .4s,opacity .4s}
+.imp-tarot{position:absolute;left:50%;top:50%;width:var(--s);height:calc(var(--s) * 1.35);margin:calc(var(--s) * -.675) 0 0 calc(var(--s) / -2);transform:rotate(var(--a)) translateY(-44cqw) rotate(calc(var(--a) * -1));perspective:400px}
+.imp-tarot>span{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;transition:transform .7s calc(var(--i) * 60ms),scale .15s}
+.imp-tarot>span>span{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;border-radius:8px;border:2px solid #d9a85c88;background:#1a070a;backface-visibility:hidden}
+.imp-tarot>span>span:last-child{transform:rotateY(180deg);font-size:calc(var(--s) * .55);background:repeating-linear-gradient(45deg,#4a0612 0 6px,#2b040a 6px 12px)}
+.imp-tarot img,.imp-tarot i{width:100%;height:100%;object-fit:cover;display:grid;place-items:center;font:700 1.4rem var(--font-title)}
+.imp-tarot:not(.on) img,.imp-tarot:not(.on) i{filter:grayscale(1) brightness(.55)}
+.imp-tarot.on{z-index:1}.imp-tarot.on>span{scale:1.3}.imp-tarot.on>span>span{border-color:#ff2440;box-shadow:0 0 18px #ff1f3d}
+.imp-loom.cut .imp-tarot>span{transform:rotateY(180deg)}.imp-loom.cut .imp-thread{height:0;opacity:0}
+.imp-name{min-height:1.6em;font:700 1.4rem var(--font-title);letter-spacing:.04em}
+.imp-mask{font-size:clamp(5rem,28vw,9rem);line-height:1.2;filter:drop-shadow(0 0 34px #ff1f3d);animation:imp-in 1.6s ease}
+.imp-draw.struck{animation:imp-strike .5s}
+@keyframes imp-strike{0%{background:#fff}100%{background:#000}}
+@media (prefers-reduced-motion:reduce){.imp-mask,.imp-draw.struck{animation:none}}
