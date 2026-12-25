@@ -173,3 +173,16 @@ background:linear-gradient(105deg,rgba(77,184,255,.3),transparent 46%),linear-gr
 .cp-medals i::before{content:"";position:absolute;bottom:calc(100% - 3px);width:16px;height:11px;background:linear-gradient(90deg,#b3262b 0 33%,#eee 33% 66%,#24579c 66%)}
 .cp-medals button{width:24px;height:24px;padding:0;border:0;border-radius:50%;background:#ffffff1a;color:#fff;cursor:pointer}
 .cp-medals button:hover,.cp-medals button:focus-visible{background:#b3262b}
+
+/* explicações dos campeonatos */
+.cp-help h4{margin:14px 0 8px;font-size:16px}
+.cp-help h5{margin:14px 0 6px;font-size:14px;color:var(--br)}
+.cp-steps{margin:0 0 10px;padding-left:20px}
+.cp-help dl{display:grid;margin:0}
+.cp-help dl>div{display:grid;grid-template-columns:minmax(110px,32%) 1fr;gap:12px;padding:7px 0;border-top:1px solid #d3ab5f33}
+.cp-help dt{color:var(--br);font-weight:700}.cp-help dd{margin:0}
+.cp-rule{margin-top:10px;padding:10px 12px;border:1px solid #d3ab5f66;border-radius:8px}
+.cp-rule.ctf{border-top:4px solid var(--ares)}.cp-rule.prova{border-top:4px solid var(--br)}.cp-rule.chale{border-top:4px solid #3f8f73}
+.cp-rule summary{font-family:Cinzel,Georgia,serif;font-size:16px}
+.cp-perk{margin:0;font-size:13px;line-height:1.5;color:var(--br)}
+@media (max-width:420px){.cp-help dl>div{grid-template-columns:1fr;gap:2px}}
