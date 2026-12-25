@@ -182,13 +182,39 @@ export function renderCombat(){
     ${section("Fora do combate", rows.filter((r) => r.out))}`;
 }
 
+const MEDALS = { "🥇": ["ouro", "1"], "🥈": ["prata", "2"], "🥉": ["bronze", "3"], "🎖️": ["honra", "★"] };
+function medals(ch){
+  const list = document.createElement("ul");
+  list.className = "cp-medals"; list.setAttribute("aria-label", "Medalhas");
+  ch.medals.forEach((text, i) => {
+    const icon = Object.keys(MEDALS).find((k) => text.startsWith(k)), [kind, mark] = MEDALS[icon] || ["honra", "★"];
+    const li = document.createElement("li");
+    li.className = kind;
+    li.innerHTML = `<i aria-hidden="true">${mark}</i><span></span>`;
+    li.querySelector("span").textContent = icon ? text.slice(icon.length).trim() : text;
+    if (ctx?.isNarrator()) {
+      const x = document.createElement("button");
+      x.type = "button"; x.textContent = "×"; x.title = "Remover medalha"; x.setAttribute("aria-label", `Remover: ${text}`);
+      x.addEventListener("click", (e) => { e.stopPropagation(); removeMedal(ch, i, text); });
+      li.append(x);
+    }
+    list.append(li);
+  });
+  list.addEventListener("click", (e) => e.stopPropagation());
+  return list;
+}
+async function removeMedal(ch, i, text){
+  if (!await showConfirm(`Remover "${text}" de ${ch.fullName}?`)) return;
+  const now = [...(fresh(ch).medals || [])];
+  if (now[i] !== text) return;
+  now.splice(i, 1);
+  try { await ctx.api.patchCharacter(ctx.campaign().id, ch.id, { medals: now }); }
+  catch (e) { console.error(e); showAlert("Não foi possível remover a medalha."); }
+}
+
 // Faixa na própria ficha; no D6/D20 é por ela que se registra o ataque.
 export function decorateCombat(card, ch){
-  if (ch.medals?.length) {
-    const m = document.createElement("div");
-    m.className = "cp-medals"; m.textContent = ch.medals.join("  ");
-    card.append(m);
-  }
+  if (ch.medals?.length) card.append(medals(ch));
   if (!ctx || !on() || out(ch)) return;
   const s = state(ch), t = threats(), mine = ctx.isNarrator() || ctx.isMine(ch);
   const el = document.createElement("div");

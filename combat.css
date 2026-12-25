@@ -135,3 +135,41 @@ background:linear-gradient(105deg,rgba(77,184,255,.3),transparent 46%),linear-gr
 .cp-scene.river>div:last-child{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.cp-scene.river>div:last-child span{padding:6px 10px;border-radius:6px;background:#0b1a2bcc}
 .cp-tiles:has(input[value="10"],input[value=tabua]){grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
 @media (prefers-reduced-motion:reduce){.cp-lane u,.cp-cross u{transition:none}}
+
+/* campeonatos v5: estandartes, mármore e medalhas */
+#champPane{--gold:#e8c56a}
+#champPane h3,#champPane h4,.cp-cards b,.cp-splash b,.cp-versus>b{font-family:Marcellus,Georgia,serif}
+.cp-hero{position:relative;padding:34px 16px;border:1px solid var(--gold);border-radius:4px;box-shadow:inset 0 0 0 4px var(--sea),inset 0 0 0 5px #e8c56a66}
+.cp-hero::before,.cp-hero::after{content:"";position:absolute;left:12px;right:12px;height:8px;background:repeating-linear-gradient(90deg,var(--gold) 0 12px,transparent 12px 16px,var(--gold) 16px 20px,transparent 20px 24px)}
+.cp-hero::before{top:10px}.cp-hero::after{bottom:10px}
+.cp-hero h3{color:var(--gold);text-shadow:0 2px 0 #000}
+#champPane .cp-cards button{border:0;border-radius:6px 6px 0 0;padding:24px 16px 44px;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 28px),0 100%);border-top:5px solid var(--gold);transition:filter .2s}
+#champPane .cp-cards button:hover{filter:brightness(1.3)}.cp-cards b{font-size:19px;color:var(--gold)}
+.cp-title{align-items:center;border:0;padding:12px 16px;border-radius:6px;background:linear-gradient(90deg,#e8c56a33,transparent);border-left:6px solid var(--gold)}
+.cp-title b{padding:4px 12px;border:1px solid var(--gold);border-radius:99px}
+.cp-map{border-width:3px;box-shadow:0 0 0 3px var(--sea),0 0 0 4px #e8c56a88,0 14px 30px #0008}
+.cp-map>div>small{width:100%;padding-bottom:6px;border-bottom:1px solid #fff3;font-weight:700}
+.cp-form{border-top:4px solid var(--gold)}
+#champPane table{background:#0b1a2b;border:1px solid #e8c56a66}#champPane th{color:var(--gold);background:#e8c56a1a}
+#champPane tr:nth-child(2){background:#e8c56a22}
+.cp-podium>div{border-top:6px solid #fff6;background-blend-mode:multiply;box-shadow:inset 8px 0 12px #0005,inset -8px 0 12px #0005}
+.cp-versus{display:grid;grid-template-columns:1fr auto 1fr;gap:8px}.cp-versus>b{align-self:center;font-size:26px;color:var(--gold)}
+.cp-side{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 6px 40px;min-width:0;overflow-wrap:anywhere;text-align:center;border-top:5px solid var(--gold);background:linear-gradient(#8f2428,#3a0e10);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 24px),0 100%)}
+.cp-side.a{background:linear-gradient(#22609f,#0b2443)}.cp-side>i{font-style:normal;font-size:36px}.cp-side h4{font-size:24px}
+.cp-chip{display:flex;align-items:center;gap:8px;max-width:100%;padding:4px 10px 4px 4px;border-radius:99px;background:#0006;font-size:13px}
+.cp-chip :is(img,i){width:30px;height:30px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font-style:normal;background:var(--sea)}
+.cp-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}.cp-pick>b{grid-column:1/-1}
+#champPane .cp-pick button.r{background:#4a1315;border:2px solid #ff6b62}#champPane .cp-pick button.a{background:#0f2b4d;border:2px solid #7bbcff}
+#champPane .cp-pick button[aria-pressed=true]{box-shadow:0 0 0 3px var(--gold);font-weight:700}
+#champPane .cp-pick button[aria-pressed=true]::before{content:"✓ "}
+.cp-narr{display:flex;flex-wrap:wrap;gap:8px;padding:12px;border:1px dashed #e8c56a88;border-radius:8px}.cp-narr .cp-ready,.cp-narr label,.cp-narr>small{flex-basis:100%}
+#champPane .cp-narr .go{background:var(--gold);color:#0b1a2b;font-weight:700}
+
+/* medalhas na ficha */
+.cp-medals{list-style:none;margin:0;padding:10px;display:flex;flex-wrap:wrap;gap:8px}
+.cp-medals li{--m:#c58bff;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border:1px solid var(--m);border-radius:8px;background:#0b0b10;color:#fff;font-size:12px;line-height:1.3}
+.cp-medals .ouro{--m:#f0c34e}.cp-medals .prata{--m:#c9d2de}.cp-medals .bronze{--m:#d08a52}
+.cp-medals i{position:relative;flex:none;width:30px;height:30px;margin-top:8px;border-radius:50%;display:grid;place-items:center;font:700 14px Marcellus,serif;font-style:normal;color:#201400;background:radial-gradient(circle at 35% 30%,#fff 0,var(--m) 45%,#0007 130%),var(--m);box-shadow:0 0 0 2px #0006 inset,0 0 8px var(--m)}
+.cp-medals i::before{content:"";position:absolute;bottom:calc(100% - 3px);width:16px;height:11px;background:linear-gradient(90deg,#b3262b 0 33%,#eee 33% 66%,#24579c 66%)}
+.cp-medals button{width:24px;height:24px;padding:0;border:0;border-radius:50%;background:#ffffff1a;color:#fff;cursor:pointer}
+.cp-medals button:hover,.cp-medals button:focus-visible{background:#b3262b}
