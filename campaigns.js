@@ -1,3 +1,4 @@
+import { initImpostor, syncImpostor, stopImpostor, impostorTab, impostorPane, bindImpostor, omensHtml } from "./impostor.js";
 import { initBonds, bondsHtml, waitHtml } from "./bonds.js";
 import { showAlert, showConfirm } from "./dialogs.js";
 import { applyAura } from "./fx-aura.js";
@@ -1958,6 +1959,7 @@ const EVENT_CATEGORIES = {
 //   eventos → tudo o que é administrativo ou do narrador (regras, cargos, ficha, energia, recargas, cenário...)
 const EVENT_ICON_CATEGORY = {
   "🎲": "dice", "🪨": "dice",
+  "🗡️": "combat", "⛓️": "combat", "👁️": "combat",
   "✨": "combat", "⚡": "combat", "🎁": "combat", "⚔️": "combat", "🛡️": "combat", "🧯": "combat", "🔥": "combat",
   "🩸": "combat", "💚": "combat", "☠️": "combat", "🩹": "combat", "👻": "combat", "💨": "combat",
   "⛔": "combat", "⏳": "combat", "🌀": "combat", "🥀": "combat",
@@ -2215,6 +2217,7 @@ function openCampaign(campaign){
       checkBleedingTicks();
       applyCharacterFilter();
       percyOnHits(lastHits);
+      syncImpostor(characterGrid);
       if (hadList && isHunger(currentCampaign)) {
         const deltas = new Map();
         list.forEach((c) => { if (oldDmg.has(c.id)) { const d = Math.round((c.damage || 0) - oldDmg.get(c.id)); if (d) deltas.set(c.id, d); } });
@@ -2267,6 +2270,7 @@ function openCampaign(campaign){
 
 function leaveCampaignView(){
   stopPresence(true);
+  stopImpostor();
   if (unsubscribeCharacters) { unsubscribeCharacters(); unsubscribeCharacters = null; }
   if (unsubscribeEvents) { unsubscribeEvents(); unsubscribeEvents = null; }
   if (unsubscribeHits) { unsubscribeHits(); unsubscribeHits = null; }
@@ -2939,6 +2943,7 @@ function renderCharacterCard(character){
     ["inventario", `Inventário${(character.items || []).length ? ` <small class="sheet-tab-count">${(character.items || []).length}</small>` : ""}`],
     ["perfil", "Perfil"]
   );
+  if (percyOn && impostorTab(character)) sheetTabList.push(["impostor", "Impostor"]);
   if (canEditDamage) sheetTabList.push(["narrador", "Narrador"]);
   const fxSum = percyOn ? percyFxSummary(character) : { n: 0, bad: 0 };
   const sheetTab = sheetTabList.some(([id]) => id === sheetTabs.get(character.id)) ? sheetTabs.get(character.id) : "resumo";
@@ -2946,6 +2951,7 @@ function renderCharacterCard(character){
 
   const card = document.createElement("div");
   card.className = "character-card" + (dead ? " is-dead" : "") + (insane && !dead ? " is-insane" : "") + (percyOn ? " percy" : "") + (percyOn && percyDecoys(character) ? " has-decoy" : "") + (hgOn ? " hg" : "");
+  if (percyOn && character.impostor) card.classList.add("is-impostor");
   const sceneFx = percyOn ? sceneVisual(currentCampaign, character.id) : "";
   if (sceneFx) card.classList.add(...sceneFx.split(" "));
   if (hgOn && character.district && DISTRICT_BY_N[character.district]) {
@@ -3046,6 +3052,7 @@ function renderCharacterCard(character){
       </section>
       `}
 
+      ${percyOn ? omensHtml(character) : ""}
       ${percyOn ? percyEffects(character) : ""}
 
       ${hasAttrs ? `
@@ -3139,6 +3146,7 @@ function renderCharacterCard(character){
       ${hgOn ? hungerSections(character) : ""}
       </div>` : ""}
 
+      ${percyOn && impostorTab(character) ? `<div class="sheet-pane" role="tabpanel" ${sheetPaneAttr("impostor")}>${impostorPane(character)}</div>` : ""}
       <div class="sheet-pane" role="tabpanel" ${sheetPaneAttr("perfil")}>
       <section class="sheet-section">
         ${sectionTitle("user", "perfil")}
@@ -3615,6 +3623,7 @@ function renderCharacterCard(character){
 
   if (combatMode) bindPercyCard(card, character);
   if (hgOn) bindHungerCard(card, character);
+  if (percyOn) bindImpostor(card, character);
   applyAura(card, character, { dead, insane, bleeding: !!bleedNow });
   return card;
 }
@@ -4326,6 +4335,12 @@ initPercy({
   monsters: () => visibleMonsters(),
   describeError,
   disadv: (character) => disadvantageFor(character),
+});
+
+initImpostor({
+  campaign: () => currentCampaign, characters: () => lastCharacterList, api: campaignsAPI, log: (i, t) => logEvent(i, t),
+  isNarrator: () => !!currentCampaign && isCurrentUserCampaignCreator(currentCampaign),
+  isMine: (c) => isMineForNotify(c), isPercy, refresh: () => applyCharacterFilter()
 });
 
 initBonds({

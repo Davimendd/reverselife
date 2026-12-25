@@ -40,6 +40,7 @@ export const combatOn = (campaign) => isPercy(campaign) || isHunger(campaign);
 const HG_WEAPON_LINES = (n, ranged) => ranged
   ? [`${n} corta o ar e o silêncio da arena.`, `O disparo de ${n} ecoa entre as árvores.`, `Um tributo mira com ${n}, e o canhão do Capitólio ameaça soar.`]
   : [`${n} cai sobre o inimigo sem piedade.`, `O golpe de ${n} é seco e certeiro.`, `Na arena, só sobrevive quem acerta primeiro: ${n} faz o seu trabalho.`];
+const cdf = (c, kind) => (c.impostor && /^(comum|ultimate|presente)$/.test(kind) ? 0.5 : 1);
 export const godOf = (c) => (c && c.percy && GOD_BY_ID[c.percy.god]) || null;
 export { EN };
 
@@ -113,7 +114,7 @@ function entryCard(character, kind, entry, writable, now, god){
   const acts = entry.acts.map((act) => {
     const st = EN.cdState(character, entry, act, now);
     const key = `${character.id}|${entry.id}|${act.id}`;
-    const cost = NRG.energyCost(kind, entry, act), low = cost > NRG.energyNow(character, now);
+    const cost = NRG.energyCost(kind, entry, act, null, character), low = cost > NRG.energyNow(character, now);
     const noCorpse = !!act.needDefeated && !EN.drainTargets(allTargets(), character.id).length;
     const blocked = !writable || !st.ready || noCorpse;
     const lock = `${blocked || low ? "disabled" : ""} data-en="${cost}" ${blocked ? 'data-locked="1"' : ""}`;
@@ -223,7 +224,7 @@ export function percySections(character){
     </section>
     <section class="sheet-section pz-section">
       ${sectionTitle("dice", "combate")}
-      <div class="pz-acts pz-punch"><div class="pz-act-row"><button class="pz-act" data-pact="punch|punch|punch" ${writable ? "" : "disabled"}>👊 Soco<small>1d4 + Força</small></button></div>
+      <div class="pz-acts pz-punch"><div class="pz-act-row"><button class="pz-act" data-pact="punch|punch|punch" ${writable ? "" : "disabled"}>👊 Soco<small>${character.impostor ? "2d8" : "1d4"} + Força</small></button></div>
       <span class="pz-hint">armas, armaduras e objetos mágicos ficam no inventário.</span></div>
     </section>`;
 }
@@ -267,9 +268,9 @@ export async function checkActionAllowed(character, authoritative = false, attem
       left = EN.actionBlockers({ fx: res.fx }, now);
       const patch = { fx: res.fx };
       if (power) {
-        const nrg = NRG.energyCost(power.kind, power.entry, power.act);
+        const nrg = NRG.energyCost(power.kind, power.entry, power.act, null, data);
         if (EN.cdState(data, power.entry, power.act, now).ready && nrg <= NRG.energyNow(data, now)) {
-          patch.cds = EN.startCd(data.cds, power.entry, power.act, now);
+          patch.cds = EN.startCd(data.cds, power.entry, power.act, now, cdf(data, power.kind));
           if (nrg) patch.energy = NRG.spendEnergy(data, nrg, now);
           const after = EN.cdState({ cds: patch.cds }, power.entry, power.act, now);
           spent = { nrg, cooling: !after.ready };
@@ -689,7 +690,7 @@ export async function openAction(character, kind, entryId, actId){
   if (act.ammo) lines.push(`🏹 Gasta 1 munição (${r.item.atk.ammo}/${r.item.atk.ammoMax ?? r.item.atk.ammo})`);
   if (autoDodge) lines.push(`Defesa automática: <b>${attrLabel(defenseAttr)}</b>; empate favorece a esquiva. O padrão é Agilidade, salvo atributo definido pelo poder.`);
   else if (act.rs) lines.push(`Resistência do alvo: ${attrLabel(act.rs.a)} ${act.rs.vs === "c" ? "contra o seu teste" : "(Normal 10+)"}`);
-  const nrg = isPercy(ctx.campaign()) && !character.isMonster ? NRG.energyCost(kind, entry, act, r.item) : 0;
+  const nrg = isPercy(ctx.campaign()) && !character.isMonster ? NRG.energyCost(kind, entry, act, r.item, character) : 0;
   if (nrg) lines.push(`⚡ Energia Divina: <b>${nrg}</b> (você tem ${NRG.energyNow(fresh(character))})`);
   if (act.energy) lines.push(act.energy >= 999 ? "Restaura <b>toda</b> a Energia Divina" : `Restaura <b>${act.energy}</b> de Energia Divina`);
   if (act.cost) lines.push(`Custo: <b>${act.cost}%</b> de dano para você`);
@@ -773,7 +774,7 @@ export async function openAction(character, kind, entryId, actId){
 // ============================================================
 function openMagnet(holder, kind, entry, act){
   const h = fresh(holder);
-  const nrg = NRG.energyCost(kind, entry, act);
+  const nrg = NRG.energyCost(kind, entry, act, null, h);
   const list = ctx.characters().filter((c) => !c.isMonster && c.id !== h.id)
     .flatMap((c) => (c.items || []).filter((it) => /^(arma|escudo)$/.test(it.category) && !it.unique).map((it) => ({ c, it })));
   const m = ensureModal();
@@ -794,7 +795,7 @@ function openMagnet(holder, kind, entry, act){
       if (nrg > NRG.energyNow(now, Date.now())) { err.textContent = "Energia Divina insuficiente."; return; }
       if (!await checkActionAllowed(h, true, { kind, entry, act }) || !useSlot(h, "atk")) { go.disabled = false; return; }
       const total = 1 + Math.floor(Math.random() * 6) + EN.effAttr(h, "intelecto", Date.now());
-      await mutateT(h, (d) => ({ cds: EN.startCd(d.cds, entry, act, Date.now()), energy: NRG.spendEnergy(d, nrg, Date.now()) }));
+      await mutateT(h, (d) => ({ cds: EN.startCd(d.cds, entry, act, Date.now(), cdf(d, kind)), energy: NRG.spendEnergy(d, nrg, Date.now()) }));
       let taken = null;
       if (total >= 5) {
         await mutateT(pick.c, (d) => { taken = (d.items || []).find((x) => x.id === pick.it.id); return taken ? { items: d.items.filter((x) => x.id !== pick.it.id) } : null; });
@@ -910,7 +911,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
       return `<div class="pz-line fail">🌀 A insanidade fez você perder <b>${esc(item.name)}</b>. A ação foi interrompida.</div>`;
     }
   }
-  const nrg = isPercy(campaign) && !character.isMonster ? NRG.energyCost(kind, entry, act, (character.items || []).find((i) => `item:${i.id}` === entry.id)) : 0;
+  const nrg = isPercy(campaign) && !character.isMonster ? NRG.energyCost(kind, entry, act, (character.items || []).find((i) => `item:${i.id}` === entry.id), character) : 0;
   if (nrg > NRG.energyNow(character, now)) return `<div class="pz-line fail">⚡ Energia Divina insuficiente: precisa de ${nrg}.</div>`;
   if (act.foe) {
     const mine = EN.liveFx(character, now);
@@ -926,7 +927,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   }
   const selfAttack = insane && act.dmg && foes.some((f) => f.id !== character.id) && Math.random() < 0.5;
   const actualFoes = selfAttack ? [character] : foes;
-  const plan = EN.planAction({ caster: character, foes: actualFoes, allies, entry, act, dcKey, opts, disadv: character.isMonster ? false : ctx.disadv(character), now, sanityOn: !!campaign.sanityEnabled, autoDefense: isPercy(campaign) });
+  const plan = EN.planAction({ caster: character, foes: actualFoes, allies, entry, act, dcKey, opts, disadv: character.isMonster ? false : ctx.disadv(character), now, sanityOn: !!campaign.sanityEnabled, autoDefense: isPercy(campaign), boost: /^(comum|ultimate|presente)$/.test(kind) });
   const who = `<b>${esc(character.fullName)}</b>`;
 
   // vínculos: poder em dobro, ultimate sem custo e poder herdado valem uma vez
@@ -1071,7 +1072,8 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   const spendUsage = { ...EN.usageOf(act), skip: plan.targets.flatMap((t) => (t.fx || []).map((f) => f.id)) };
   await mutateT(character, (data) => {
     const t0 = Date.now();
-    const patch = { cds: EN.startCd(data.cds, entry, act, t0) };
+    const patch = { cds: EN.startCd(data.cds, entry, act, t0, cdf(data, kind)) };
+    if (plan.betrayed) patch.impostor = { ...data.impostor, betrayed: true };
     if (character.isMonster && character.summon && !plan.failed) patch.actsLeft = Math.max(0, (data.actsLeft != null ? data.actsLeft : (character.summon.acts || 3)) - 1);
     if (entry.id === "punch" || String(entry.id).startsWith("item:") || (String(entry.id).startsWith("mon:") && !act.cd)) delete patch.cds;
     if (plan.failed && isHunger(ctx.campaign()) && !character.isMonster && (act.dmg || act.melee || act.ranged)) {

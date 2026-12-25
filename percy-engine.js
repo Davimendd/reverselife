@@ -4,7 +4,7 @@
 // Convenção: 1 ponto de dano = 1% de dano na ficha.
 // ============================================================
 
-import { ATTRS, attrValue, activeAttrEffectBonus, D20_TESTS, rollD20, fxRollFlag, maxDamageOf, passiveOf } from "./rules.js";
+import { ATTRS, attrValue, activeAttrEffectBonus, D20_TESTS, rollD20, fxRollFlag, maxDamageOf, passiveOf, impPct, impDr } from "./rules.js";
 import { BLEED_CHANCE_CRIT_BONUS } from "./hunger-data.js";
 import { gainEnergy } from "./percy-energy.js";
 
@@ -216,7 +216,7 @@ export function cdState(char, entry, act, now = Date.now()){
   return { ready: true };
 }
 
-export function startCd(cds, entry, act, now = Date.now()){
+export function startCd(cds, entry, act, now = Date.now(), f = 1){
   const out = { ...(cds || {}) };
   if (entry.pool) {
     const k = `pool:${entry.id}`;
@@ -224,10 +224,10 @@ export function startCd(cds, entry, act, now = Date.now()){
     const recharged = p0 && p0.readyAt && p0.readyAt <= now;
     const p = (!p0 || recharged) ? { used: 0, readyAt: 0 } : p0;
     const used = p.used + 1;
-    out[k] = { used, readyAt: used >= entry.pool.n ? now + entry.pool.rec * 60000 : 0 };
+    out[k] = { used, readyAt: used >= entry.pool.n ? now + entry.pool.rec * 60000 * f : 0 };
     return out;
   }
-  if (typeof act.cd === "number") out[cdKey(entry.id, act.id)] = now + act.cd * 60000;
+  if (typeof act.cd === "number") out[cdKey(entry.id, act.id)] = now + act.cd * 60000 * f;
   else if (act.cd === "c" || act.cd === "d") out[cdKey(entry.id, act.id)] = "u";
   return out;
 }
@@ -302,6 +302,7 @@ export function resolveIncoming(char, amount, now = Date.now(), rng = Math.rando
     left -= cut;
     steps.push(`couraça: -${cut}`);
   }
+  if (char.impostor && left > 0) { const cut = Math.min(left, impDr(char)); left -= cut; steps.push(`impostor: -${cut}`); }
   // 1) redução por golpe (dr)
   fx.forEach((f) => {
     if (!live(f) || f.dr == null || left <= 0 || (f.only === "magico" && !magic)) return;
@@ -434,7 +435,7 @@ export function monsterRound(char, now = Date.now()){
 // ---------- planejamento de uma ação (poder, presente, soco, arma, objeto mágico) ----------
 const DC_DEFAULT = "normal";
 
-export function planAction({ caster, foes = [], allies = [], entry, act, dcKey = DC_DEFAULT, opts = {}, disadv = false, now = Date.now(), rng = Math.random, sanityOn = false, autoDefense = false }){
+export function planAction({ caster, foes = [], allies = [], entry, act, dcKey = DC_DEFAULT, opts = {}, disadv = false, now = Date.now(), rng = Math.random, sanityOn = false, autoDefense = false, boost = false }){
   const testAttr = (ch, key) => sanityOn && !ch.isMonster && Math.round(ch.sanity || 0) >= 100 ? 0 : effAttr(ch, key, now);
   const src = entry.n || entry.name || act.l;
   const out = { src, act, test: null, failed: false, crit: false, mult: 1, targets: [], selfFx: [], selfPacket: null, lines: [] };
@@ -442,7 +443,8 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
   // opções marcadas (alvo úmido, sem água etc.)
   const chosen = (act.opt || []).filter((o) => opts[o.id]);
   const mult = chosen.reduce((m, o) => m * (o.mult || 1), 1);
-  const dmgDice = (chosen.find((o) => o.dmg) || {}).dmg || act.dmg;
+  const dmgDice = act.id === "punch" && caster.impostor ? "2d8" : (chosen.find((o) => o.dmg) || {}).dmg || act.dmg;
+  const pw = boost ? impPct(caster) : 1;
   const healAdd = chosen.map((o) => o.healAdd).filter(Boolean);
   const rsPen = chosen.reduce((s, o) => s + (o.rsPen || 0), 0);
 
@@ -501,9 +503,13 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     }
     const dealDmg = (!opposed || t.hit) && dmgDice && (!act.dmgFail || !t.resisted);
     if (dealDmg) {
-      const base = rollDice([dmgDice, ...extra].join("+") + (forcaBonus ? `+${forcaBonus}` : "") + (passiveFlat ? `+${passiveFlat}` : ""), rng);
-      const total = Math.max(0, Math.round(base.total * mult * out.mult));
+      const marked = (caster.impostor?.marks || []).includes(foe.id) ? ["2d8"] : [];
+      const base = rollDice([dmgDice, ...extra, ...marked].join("+") + (forcaBonus ? `+${forcaBonus}` : "") + (passiveFlat ? `+${passiveFlat}` : ""), rng);
+      const total = Math.max(0, Math.round(base.total * mult * out.mult * pw));
       t.dmg = { total, text: base.text, mult: mult * out.mult };
+      // traição: o primeiro golpe em alguém com vínculo sai dobrado
+      const bond = (a, b) => (a.bonds || []).some((x) => x.id === b.id && x.ok);
+      if (caster.impostor && !caster.impostor.betrayed && !out.betrayed && (bond(caster, foe) || bond(foe, caster))) { t.dmg.total *= 2; out.betrayed = true; }
       if (bleedChance) t.bleed = bleedChance;
       if (act.pierce) t.pierce = true;
     }
@@ -519,7 +525,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     const healDice = (isSelf && act.healS) ? act.healS : act.heal;
     if (healDice) {
       const r = rollDice([healDice, ...healAdd].join("+"), rng);
-      t.heal = r.total;
+      t.heal = Math.round(r.total * pw);
       t.healText = r.text;
     }
     (act.apAlly || []).forEach((d) => t.fx.push(makeFx(d, src, now)));

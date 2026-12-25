@@ -213,9 +213,17 @@ service cloud.firestore {
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items'])
           || drachmaTransferOk(campaignId)
           // Jogos Vorazes: ataques e efeitos aplicados imediatamente.
-          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst', 'energy', 'hitBy', 'drained'])
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst', 'energy', 'hitBy', 'drained', 'omens'])
         );
         allow delete: if request.auth != null && (isNarrator(campaignId) || request.auth.uid == resource.data.get('creatorUid', ''));
+      }
+
+      match /impostor/{characterId} {
+        function ownsChar() {
+          return request.auth != null && get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId)).data.creatorUid == request.auth.uid;
+        }
+        allow read, update: if isNarrator(campaignId) || ownsChar();
+        allow create, delete: if isNarrator(campaignId);
       }
 
       match /events/{eventId} {

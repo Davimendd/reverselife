@@ -61,20 +61,25 @@ export function validateAttrs(attrs){
 }
 
 // ---------- vida / estados do corpo ----------
+// impostor revelado: bônus base + extra conforme a Corrupção
+export const impPct = (c) => (c && c.impostor ? 1.5 + 0.3 * (c.impostor.c || 0) / 100 : 1);
+export const impDr = (c) => (c && c.impostor ? 10 + Math.round(5 * (c.impostor.c || 0) / 100) : 0);
+
 export function maxDamageOf(character, now = Date.now()){
   // monstros do bestiário têm vida própria (hpMax); fichas usam 100% + 5 por ponto de Vigor efetivo
   if (character && character.hpMax > 0) return character.hpMax;
-  return 100 + 5 * Math.max(0, effectiveAttrValue(character, "vigor", now)) + maxExtra(character);
+  return Math.round((100 + 5 * Math.max(0, effectiveAttrValue(character, "vigor", now)) + maxExtra(character)) * impPct(character));
 }
 
 // Normal / Mancando / No Chão — os limites acompanham o Vigor efetivo
 export function bodyState(damage, character, now = Date.now()){
   const v = Math.max(0, effectiveAttrValue(character, "vigor", now));
   const ex = maxExtra(character);
-  const max = 100 + 5 * v + ex;
+  const max = maxDamageOf(character, now);
+  const bonus = max - 100; // os limites acompanham a vida extra
   if (damage >= max) return { key: "morto", label: "Morto", icon: "☠️", desc: "O personagem não resistiu." };
-  if (damage > 80 + 5 * v + ex) return { key: "chao", label: "No Chão", icon: "🧎", desc: "Não consegue nem andar: só se arrasta ou é carregado por outro jogador (que terá movimento limitado)." };
-  if (damage > 50 + 5 * v + ex) return { key: "mancando", label: "Mancando", icon: "🦯", desc: "Movimento limitado, precisa de ajuda para concluir algumas ações e luta em desvantagem." };
+  if (damage > 80 + bonus) return { key: "chao", label: "No Chão", icon: "🧎", desc: "Não consegue nem andar: só se arrasta ou é carregado por outro jogador (que terá movimento limitado)." };
+  if (damage > 50 + bonus) return { key: "mancando", label: "Mancando", icon: "🦯", desc: "Movimento limitado, precisa de ajuda para concluir algumas ações e luta em desvantagem." };
   return { key: "normal", label: "Normal", icon: "🧍", desc: "Apto a qualquer ação e a lutar normalmente, com apenas limitações narrativas se necessário." };
 }
 
