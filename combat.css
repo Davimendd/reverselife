@@ -9,7 +9,7 @@
 .cb-mon #cbTabs~*:not(#bestiarySection){display:none!important}
 .cb-mon #bestiarySection{margin-top:0}.cb-mon .bestiary-head>span{display:none}
 #cbDot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:8px}#cbDot.blue{background:#4db8ff}#cbDot.red{background:#ff3347}
-#cbPane{display:none}.cb-on #cbPane{display:block}.cb-on #cbTabs~*:not(#cbPane){display:none!important}
+#cbPane{display:none}.cb-on #cbPane{display:block}.cb-on #cbTabs~*:not(#cbPane):not(#champPane){display:none!important}
 .cb-main,.cb-ghost{font:inherit;cursor:pointer;color:#fff;border:1px solid var(--c,#c4203a);padding:12px 22px;background:var(--c,#8b1220)}
 .cb-main{font-weight:700}.cb-ghost{background:transparent;padding:6px 12px}
 #cbPane svg,.cb-splash svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -105,3 +105,4 @@ background:linear-gradient(105deg,rgba(77,184,255,.3),transparent 46%),linear-gr
 @keyframes cpIn{from{opacity:0}}
 @keyframes cpWave{50%{transform:rotate(9deg)}}
 @media (prefers-reduced-motion:reduce){.cp-log li,.cp-map em,.cp-splash,.cp-splash i{animation:none}}
+#champPane[hidden]{display:none}
