@@ -1577,6 +1577,7 @@ function renderCampaignCard(campaign){
           renderRulesPanel(updated);
           renderScene(sceneHost, updated); renderHermesShop(); renderDivineMissions();
           refreshSanityTestBtn(updated);
+          syncImpostor(characterGrid);
           applyCharacterFilter();
           renderBestiaryNow();
           renderArena();

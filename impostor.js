@@ -6,23 +6,31 @@ import { applyPacket, rollDice } from "./percy-engine.js";
 import * as NRG from "./percy-energy.js";
 import { maxDamageOf } from "./rules.js";
 
-const COOLDOWN = 30 * 60000;
+const COOLDOWN = 30 * 60000, DECAY = 3 * 3600000, DECAY_PTS = 10;
+// a humanidade cobra: -10 de Corrupção a cada 3 h (calculado na hora, sem precisar do site aberto)
+const periods = (s, now = Date.now()) => Math.floor(Math.max(0, now - (s.decayAt || now)) / DECAY);
+const corr = (s) => Math.max(0, (s.corruption || 0) - DECAY_PTS * periods(s));
+// ao ganhar Corrupção, consolida as quedas sem perder o tempo já contado
+const gain = (s, pts) => {
+  const now = Date.now(), k = corr(s);
+  return { corruption: Math.min(100, k + pts), decayAt: k && s.decayAt ? s.decayAt + periods(s, now) * DECAY : now };
+};
 const ACTS = {
-  golpe: { n: "🗡️ Golpe nas sombras", d: "2d6 de dano, sem autor.", c: 10, target: 1 },
-  sabotar: { n: "🔧 Sabotagem", d: "-10 de durabilidade na armadura ou escudo equipado.", c: 12, target: 1 },
-  sussurro: { n: "🌀 Sussurros", d: "Drena 30 de Energia Divina.", c: 10, target: 1 },
-  alibi: { n: "🎭 Álibi", d: "Finge ser vítima: golpe, sabotagem ou sussurros em você.", c: 8 }
+  golpe: { n: "🗡️ Golpe nas sombras", d: "2d6 de dano, sem autor.", c: 4, target: 1 },
+  sabotar: { n: "🔧 Sabotagem", d: "-10 de durabilidade na armadura ou escudo equipado.", c: 5, target: 1 },
+  sussurro: { n: "🌀 Sussurros", d: "Drena 30 de Energia Divina.", c: 4, target: 1 },
+  alibi: { n: "🎭 Álibi", d: "Finge ser vítima: golpe, sabotagem ou sussurros em você.", c: 2 }
 };
 // histórico (todos leem) e aviso na ficha da vítima; o álibi usa as mesmas frases
 const OMENS = {
-  golpe: { ico: "🗡️", t: "Golpe nas sombras", log: ["Uma lâmina sem dono brilhou na escuridão e encontrou %n.", "As tochas do acampamento tremeram. Quando a luz voltou, %n estava ferido.", "Ninguém ouviu passos, mas algo saiu das sombras e atacou %n."],
+  golpe: { ico: "🗡️", t: "Golpe nas sombras", log: ["Uma lâmina sem dono brilhou na escuridão e encontrou %n.", "As tochas do acampamento tremeram. Quando a luz voltou, %n estava ferido.", "Ninguém ouviu passos, mas algo saiu das sombras e atacou %n.", "O chão bebeu o sangue de %n antes que alguém percebesse o corte.", "Um grito curto ecoou na floresta. %n voltou sozinho, sangrando e sem saber explicar.", "Algo que usa um rosto conhecido cravou as garras em %n.", "A névoa se fechou ao redor de %n. Quando abriu, havia sangue.", "%n sentiu uma respiração na nuca. Depois, a dor.", "Alguém sorriu no escuro enquanto %n caía de joelhos."],
     you: "Algo saiu da escuridão e rasgou sua pele. Quando você se virou, não havia ninguém." },
-  sabotar: { ico: "⛓️", t: "Sabotagem", log: ["Na calada da noite, mãos invisíveis afrouxaram as fivelas de %n.", "O bronze de %n amanheceu trincado. Ferrugem não age tão depressa.", "Alguém mexeu no equipamento de %n e apagou os próprios rastros."],
+  sabotar: { ico: "⛓️", t: "Sabotagem", log: ["Na calada da noite, mãos invisíveis afrouxaram as fivelas de %n.", "O bronze de %n amanheceu trincado. Ferrugem não age tão depressa.", "Alguém mexeu no equipamento de %n e apagou os próprios rastros.", "Algo raspou metal a noite inteira. Era o equipamento de %n.", "Um rebite sumiu, depois outro. Quem tocou nas coisas de %n conhece o acampamento bem demais.", "%n encontrou marcas de unhas no próprio equipamento.", "Enquanto %n dormia, alguém ficou parado ao lado da cama. Trabalhando.", "A proteção de %n rachou sozinha. Ou alguém quer que pareça assim.", "Há uma digital estranha na fivela partida de %n. Ela já está sumindo."],
     you: "Seu equipamento está trincado, com correias cortadas. Alguém esteve perto demais enquanto você não olhava." },
-  sussurro: { ico: "👁️", t: "Sussurros", log: ["Uma voz sem boca chamou %n pelo nome, e sua chama divina vacilou.", "%n parou de repente, pálido, ouvindo algo que mais ninguém ouvia.", "O vento trouxe sussurros até %n e levou embora parte de sua força."],
+  sussurro: { ico: "👁️", t: "Sussurros", log: ["Uma voz sem boca chamou %n pelo nome, e sua chama divina vacilou.", "%n parou de repente, pálido, ouvindo algo que mais ninguém ouvia.", "O vento trouxe sussurros até %n e levou embora parte de sua força.", "A voz de um amigo chamou %n da floresta. O amigo estava dormindo.", "%n ouviu o próprio nome vindo de dentro da parede.", "Algo contou um segredo a %n. O rosto dele perdeu a cor.", "As velas apagaram uma a uma enquanto %n escutava o que não devia.", "%n jura que alguém cochichou: “eu sei onde você dorme”.", "Por um instante, a sombra de %n se moveu antes dele. E falou."],
     you: "Uma voz sussurrou coisas que só você deveria saber. Sua energia divina se esvaiu com ela." }
 };
-const secrets = new Map(), offs = new Map(), draft = { t: "", r: 25 };
+const secrets = new Map(), offs = new Map(), draft = { t: "", r: 10, target: "", alibi: "golpe", marks: new Set() };
 let C, fs, db, key = "", bar, busy = false;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const cid = () => C.campaign().id;
@@ -40,6 +48,7 @@ export const impostorTab = (ch) => secrets.has(ch.id) && (C.isNarrator() || C.is
 export async function syncImpostor(anchor){
   const camp = C.campaign();
   if (!camp || !C.isPercy(camp)) return stopImpostor();
+  drawScreen(camp.impostorDraw);
   db = await getDb(); if (!db) return;
   fs = await getFirestoreFns();
   if (C.campaign()?.id !== camp.id) return;
@@ -48,15 +57,32 @@ export async function syncImpostor(anchor){
   const changed = () => { renderBar(); C.refresh(); };
   const fail = (e) => console.warn("Impostor:", e.code || e);
   if (narr && !offs.has("*")) offs.set("*", fs.onSnapshot(fs.collection(db, "campaigns", cid(), "impostor"), (s) => {
-    secrets.clear(); s.docs.forEach((d) => secrets.set(d.id, d.data())); changed();
+    secrets.clear(); s.docs.forEach((d) => secrets.set(d.id, d.data())); s.docs.forEach(startClock); changed();
   }, fail));
   if (!narr) C.characters().filter((c) => C.isMine(c) && !offs.has(c.id)).forEach((c) => offs.set(c.id, fs.onSnapshot(ref(c.id), (s) => {
     const had = secrets.has(c.id);
     s.exists() ? secrets.set(c.id, s.data()) : secrets.delete(c.id);
+    if (s.exists()) startClock(s);
     if (had || s.exists()) changed();
   }, fail)));
   if (narr && !bar) { bar = document.createElement("div"); bar.className = "imp-bar"; anchor.before(bar); renderBar(); }
   C.characters().forEach(revealScreen);
+}
+
+// impostores sorteados antes desta versão começam a contar agora
+const startClock = (d) => { if (!d.data().decayAt) fs.updateDoc(ref(d.id), { decayAt: Date.now() }).catch(() => {}); };
+
+function remorse(target, self){
+  const el = document.createElement("div");
+  el.className = "imp-screen imp-remorse";
+  el.setAttribute("role", "alertdialog");
+  el.innerHTML = `<div><span aria-hidden="true">🕯️</span><h2>Sua mão hesita</h2>
+    <p>${self ? "Há algo em você que ainda quer viver." : `Você vê o rosto de <b>${esc(target.fullName)}</b> e se lembra das noites ao redor da mesma fogueira.`}</p>
+    <p>Apesar da corrupção, ainda existe uma parte humana em você. O remorso segura a lâmina: você não consegue matar ${self ? "a si mesmo" : "outro semideus"}.</p>
+    <button>baixar a lâmina</button></div>`;
+  el.querySelector("button").onclick = () => el.remove();
+  document.body.append(el);
+  el.querySelector("button").focus();
 }
 
 function renderBar(){
@@ -73,28 +99,44 @@ async function draw(pickNew){
     for (const id of secrets.keys()) await fs.deleteDoc(ref(id));
     for (const c of C.characters().filter((c) => c.impostor)) await mutate(c, () => ({ impostor: null }));
     const all = C.characters();
-    if (!pickNew || !all.length) return;
+    if (!pickNew || !all.length) return await C.api.patchCampaign(cid(), { impostorDraw: null });
     const n = crypto.getRandomValues(new Uint32Array(1))[0] % all.length;
-    await fs.setDoc(ref(all[n].id), { corruption: 0, marks: [], cds: {}, pacts: [] });
+    await fs.setDoc(ref(all[n].id), { corruption: 0, marks: [], cds: {}, pacts: [], decayAt: Date.now() });
+    await C.api.patchCampaign(cid(), { impostorDraw: Date.now() });
+    C.log("🌑", "<b>Há um impostor entre nós.</b> Alguém neste acampamento não é quem diz ser.");
   } catch (e) { showAlert(`Não foi possível sortear. Confira se o novo firestore.rules foi publicado. (${esc(e.code || e.message)})`); }
 }
 
+const face = (c) => (c.photo ? `<img src="${esc(c.photo)}" alt="">` : `<i>${esc((c.fullName || "?")[0])}</i>`);
+const STAGES = ["Latente", "Desperto", "Voraz", "Consumado"];
+
 export function impostorPane(ch){
   const s = secrets.get(ch.id); if (!s) return "";
-  const mine = C.isMine(ch), narr = C.isNarrator(), shown = !!ch.impostor;
+  const mine = C.isMine(ch), narr = C.isNarrator(), shown = !!ch.impostor, k = shown ? ch.impostor.c : corr(s);
+  const next = DECAY - (Math.max(0, Date.now() - (s.decayAt || Date.now())) % DECAY);
   const others = C.characters().filter((c) => c.id !== ch.id);
-  const opts = others.filter((c) => !dead(c)).map((c) => `<option value="${c.id}">${esc(c.fullName)}</option>`).join("");
-  const pacts = (s.pacts || []).map((p, i) => `<li>${esc(p.t)} <small>+${p.r}${p.done ? " · cumprido" : ""}</small>${narr && !p.done && !shown ? ` <button class="btn-mini" data-imp="done" data-n="${i}">cumprido</button> <button class="btn-mini" data-imp="drop" data-n="${i}">remover</button>` : ""}</li>`).join("");
-  const marked = (s.marks || []).map((id) => esc(byId(id)?.fullName || "?")).join(", ");
+  const pick = (c, type, on, attr) => `<label class="imp-who"><input type="${type}" name="imp-${type}-${ch.id}" value="${c.id}" ${attr} ${on ? "checked" : ""}><span>${face(c)}<small>${esc(c.fullName)}</small></span></label>`;
+  const acts = Object.entries(ACTS).map(([id, a]) => {
+    const left = (s.cds?.[id] || 0) - Date.now(), [ico, ...name] = a.n.split(" ");
+    return `<div class="imp-card${left > 0 ? " cooling" : ""}"><span class="imp-ico" aria-hidden="true">${ico}</span><b>${name.join(" ")}</b><p>${a.d}</p>
+      ${id === "alibi" ? `<select data-imp-alibi aria-label="O que fingir">${Object.entries(OMENS).map(([v, o]) => `<option value="${v}" ${draft.alibi === v ? "selected" : ""}>${o.t}</option>`).join("")}</select>` : ""}
+      <button type="button" data-imp="${id}" ${left > 0 || dead(ch) ? "disabled" : ""}>${left > 0 ? `recarga: ${Math.ceil(left / 60000)} min` : `agir (+${a.c})`}</button></div>`;
+  }).join("");
+  const pacts = (s.pacts || []).map((p, i) => `<li class="${p.done ? "done" : ""}"><span>${esc(p.t)}</span><em>${p.done ? "cumprido" : `+${p.r}`}</em>${narr && !p.done && !shown ? `<button class="btn-mini" data-imp="done" data-n="${i}">cumprido</button><button class="btn-mini" data-imp="drop" data-n="${i}">remover</button>` : ""}</li>`).join("");
+  const marked = (s.marks || []).map(byId).filter(Boolean);
   return `<section class="sheet-section imp">
-    <b>${shown ? "🩸 Impostor revelado" : "🤫 Você é o impostor"}</b>
-    <div class="imp-meter"><i style="width:${s.corruption}%"></i></div><small>Corrupção ${s.corruption}/100</small>
-    ${shown ? "" : `${mine ? `<select data-imp-target>${opts}</select>
-    <label>Álibi: fingir <select data-imp-alibi>${Object.entries(OMENS).map(([k, o]) => `<option value="${k}">${o.t}</option>`).join("")}</select></label>
-    ${Object.entries(ACTS).map(([id, a]) => { const left = (s.cds?.[id] || 0) - Date.now(); return `<button class="imp-act" data-imp="${id}" ${left > 0 || dead(ch) ? "disabled" : ""}><b>${a.n}</b><small>${a.d} +${a.c}${left > 0 ? ` · recarga ${Math.ceil(left / 60000)} min` : ""}</small></button>`; }).join("")}` : ""}
-    <div><b>Marcas da presa</b><br>${marked ? `${marked} <small>(+2d8 após a revelação)</small>` : mine ? `<small>Escolha 3 fichas. Não dá para trocar.</small>${others.map((c) => `<label><input type="checkbox" data-mark value="${c.id}"> ${esc(c.fullName)}</label>`).join("")}<button class="btn-mini" data-imp="mark">marcar</button>` : "ainda não escolhidas"}</div>`}
-    <div><b>Pactos sombrios</b><ul>${pacts || "<li><small>nenhum pacto</small></li>"}</ul>
-    ${narr && !shown ? `<input data-pact-t maxlength="200" placeholder="missão secreta" value="${esc(draft.t)}"><input data-pact-r type="number" min="5" max="100" value="${draft.r}"><button class="btn-mini" data-imp="pact">enviar pacto</button>` : ""}</div>
+    <header class="imp-head"><span aria-hidden="true">🎭</span><div><h3>${shown ? "A máscara caiu" : "Você é o impostor"}</h3><p>${shown ? "Todos sabem o que você é." : "Ninguém além do narrador sabe. Mantenha assim."}</p></div></header>
+    <div class="imp-gauge"><div><b>Corrupção</b><span>${STAGES[Math.min(3, Math.floor(k / 33.4))]}, ${k}/100</span></div>
+      <div class="imp-meter"><i style="width:${k}%"></i></div>
+      <small>Ao se revelar: vida +${Math.round(50 + 0.3 * k)}%, redução de ${10 + Math.round(k / 20)} por golpe.</small></div>
+    ${shown ? "" : `<p class="imp-human">🕯️ <b>Lute contra sua humanidade.</b> A Corrupção cai ${DECAY_PTS} a cada 3 horas.${k ? ` Próxima queda em ${Math.floor(next / 3600000)} h ${Math.floor(next / 60000) % 60} min.` : ""}</p>`}
+    ${shown ? "" : `${mine ? `<h4>Escolha a vítima</h4><div class="imp-row">${others.filter((c) => !dead(c)).map((c) => pick(c, "radio", draft.target === c.id, "data-imp-target")).join("")}</div>
+      <div class="imp-grid">${acts}</div>` : ""}
+      <h4>Marcas da presa</h4>
+      ${marked.length ? `<div class="imp-row">${marked.map((c) => `<span class="imp-who marked"><span>${face(c)}<small>${esc(c.fullName)}</small></span></span>`).join("")}</div>`
+        : mine ? `<small>Escolha 3 (+2d8 de dano após a revelação). Não dá para trocar.</small><div class="imp-row">${others.map((c) => pick(c, "checkbox", draft.marks.has(c.id), "data-mark")).join("")}</div><button class="btn-mini" data-imp="mark">selar as marcas</button>` : "<small>ainda não escolhidas</small>"}`}
+    <h4>Pactos sombrios</h4><ul class="imp-pacts">${pacts || "<li><span>Nenhum pacto por enquanto.</span></li>"}</ul>
+    ${narr && !shown ? `<div class="imp-new"><input data-pact-t maxlength="200" placeholder="missão secreta" value="${esc(draft.t)}"><input data-pact-r type="number" min="5" max="100" value="${draft.r}" aria-label="Corrupção do pacto"><button class="btn-mini" data-imp="pact">enviar pacto</button></div>` : ""}
     ${mine && !shown && !dead(ch) ? `<button class="imp-reveal" data-imp="reveal">Revelar-se</button>` : ""}
   </section>`;
 }
@@ -105,11 +147,11 @@ async function act(card, ch, id, n){
   if (id === "done" || id === "drop") {
     const p = s.pacts[n];
     return save(id === "drop" ? { pacts: s.pacts.filter((_, i) => i !== n) }
-      : { pacts: s.pacts.map((x, i) => i === n ? { ...x, done: true } : x), corruption: Math.min(100, s.corruption + p.r) });
+      : { pacts: s.pacts.map((x, i) => i === n ? { ...x, done: true } : x), ...gain(s, p.r) });
   }
   if (id === "pact") {
     const t = draft.t.trim(); if (!t) return;
-    await save({ pacts: [...(s.pacts || []), { t, r: Math.max(5, Math.min(100, Number(draft.r) || 25)) }] });
+    await save({ pacts: [...(s.pacts || []), { t, r: Math.max(5, Math.min(100, Number(draft.r) || 10)) }] });
     draft.t = ""; return C.refresh();
   }
   if (id === "mark") {
@@ -119,15 +161,16 @@ async function act(card, ch, id, n){
     return save({ marks: m });
   }
   if (id === "reveal") {
-    if (!await showConfirm(`Revelar-se com ${s.corruption} de Corrupção? Todos verão e não dá para voltar.`)) return;
-    return mutate(ch, () => ({ impostor: { c: s.corruption, marks: s.marks || [], at: Date.now(), betrayed: false } }));
+    if (!await showConfirm(`Revelar-se com ${corr(s)} de Corrupção? Todos verão e não dá para voltar.`)) return;
+    return mutate(ch, () => ({ impostor: { c: corr(s), marks: s.marks || [], at: Date.now(), betrayed: false } }));
   }
-  const a = ACTS[id], fake = id === "alibi", target = a.target ? byId(q("[data-imp-target]")?.value) : ch;
+  const a = ACTS[id], fake = id === "alibi", target = a.target ? byId(q("[data-imp-target]:checked")?.value) : ch;
   const kind = fake ? q("[data-imp-alibi]").value : id, o = OMENS[kind];
-  if (!target || !o || (s.cds?.[id] || 0) > Date.now()) return;
-  let ok = true;
+  if (!target) return showAlert("Escolha a vítima primeiro.");
+  if (!o || (s.cds?.[id] || 0) > Date.now()) return;
+  let ok = true, spared = false;
   await mutate(target, (d) => {
-    ok = true;
+    ok = true; spared = false;
     const omens = [...(d.omens || []), { id: `${Date.now()}${Math.random().toString(36).slice(2, 6)}`, k: kind, at: Date.now() }].slice(-10);
     if (kind === "sussurro") return { energy: NRG.spendEnergy(d, fake ? 10 : 30), omens };
     if (kind === "sabotar") {
@@ -137,12 +180,15 @@ async function act(card, ch, id, n){
       return { omens, items: d.items.map((i) => i === it ? { ...i, def: { ...i.def, hp, broken: !hp, equipped: !!hp } } : i) };
     }
     const r = applyPacket({ ...d, id: target.id }, { dmg: rollDice(fake ? "1d6" : "2d6").total, heal: 0, fx: [], used: [], src: "sombras" });
+    // a parte humana não deixa o golpe matar
+    if ((r.patch.damage ?? d.damage ?? 0) >= maxDamageOf(d)) { spared = true; return null; }
     return { ...r.patch, omens };
   });
+  if (spared) return remorse(target, target.id === ch.id);
   if (!ok) return showAlert("Essa ficha não tem armadura nem escudo equipado.");
   const line = o.log[Math.floor(Math.random() * o.log.length)];
   C.log(o.ico, line.replace("%n", `<b>${esc(target.fullName)}</b>`));
-  await save({ corruption: Math.min(100, s.corruption + a.c), [`cds.${id}`]: Date.now() + COOLDOWN });
+  await save({ ...gain(s, a.c), [`cds.${id}`]: Date.now() + COOLDOWN });
 }
 
 // avisos na aba Resumo: só o dono da ficha e os narradores veem
@@ -155,6 +201,10 @@ export function omensHtml(ch){
 
 export function bindImpostor(card, ch){
   const t = card.querySelector("[data-pact-t]"), r = card.querySelector("[data-pact-r]");
+  card.querySelectorAll("[data-imp-target]").forEach((e) => e.onchange = () => { draft.target = e.value; });
+  card.querySelectorAll("[data-mark]").forEach((e) => e.onchange = () => { e.checked ? draft.marks.add(e.value) : draft.marks.delete(e.value); });
+  const al = card.querySelector("[data-imp-alibi]");
+  if (al) al.onchange = () => { draft.alibi = al.value; };
   if (t) t.oninput = () => { draft.t = t.value; };
   if (r) r.oninput = () => { draft.r = r.value; };
   card.querySelectorAll("[data-omen]").forEach((b) => b.onclick = () => mutate(ch, (d) => ({ omens: (d.omens || []).filter((m) => m.id !== b.dataset.omen) }))
@@ -178,4 +228,36 @@ function revealScreen(ch){
   el.onclick = () => el.remove();
   document.body.append(el);
   setTimeout(() => el.remove(), 8000);
+}
+
+// cerimônia do sorteio: igual para todos; o destino só aparece para quem tocar
+function drawScreen(at){
+  const list = C.characters(), k = `rl-imp-draw-${cid()}-${at}`;
+  if (!at || !list.length || Date.now() - at > 600000) return;
+  try { if (localStorage.getItem(k)) return; localStorage.setItem(k, "1"); } catch { return; }
+  document.querySelector(".imp-screen")?.remove();
+  const el = document.createElement("div");
+  el.className = "imp-screen imp-draw";
+  el.setAttribute("role", "dialog");
+  el.innerHTML = `<div><p class="imp-omin">As Parcas estão escolhendo…</p><div class="imp-ring">${list.map((c) => `<span>${face(c)}</span>`).join("")}</div>
+    <div class="imp-end" hidden><span class="imp-eyes" aria-hidden="true">👁️ 👁️</span><h2>Há um impostor entre nós</h2><p>Olhe bem para quem está ao seu lado.</p>
+    <button data-fate>ver meu destino</button> <button data-close>fechar</button></div></div>`;
+  document.body.append(el);
+  const faces = [...el.querySelectorAll(".imp-ring span")];
+  const q = (x) => el.querySelector(x);
+  const finish = () => { q(".imp-ring").remove(); q(".imp-omin").remove(); q(".imp-end").hidden = false; };
+  let step = 0, last = -1;
+  const spin = () => {
+    faces[last]?.classList.remove("on");
+    last = (last + 1 + Math.floor(Math.random() * Math.max(1, faces.length - 1))) % faces.length;
+    faces[last].classList.add("on");
+    if (++step < 26) setTimeout(spin, 70 + step * step * 0.6); else setTimeout(finish, 900);
+  };
+  matchMedia("(prefers-reduced-motion: reduce)").matches ? finish() : spin();
+  q("[data-close]").onclick = () => el.remove();
+  q("[data-fate]").onclick = (e) => {
+    const me = [...secrets.keys()].map(byId).find((c) => c && C.isMine(c));
+    e.target.replaceWith(Object.assign(document.createElement("p"), { className: "imp-fate", textContent: me ? `É você. ${me.fullName} é o impostor. Não conte a ninguém.`
+      : C.isNarrator() ? "Você narra esta história. O nome está no painel acima das fichas." : "Você não foi escolhido. Por enquanto, confie em ninguém." }));
+  };
 }
