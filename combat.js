@@ -1,6 +1,7 @@
 // Iniciativa de combate: rodada dos jogadores × rodada das ameaças.
 // Cada ficha guarda turn = { r: "idDoCombate:rodada", atk, items, lost }.
 // Regra: no máximo 1 ataque e atk + items <= 2.
+import { renderChamp } from "./champ.js";
 import * as EN from "./percy-engine.js";
 import { showAlert, showConfirm } from "./dialogs.js";
 
@@ -139,6 +140,8 @@ function announce(){
 let rulesOpen = false;
 
 export function renderCombat(){
+  const champ = $("champPane"), camp = ctx?.campaign();
+  if (champ) { champ.hidden = !camp || ctx.classic() || ctx.threatsLabel(); if (!champ.hidden) renderChamp(champ, camp, ctx).catch((e) => console.error(e)); }
   const view = $("campaignDetailView"), pane = $("cbPane");
   if (!ctx?.campaign() || !pane) return;
   const narr = ctx.isNarrator(), c = cfg(), t = threats();
@@ -181,6 +184,11 @@ export function renderCombat(){
 
 // Faixa na própria ficha; no D6/D20 é por ela que se registra o ataque.
 export function decorateCombat(card, ch){
+  if (ch.medals?.length) {
+    const m = document.createElement("div");
+    m.className = "cp-medals"; m.textContent = ch.medals.join("  ");
+    card.append(m);
+  }
   if (!ctx || !on() || out(ch)) return;
   const s = state(ch), t = threats(), mine = ctx.isNarrator() || ctx.isMine(ch);
   const el = document.createElement("div");
@@ -194,7 +202,7 @@ export function decorateCombat(card, ch){
 }
 
 // Trava geral: na vez das ameaças o jogador só navega.
-const FREE = "#cbTabs,#backToCampaigns,.modal-close,[data-sheet-tab],[data-ctl-tab],[data-rules-toggle],#characterSearch,#eventMoreBtn,[class*='event-filter'],summary,[class*='dialog']";
+const FREE = "#cbTabs,#backToCampaigns,.modal-close,[data-sheet-tab],[data-ctl-tab],[data-rules-toggle],#characterSearch,#eventMoreBtn,[class*='event-filter'],summary,#champPane *,[class*='dialog']";
 function guard(e){
   if (!ctx?.campaign() || !threats() || ctx.isNarrator()) return;
   const el = e.target.closest?.("button,input,select,textarea,label,[role=button]");

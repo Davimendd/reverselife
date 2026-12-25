@@ -1,0 +1,266 @@
+// Campeonatos do acampamento. Escolhas secretas, reveladas juntas pelo narrador.
+import { getDb, getFirestoreFns, getAuthInstance } from "./firebase-core.js";
+import { attrValue } from "./rules.js";
+import { GOD_BY_ID } from "./olympus-data.js";
+import { showAlert, showConfirm } from "./dialogs.js";
+
+const ZONES = ["Base Vermelha", "Bosque Vermelho", "Riacho", "Bosque Azul", "Base Azul"];
+const ROLES = { atk: "Atacante", gua: "Guardião", bat: "Batedor", est: "Estrategista", cur: "Curandeiro" };
+const TEAM = { r: "Ares", a: "Atena" }, foe = (t) => (t === "r" ? "a" : "r"), home = (t) => (t === "r" ? 0 : 4);
+const NAMES = { ctf: "Caça Bandeiras", prova: "Prova dos Campeões", chale: "Desafio dos Chalés" };
+const STAGES = { ctf: ["Partida"], prova: ["Tiro ao Alvo", "Obstáculos", "Duelo"], chale: ["Enigma do Oráculo", "Artefato Perdido", "Travessia Impossível"] };
+
+const MAT = { tabua: "Tábua", corda: "Corda", escudo: "Escudo" };
+const SPOTS = ["A1","A2","A3","B1","B2","B3","C1","C2","C3"];
+const HELP = {
+  geral: ["Cada um escolhe em segredo. Quando o narrador revela, tudo acontece junto. Os dados são rolados pelo site: d20 + atributo.", "Poder divino: +4 (o ultimate dá +8), cada poder uma vez por competição. Item do inventário: +2, uma vez por competição, sem gastar o item. Aqui não se gasta Energia Divina.", "Quem não participa pode torcer: +1 nos testes do escolhido na rodada.", "Cada competição vale até 100 pontos. Premiação pela soma: 100, 75, 50, 30 (4º ao 7º) e 15 dracmas. Os três primeiros e a menção honrosa ganham medalha na ficha."],
+  ctf: ["Objetivo: pegar a bandeira adversária e levá-la até a sua base. Após 10 rodadas, vence quem a levou mais longe.", "Ações: avançar, recuar, atacar alguém na sua zona (Força contra Agilidade), proteger a zona, pegar ou devolver a bandeira (Agilidade 15), armar armadilha, cuidar de um aliado (Carisma 10), apoiar um aliado na mesma zona (+3, Estrategista +5).", "Funções: Atacante +3 ao pegar a bandeira; Guardião +3 ao proteger; Batedor enxerga 2 zonas e percebe armadilhas; Estrategista faz armadilhas mais difíceis; Curandeiro +5 ao cuidar.", "Fôlego 2: ao zerar, você vai para a enfermaria por 1 rodada. O dano não passa para a ficha. Névoa: você só vê inimigos próximos. Poseidon ganha +3 no Riacho.", "Pontos: rodada 2, captura 50, devolver 20, derrubar o portador 15, curar ou armadilha 10, vitória da equipe +25 e +20 dracmas."],
+  prova: ["Tiro ao Alvo (Agilidade): alvo 10 vale 5, alvo 15 vale 10, alvo 18 vale 13.", "Obstáculos (Agilidade): rota segura 10 vale 6, rota arriscada 15 vale 12.", "Duelo (Força contra Agilidade): até 2 desafios por semideus, fôlego 3. Acerto vale 8, derrubar vale 25."],
+  chale: ["Enigma: o narrador lê a charada, todos respondem em segredo e ele marca os acertos (30).", "Artefato: escondido num mapa 3x3. Escolha um local. Intelecto 15 revela uma pista. Quem acertar ganha 40.", "Travessia (Intelecto 12): escolha um material. Acerto avança e vale 10. Resultado abaixo de 8 quebra o material."],
+};
+let helpOpen = false, seenWin = "", seenStart = "";
+let ctx, db, fs, uid, camp = null, subs = [], choices = {}, busy = false;
+const C = () => camp?.champ, key = (c) => `${c.id}:${c.stage}:${c.round}`;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
+const chars = () => ctx.characters(), who = (id) => chars().find((x) => x.id === id);
+const nm = (id) => esc(who(id)?.fullName || "?");
+const d20 = () => 1 + Math.floor(Math.random() * 20);
+const save = (patch) => ctx.api.patchCampaign(camp.id, patch);
+
+export async function renderChamp(host, campaign, context){
+  ctx = context;
+  db ||= await getDb(); fs ||= await getFirestoreFns(); uid = (await getAuthInstance())?.currentUser?.uid;
+  const sig = `${campaign.id}|${ctx.isNarrator()}|${chars().filter((c) => c.creatorUid === uid).map((c) => c.id)}`;
+  camp = campaign;
+  if (host.dataset.sig !== sig) {
+    host.dataset.sig = sig; subs.forEach((u) => u()); choices = {};
+    const col = fs.collection(db, "campaigns", camp.id, "champChoices"), fail = (e) => console.error("campeonato:", e);
+    subs = ctx.isNarrator()
+      ? [fs.onSnapshot(col, (s) => { choices = Object.fromEntries(s.docs.map((d) => [d.id, d.data()])); draw(host); }, fail)]
+      : chars().filter((c) => c.creatorUid === uid).map((c) => fs.onSnapshot(fs.doc(col, c.id), (d) => { choices[c.id] = d.data(); draw(host); }, fail));
+    host.onclick = (e) => { const b = e.target.closest("[data-ch]"); if (b) act(host, b); };
+  }
+  draw(host);
+}
+
+const opt = (v, t) => `<option value="${v}">${t}</option>`;
+const help = (type) => `<details class="cp-help" ${helpOpen ? "open" : ""}><summary>Como funciona</summary>${[...HELP.geral, ...(type ? HELP[type] : [...HELP.ctf, ...HELP.prova, ...HELP.chale])].map((t) => `<p>${t}</p>`).join("")}</details>`;
+const powers = (id) => GOD_BY_ID[who(id)?.percy?.god]?.powers || [];
+function extras(c, id){
+  const used = c.p[id].used || [], pw = powers(id).map((p, i) => [p.name || p.l || p.n || `Poder ${i + 1}`, i]).filter(([n]) => !used.includes(n));
+  const it = used.includes("item") ? [] : who(id)?.items || [];
+  return `<select data-f="pw">${opt("", "sem poder")}${pw.map(([n, i]) => opt(i, "✨ " + esc(n))).join("")}</select><select data-f="it">${opt("", "sem item")}${it.map((x) => opt(esc(x.name), "🎒 " + esc(x.name))).join("")}</select>`;
+}
+function cheer(c, id){
+  return `<div class="cp-form" data-id="${id}"><b>${nm(id)}</b> na torcida<select data-f="t">${Object.keys(c.p).map((x) => opt(x, nm(x))).join("")}</select><input type="hidden" data-f="a" value="cheer"><button data-ch="send">${choices[id]?.k === key(c) ? "Trocar torcida" : "Torcer"}</button></div>`;
+}
+const visible = (c, p) => {
+  if (ctx.isNarrator()) return true;
+  const mine = Object.entries(c.p).filter(([id]) => who(id)?.creatorUid === uid).map(([, m]) => m);
+  return !mine.length || mine.some((m) => m.team === p.team || Math.abs(m.pos - p.pos) <= (m.role === "bat" ? 2 : 1));
+};
+const ICON = { adv: "👣", back: "↩️", atk: "⚔️", guard: "🛡️", grab: "🚩", trap: "🕸️", heal: "🌿", help: "🤝", 10: "🎯", 15: "🏹", 18: "🦅", tabua: "🪵", corda: "🪢", escudo: "🛡️" };
+const face = (id) => who(id)?.photoUrl ? `<img src="${esc(who(id).photoUrl)}" alt="">` : `<i>${esc((who(id)?.fullName || "?")[0])}</i>`;
+// troca a lista de ações por botões grandes, mais fáceis de tocar
+function tiles(host){
+  host.querySelectorAll('select[data-f="a"]').forEach((sel) => {
+    const box = document.createElement("div"); box.className = "cp-tiles"; box.setAttribute("role", "radiogroup");
+    const name = "a-" + sel.closest("[data-id]").dataset.id;
+    box.innerHTML = [...sel.options].map((o, i) => `<label><input type="radio" data-f="a" name="${name}" value="${o.value}" ${i ? "" : "checked"}><span><b>${ICON[o.value] || "📍"}</b>${esc(o.text)}</span></label>`).join("");
+    sel.replaceWith(box);
+  });
+}
+function podium(rank){
+  const top = [1, 0, 2].filter((i) => rank[i]);
+  return `<div class="cp-podium">${top.map((i) => `<div class="p${i + 1}">${face(rank[i].id)}<span>${nm(rank[i].id)}</span><b>${rank[i].sum}</b><em>${i + 1}º</em></div>`).join("")}</div>`;
+}
+function fanfare(){
+  try {
+    const a = new AudioContext();
+    [392, 523, 659, 784].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * 0.18; o.type = "sawtooth"; o.frequency.value = f; g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4); o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.4); });
+    setTimeout(() => a.close(), 1500);
+  } catch {}
+}
+function cue(c){
+  if (!c?.on) return;
+  if (seenStart !== c.id) { seenStart = c.id; fanfare(); }
+  if (!c.win || seenWin === c.id) return;
+  seenWin = c.id; fanfare();
+  const el = document.createElement("div");
+  el.className = `cp-splash ${c.win}`; el.setAttribute("role", "status");
+  el.innerHTML = `<div><i>⚑</i><b>Vitória de ${TEAM[c.win]}</b><span>a bandeira é nossa</span></div>`;
+  el.onclick = () => el.remove(); document.body.append(el); setTimeout(() => el.remove(), 4000);
+}
+function form(c, id){
+  const p = c.p[id], sent = choices[id]?.k === key(c);
+  if (p.down) return `<p><b>${nm(id)}</b> está na enfermaria nesta rodada.</p>`;
+  const others = Object.keys(c.p).filter((x) => x !== id && (c.type !== "ctf" || c.p[x].pos === p.pos));
+  let f = "";
+  if (c.type === "ctf") f = `<select data-f="a">${opt("adv", "Avançar")}${opt("back", "Recuar")}${opt("atk", "Atacar")}${opt("guard", "Proteger a zona")}${opt("grab", "Pegar ou devolver bandeira")}${opt("trap", "Armar armadilha")}${opt("heal", "Cuidar de um aliado")}${opt("help", "Apoiar um aliado")}</select><select data-f="t">${opt("", "alvo do ataque")}${others.map((x) => opt(x, (c.p[x].team === p.team ? "aliado: " : "inimigo: ") + nm(x))).join("")}</select>`;
+  else if (c.type === "prova") f = c.stage === 0 ? `<select data-f="a">${opt(10, "Alvo perto (10)")}${opt(15, "Alvo médio (15)")}${opt(18, "Alvo longe (18)")}</select>`
+    : c.stage === 1 ? `<select data-f="a">${opt(10, "Rota segura (10)")}${opt(15, "Rota arriscada (15)")}</select>`
+    : (p.duels || 0) >= 2 ? "<small>Você já fez seus 2 duelos.</small>" : `<select data-f="t">${others.filter((x) => !c.p[x].down).map((x) => opt(x, "Desafiar " + nm(x))).join("")}</select>`;
+  else f = c.stage === 0 ? `<input data-f="t" maxlength="120" placeholder="Sua resposta ao enigma">`
+    : c.stage === 1 ? `<select data-f="a">${SPOTS.map((x) => opt(x, "Procurar em " + x)).join("")}</select>`
+    : `<select data-f="a">${Object.entries(MAT).map(([k, n]) => opt(k, `${n} (restam ${c.mat[k]})`)).join("")}</select>`;
+  return `<div class="cp-form" data-id="${id}"><b>${nm(id)}</b>${c.type === "ctf" ? `<small>${TEAM[p.team]}, ${ROLES[p.role]}, ${ZONES[p.pos]}, fôlego ${p.hp}</small>` : ""}${f}${extras(c, id)}<button data-ch="send">${sent ? "Trocar escolha" : "Enviar em segredo"}</button>${sent ? "<small>Escolha guardada.</small>" : ""}</div>`;
+}
+
+function draw(host){
+  const c = C(), narr = ctx.isNarrator(), rank = Object.entries(camp.champRank || {}).map(([id, v]) => ({ id, ...v, sum: (v.ctf || 0) + (v.prova || 0) + (v.chale || 0) })).sort((a, b) => b.sum - a.sum);
+  if (host.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)) return;
+  let h = `<header class="cp-hero"><h3>Campeonatos do acampamento</h3><p>Glória, dracmas e medalhas para quem se destacar.</p></header>`;
+  h += help(c?.on && c.type);
+  cue(c);
+  if (!c?.on) h += narr ? `<div class="cp-cards">${[["ctf", "🚩", "Duas equipes, uma bandeira em cada lado."], ["prova", "🏛️", "Alvos, obstáculos e duelos, cada um por si."], ["chale", "📜", "Enigma, artefato e travessia em grupo."]].map(([k, i, d]) => `<button class="${k}" data-ch="start" data-v="${k}"><i>${i}</i><b>${NAMES[k]}</b><span>${d}</span></button>`).join("")}</div>` : "<p>Nenhum campeonato em andamento.</p>";
+  else {
+    h += `<div class="cp-title ${c.type}"><h4>${STAGES[c.type][c.stage]}</h4><span>${NAMES[c.type]}</span><b>Rodada ${c.round}</b></div>`;
+    if (c.type === "prova") h += `<div class="cp-roster">${Object.entries(c.p).sort((a, b) => b[1].pts - a[1].pts).map(([id, p]) => `<div>${face(id)}<span>${nm(id)}</span><b>${p.pts} pts</b>${c.stage === 2 ? `<small>${"❤️".repeat(Math.max(0, p.hp))}</small>` : ""}</div>`).join("")}</div>`;
+    if (c.type === "ctf") h += `<div class="cp-map">${ZONES.map((z, i) => `<div class="z${i}"><small>${z}</small>${["r", "a"].map((t) => c.flag[t].pos === i && !c.flag[t].by ? `<em class="${t}">⚑</em>` : "").join("")}${Object.entries(c.p).filter(([, p]) => p.pos === i && visible(c, p)).map(([id, p]) => `<span class="${p.team} ${p.down ? "down" : ""}">${face(id)}${nm(id)}${c.flag[foe(p.team)].by === id ? " ⚑" : ""}${p.down ? " ✚" : ""}</span>`).join("")}</div>`).join("")}</div>`;
+    if (c.type === "chale" && c.stage === 1) h += `<div class="cp-grid">${SPOTS.map((x) => `<span class="${c.out?.includes(x) ? "no" : ""}">${x}</span>`).join("")}</div>`;
+    h += chars().filter((x) => x.creatorUid === uid).map((x) => (c.p[x.id] ? form(c, x.id) : cheer(c, x.id))).join("");
+    if (narr) {
+      const sent = Object.keys(c.p).filter((id) => choices[id]?.k === key(c));
+      h += `<div class="cp-ready"><progress max="${Object.keys(c.p).length}" value="${sent.length}"></progress>${sent.length} de ${Object.keys(c.p).length} já escolheram</div>`;
+      if (c.type === "chale" && c.stage === 0) h += sent.map((id) => `<label><input type="checkbox" data-ok="${id}"> ${nm(id)}: ${esc(choices[id].t)}</label>`).join("") + "<small>Marque as respostas certas antes de revelar.</small>";
+      h += `<button data-ch="reveal">Revelar rodada</button>${c.stage < STAGES[c.type].length - 1 ? `<button data-ch="next">Próxima prova</button>` : ""}<button data-ch="end">Encerrar competição</button>`;
+    }
+    h += `<ol class="cp-log">${(c.log || []).map((l) => `<li>${l}</li>`).join("")}</ol>`;
+  }
+  h += `<h4>Ranking do acampamento</h4>` + (rank.length ? `${podium(rank)}<table><tr><th>Semideus</th><th>Bandeira</th><th>Campeões</th><th>Chalés</th><th>Total</th></tr>${rank.map((r) => `<tr><td>${nm(r.id)}</td><td>${r.ctf || 0}</td><td>${r.prova || 0}</td><td>${r.chale || 0}</td><td><b>${r.sum}</b></td></tr>`).join("")}</table>` : "<p>Sem pontos ainda.</p>");
+  if (narr && rank.length && !c?.on) h += `<select data-men>${rank.map((r) => opt(r.id, nm(r.id))).join("")}</select><select data-tit>${["Coragem", "Liderança", "Inteligência", "Espírito de Equipe"].map((t) => opt(t, t)).join("")}</select>${camp.champBest ? `<small>Maior teste: ${nm(camp.champBest.id)} (${camp.champBest.v})</small>` : ""}<button data-ch="award">Fazer a premiação</button>`;
+  host.innerHTML = h;
+  tiles(host);
+  host.querySelector(".cp-help").ontoggle = (e) => { helpOpen = e.target.open; };
+}
+
+function resolve(c, ok){
+  const log = [], ids = Object.keys(c.p), pick = {}; let best = camp.champBest;
+  ids.forEach((id) => { if (!c.p[id].down && choices[id]?.k === key(c)) pick[id] = choices[id]; });
+  const boost = {};
+  Object.entries(pick).forEach(([id, ch]) => {
+    const p = c.p[id]; p.used ||= []; boost[id] = 0;
+    const pw = ch.pw !== "" && ch.pw != null ? powers(id)[+ch.pw] : null;
+    if (pw) { const n = pw.name || pw.l || pw.n || `Poder ${+ch.pw + 1}`; boost[id] += +ch.pw >= 2 ? 8 : 4; p.used.push(n); log.push(`✨ ${nm(id)} invocou ${esc(n)}.`); }
+    if (ch.it) { boost[id] += 2; p.used.push("item"); log.push(`🎒 ${nm(id)} usou ${ch.it}.`); }
+  });
+  Object.entries(choices).forEach(([, ch]) => { if (ch.a === "cheer" && ch.k === key(c) && c.p[ch.t]) boost[ch.t] = (boost[ch.t] || 0) + 1; });
+  const roll = (id, attr, bonus = 0) => { const v = d20() + attrValue(who(id), attr) + bonus + (boost[id] || 0); if (!best || v > best.v) best = { id, v }; return v; };
+  const pts = (id, n) => { c.p[id].pts += n; };
+  const hurt = (id, from) => {
+    const p = c.p[id]; p.hp--; log.push(`${nm(from)} acertou ${nm(id)}.`);
+    if (p.hp > 0) return;
+    p.down = 2; p.hp = 2;
+    if (c.type === "ctf") { const f = c.flag[foe(p.team)]; if (f.by === id) { f.by = ""; f.pos = p.pos; pts(from, 15); log.push("A bandeira caiu."); } p.pos = home(p.team); }
+    log.push(`${nm(id)} caiu e vai para a enfermaria.`);
+  };
+  if (c.type === "ctf") {
+    const by = (a) => Object.keys(pick).filter((id) => pick[id].a === a && !c.p[id].down);
+    ids.forEach((id) => pts(id, 2));
+    by("help").forEach((id) => { const t = pick[id].t; if (c.p[t]?.team === c.p[id].team && c.p[t].pos === c.p[id].pos) { boost[t] = (boost[t] || 0) + (c.p[id].role === "est" ? 5 : 3); log.push(`${nm(id)} apoiou ${nm(t)}.`); } });
+    by("trap").forEach((id) => { c.traps.push({ z: c.p[id].pos, team: c.p[id].team, by: id }); });
+    by("heal").forEach((id) => { const me = c.p[id], al = ids.find((x) => x !== id && c.p[x].team === me.team && (c.p[x].down || c.p[x].hp < 2)); if (al && roll(id, "carisma", me.role === "cur" ? 5 : 0) >= 10) { c.p[al].down = 0; c.p[al].hp = 2; pts(id, 10); log.push(`${nm(id)} recuperou ${nm(al)}.`); } });
+    const river = (id) => (c.p[id].pos === 2 && who(id)?.percy?.god === "poseidon" ? 3 : 0);
+    by("atk").forEach((id) => { const t = pick[id].t, me = c.p[id]; if (!t || me.down || c.p[t]?.team === me.team || c.p[t]?.down || c.p[t].pos !== me.pos) return; if (roll(id, "forca", river(id)) > roll(t, "agilidade", (pick[t]?.a === "guard" ? 3 : 0) + river(t))) hurt(t, id); else log.push(`${nm(t)} desviou de ${nm(id)}.`); });
+    ["adv", "back"].forEach((a) => by(a).forEach((id) => {
+      const p = c.p[id]; p.pos = Math.max(0, Math.min(4, p.pos + (p.team === "r" ? 1 : -1) * (a === "adv" ? 1 : -1)));
+      const i = c.traps.findIndex((t) => t.z === p.pos && t.team !== p.team);
+      if (i >= 0) { const t = c.traps.splice(i, 1)[0]; if (roll(id, "intelecto", p.role === "bat" ? 6 : 0) < (c.p[t.by].role === "est" ? 18 : 15)) { pts(t.by, 10); log.push("Uma armadilha disparou!"); hurt(id, t.by); } else log.push(`${nm(id)} percebeu uma armadilha.`); }
+      by("guard").filter((g) => c.p[g].pos === p.pos && c.p[g].team !== p.team).slice(0, 1).forEach((g) => { if (!p.down && roll(g, "forca", c.p[g].role === "gua" ? 3 : 0) > roll(id, "agilidade")) hurt(id, g); });
+      const f = c.flag[foe(p.team)]; if (f.by === id) f.pos = p.pos;
+    }));
+    by("grab").forEach((id) => {
+      const p = c.p[id], mine = c.flag[p.team], f = c.flag[foe(p.team)];
+      if (!mine.by && mine.pos === p.pos && mine.pos !== home(p.team)) { mine.pos = home(p.team); pts(id, 20); log.push(`${nm(id)} devolveu a bandeira à base.`); }
+      else if (!f.by && f.pos === p.pos) { if (roll(id, "agilidade", p.role === "atk" ? 3 : 0) >= 15) { f.by = id; log.push(`🚩 ${nm(id)} pegou a bandeira de ${TEAM[foe(p.team)]}!`); } else log.push(`${nm(id)} não conseguiu pegar a bandeira.`); }
+    });
+    ["r", "a"].forEach((t) => {
+      const f = c.flag[foe(t)];
+      c.far[t] = Math.max(c.far[t], Math.abs(f.pos - home(foe(t))));
+      if (!c.win && f.by && f.pos === home(t)) { c.win = t; pts(f.by, 50); log.push(`🏆 A equipe de ${TEAM[t]} capturou a bandeira!`); }
+    });
+    if (!c.win && c.round >= 10 && c.far.r !== c.far.a) { c.win = c.far.r > c.far.a ? "r" : "a"; log.push(`🏆 Tempo esgotado: vitória de ${TEAM[c.win]}.`); }
+  } else {
+    Object.entries(pick).forEach(([id, ch]) => {
+      if (c.type === "prova" && c.stage < 2) {
+        const dt = +ch.a, v = roll(id, "agilidade"), hit = v >= dt, n = hit ? (c.stage ? (dt > 10 ? 12 : 6) : dt - 5) : 0;
+        pts(id, n); log.push(`${nm(id)}: ${v} contra ${dt}, ${hit ? `acertou (+${n})` : "errou"}.`);
+      } else if (c.type === "prova") {
+        const t = ch.t; if (!c.p[t] || c.p[t].down || c.p[id].down || (c.p[id].duels || 0) >= 2) return;
+        c.p[id].duels = (c.p[id].duels || 0) + 1;
+        if (roll(id, "forca") > roll(t, "agilidade")) { hurt(t, id); pts(id, c.p[t].down ? 25 : 8); } else log.push(`${nm(t)} defendeu o golpe de ${nm(id)}.`);
+      } else if (c.stage === 0) {
+        if (ok.has(id)) { pts(id, 30); log.push(`${nm(id)} decifrou o enigma.`); }
+      } else if (c.stage === 1) {
+        const spot = choices._mapa?.spot; if (c.found) return;
+        if (ch.a === spot) { c.found = true; pts(id, 40); log.push(`🏺 ${nm(id)} encontrou o artefato em ${spot}!`); return; }
+        (c.out ||= []).push(ch.a);
+        if (roll(id, "intelecto") >= 15) log.push(`${nm(id)} achou uma pista: o artefato ${Math.random() < 0.5 ? `está na linha ${spot[0]}` : `está na coluna ${spot[1]}`}.`);
+        else log.push(`${nm(id)} não achou nada em ${ch.a}.`);
+      } else {
+        if (!c.mat[ch.a]) return void log.push(`${nm(id)} ficou sem material.`);
+        const v = roll(id, "intelecto");
+        if (v >= 12) { pts(id, 10); c.cross++; } else if (v < 8) c.mat[ch.a]--;
+        log.push(`${nm(id)} com ${MAT[ch.a].toLowerCase()}: ${v >= 12 ? "avançou" : v < 8 ? "quebrou o material" : "hesitou"}.`);
+      }
+    });
+    if (c.type === "chale" && c.stage === 2) log.push(`Travessia: ${Math.min(c.cross, ids.length * 2)} de ${ids.length * 2}.`);
+  }
+  ids.forEach((id) => { if (c.p[id].down) c.p[id].down--; });
+  c.round++; c.log = log.length ? log : ["Nada aconteceu nesta rodada."];
+  return best || null;
+}
+
+async function act(host, b){
+  if (busy) return; busy = true;
+  const cmd = b.dataset.ch, c = C() && structuredClone(C());
+  try {
+    if (cmd === "send") {
+      const box = b.closest(".cp-form"), v = (f) => (box.querySelector(`[data-f="${f}"]:checked`) || box.querySelector(`[data-f="${f}"]`))?.value || "";
+      await fs.setDoc(fs.doc(db, "campaigns", camp.id, "champChoices", box.dataset.id), { uid, k: key(c), a: v("a"), t: v("t") });
+      document.activeElement?.blur();
+    } else if (!ctx.isNarrator()) return;
+    else if (cmd === "start") {
+      const type = b.dataset.v, p = {}, roles = Object.keys(ROLES);
+      const list = chars().filter((x) => !ctx.isDead(x)).sort(() => Math.random() - 0.5);
+      if (list.length < 2) return void showAlert("São necessários pelo menos 2 semideuses.");
+      list.forEach((x, i) => { const team = i % 2 ? "a" : "r"; p[x.id] = { team, role: roles[Math.floor(i / 2) % 5], pos: home(team), hp: type === "ctf" ? 2 : 3, down: 0, pts: 0 }; });
+      await fs.setDoc(fs.doc(db, "campaigns", camp.id, "champChoices", "_mapa"), { uid, spot: SPOTS[Math.floor(Math.random() * 9)] });
+      await save({ champ: { on: true, type, id: Date.now(), stage: 0, round: 1, p, traps: [], cross: 0, out: [], found: false, mat: { tabua: 4, corda: 3, escudo: 3 }, win: "", far: { r: 0, a: 0 }, flag: { r: { by: "", pos: 0 }, a: { by: "", pos: 4 } }, log: ["Quíron abre a competição."] } });
+      ctx.log("📯", `Quíron anuncia: começou o <b>${NAMES[type]}</b>!`);
+    } else if (cmd === "reveal") {
+      if (c.win) return void showAlert("A partida já tem vencedor. Encerre a competição.");
+      const best = resolve(c, new Set([...host.querySelectorAll("[data-ok]:checked")].map((x) => x.dataset.ok)));
+      await save({ champ: c, champBest: best });
+      c.log.forEach((l) => ctx.log("🏕️", l));
+    } else if (cmd === "next") {
+      c.stage++; c.round = 1; Object.values(c.p).forEach((p) => { p.down = 0; p.hp = 3; });
+      await save({ champ: c });
+    } else if (cmd === "end") {
+      if (!await showConfirm("Encerrar e somar os pontos ao ranking?")) return;
+      const rank = structuredClone(camp.champRank || {});
+      for (const [id, p] of Object.entries(c.p)) {
+        const won = c.type === "ctf" && c.win === p.team;
+        (rank[id] ||= {})[c.type] = (rank[id][c.type] || 0) + Math.min(100, p.pts + (won ? 25 : 0));
+        if (won && who(id)) await ctx.api.patchCharacter(camp.id, id, { drachmas: (who(id).drachmas || 0) + 20 });
+      }
+      await save({ champ: { on: false }, champRank: rank });
+    } else if (cmd === "award") {
+      if (!await showConfirm("Entregar dracmas e medalhas e zerar o ranking?")) return;
+      const men = host.querySelector("[data-men]").value, tit = host.querySelector("[data-tit]").value;
+      const rows = Object.entries(camp.champRank).map(([id, v]) => [id, Object.values(v).reduce((s, n) => s + n, 0)]).sort((a, b) => b[1] - a[1]);
+      let place = 0;
+      for (const [i, [id, sum]] of rows.entries()) {
+        if (!i || sum < rows[i - 1][1]) place = i + 1;   // empate divide a colocação
+        const ch = who(id); if (!ch) continue;
+        const medals = [...(ch.medals || [])];
+        if (place <= 3) medals.push(`${["🥇", "🥈", "🥉"][place - 1]} ${place}º lugar do acampamento`);
+        if (id === men) medals.push(`🎖️ Menção honrosa: ${tit}`);
+        await ctx.api.patchCharacter(camp.id, id, { drachmas: (ch.drachmas || 0) + ([100, 75, 50][place - 1] || (place <= 7 ? 30 : 15)), medals });
+      }
+      await save({ champRank: {}, champBest: null });
+      ctx.log("🏅", `Quíron entregou a premiação. Menção honrosa: <b>${nm(men)}</b> (${tit}).`);
+    }
+  } catch (e) { console.error(e); showAlert("Não foi possível salvar. Confira a conexão e se as novas regras do Firestore foram publicadas."); }
+  finally { busy = false; }
+}

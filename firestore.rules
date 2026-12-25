@@ -218,6 +218,12 @@ service cloud.firestore {
         allow delete: if request.auth != null && (isNarrator(campaignId) || request.auth.uid == resource.data.get('creatorUid', ''));
       }
 
+      match /champChoices/{characterId} {
+        allow read: if request.auth != null && (isNarrator(campaignId) || resource == null || resource.data.uid == request.auth.uid);
+        allow create, update: if isNarrator(campaignId) || request.auth != null && request.resource.data.uid == request.auth.uid
+          && get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId)).data.creatorUid == request.auth.uid;
+      }
+
       match /impostor/{characterId} {
         function ownsChar() {
           return request.auth != null && get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId)).data.creatorUid == request.auth.uid;
