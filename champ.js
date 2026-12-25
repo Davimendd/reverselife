@@ -5,6 +5,7 @@ import { GOD_BY_ID } from "./olympus-data.js";
 import { showAlert, showConfirm } from "./dialogs.js";
 import { PERKS, perkText } from "./champ-perks.js";
 import { rankHtml } from "./champ-rank.js";
+import { applyDraft, canPick, canDrop, size } from "./champ-draft.js";
 import { helpHtml } from "./champ-help.js";
 
 const ZONES = ["Base Vermelha", "Bosque Vermelho", "Riacho", "Bosque Azul", "Base Azul"];
@@ -153,16 +154,29 @@ function form(c, id){
 }
 
 // escolha de time antes da partida: cada um grava a sua, o narrador publica para todos
-const teamOf = (c, id) => (choices[id]?.k === key(c) && choices[id].a === "team" ? choices[id].t : c.p[id].team);
+const teamOf = (c, id) => (!c.cap && choices[id]?.k === key(c) && choices[id].a === "team" && (choices[id].lv || 0) === (c.lv || 0) ? choices[id].t : c.p[id].team);
 function lobby(c, narr){
   const ids = Object.keys(c.p), mine = ids.filter((id) => who(id)?.creatorUid === uid);
-  const chip = (id) => `<span class="cp-chip">${face(id)}${nm(id)}</span>`;
+  const isCap = (id) => c.cap?.r === id || c.cap?.a === id;
+  const chip = (id) => `<span class="cp-chip">${face(id)}${nm(id)}${isCap(id) ? " 👑" : ""}</span>`;
   const side = (t) => { const l = ids.filter((id) => teamOf(c, id) === t); return `<section class="cp-side ${t}"><i>${t === "r" ? "⚔️" : "🦉"}</i><h4>${TEAM[t]}</h4><small>${l.length} semideus(es)</small>${l.map(chip).join("") || "<em>Ninguém ainda</em>"}</section>`; };
   const free = ids.filter((id) => !teamOf(c, id));
   return `<div class="cp-title ctf"><h4>Escolha o seu lado</h4><span>${NAMES.ctf}</span><b>Preparação</b></div><div class="cp-versus">${side("r")}<b>VS</b>${side("a")}</div>`
-    + mine.map((id) => `<div class="cp-pick" data-id="${id}"><b>${nm(id)}, por quem você luta?</b>${["r", "a"].map((t) => `<button class="${t}" data-ch="team" data-v="${t}" aria-pressed="${teamOf(c, id) === t}">${TEAM[t]}</button>`).join("")}</div>`).join("")
+    + (c.cap ? mine.filter(isCap).map((id) => draftPanel(c, id, free)).join("") + `<p class="cp-free">Os representantes (👑) montam as equipes. A diferença entre os lados é de no máximo 1.</p>`
+      : mine.map((id) => `<div class="cp-pick" data-id="${id}"><b>${nm(id)}, por quem você luta?</b>${["r", "a"].map((t) => `<button class="${t}" data-ch="team" data-v="${t}" aria-pressed="${teamOf(c, id) === t}">${TEAM[t]}</button>`).join("")}</div>`).join(""))
+    + (narr ? capSetup(c, ids) : "")
     + (free.length ? `<p class="cp-free">Ainda sem time: ${free.map(nm).join(", ")}</p>` : "")
-    + (narr ? `<div class="cp-narr"><button class="go" data-ch="begin">Começar partida</button><button data-ch="cancel">Cancelar</button></div><small>Quem não escolher vai para o time com menos gente.</small>` : "<p>Aguarde o narrador começar a partida.</p>");
+    + (narr ? `<div class="cp-narr"><button class="go" data-ch="begin">Começar partida</button><button data-ch="cancel">Cancelar</button></div><small>Quem ficar sem time vai para o lado com menos gente.</small>` : "<p>Aguarde o narrador começar a partida.</p>");
+}
+
+function draftPanel(c, cap, free){
+  const t = c.cap.r === cap ? "r" : "a", squad = Object.keys(c.p).filter((id) => c.p[id].team === t && id !== cap);
+  const btn = (id, drop, ok) => `<button data-ch="${drop ? "drop" : "recruit"}" data-v="${id}" ${ok ? "" : "disabled"}>${drop ? "Dispensar" : "Recrutar"} ${nm(id)}</button>`;
+  return `<div class="cp-form cp-draft ${t}" data-id="${cap}"><b>Sua equipe de ${TEAM[t]}</b><small>${size(c.p, "r")} de Ares, ${size(c.p, "a")} de Atena</small>${free.length ? (canPick(c.p, t) ? "" : "<p>Agora é a vez do outro representante.</p>") : "<p>Não há mais ninguém sem time.</p>"}<div>${free.map((id) => btn(id, false, canPick(c.p, t))).join("")}${squad.map((id) => btn(id, true, canDrop(c.p, t))).join("")}</div><small>As escolhas entram quando o narrador está com esta tela aberta.</small></div>`;
+}
+function capSetup(c, ids){
+  const sel = (t) => `<label>Representante de ${TEAM[t]} <select data-cap-${t}>${ids.map((id, i) => `<option value="${id}" ${(c.cap ? c.cap[t] === id : i === (t === "r" ? 0 : 1)) ? "selected" : ""}>${nm(id)}</option>`).join("")}</select></label>`;
+  return `<div class="cp-narr">${sel("r")}${sel("a")}<button data-ch="caps">${c.cap ? "Trocar representantes" : "Definir representantes"}</button>${c.cap ? `<button data-ch="nocaps">Voltar à escolha livre</button>` : ""}<small>Definir ou trocar representantes zera as equipes.</small></div>`;
 }
 
 function draw(host){
@@ -177,7 +191,8 @@ function draw(host){
   else if (c.lobby) {
     h += lobby(c, narr);
     const moved = Object.keys(c.p).filter((id) => teamOf(c, id) !== c.p[id].team);
-    if (narr && moved.length) { const n = structuredClone(c); moved.forEach((id) => { n.p[id].team = teamOf(c, id); }); save({ champ: n }).catch((e) => console.error(e)); }
+    if (narr && c.cap) { const n = structuredClone(c); if (applyDraft(n, choices)) save({ champ: n }).catch((e) => console.error(e)); }
+    else if (narr && moved.length) { const n = structuredClone(c); moved.forEach((id) => { n.p[id].team = teamOf(c, id); }); save({ champ: n }).catch((e) => console.error(e)); }
   }
   else {
     h += `<div class="cp-title ${c.type}"><h4>${STAGES[c.type][c.stage]}</h4><span>${NAMES[c.type]}</span><b>Rodada ${c.round}${c.type === "ctf" ? " de 10" : ""}</b></div>`;
@@ -197,7 +212,7 @@ function draw(host){
   }
   h += rankHtml(rank, { nm, face, mine: (id) => who(id)?.creatorUid === uid, medals: (id) => who(id)?.medals?.length || 0 });
   if (narr && rank.length && !c?.on) h += `<select data-men>${rank.map((r) => opt(r.id, nm(r.id))).join("")}</select><select data-tit>${["Coragem", "Liderança", "Inteligência", "Espírito de Equipe"].map((t) => opt(t, t)).join("")}</select>${camp.champBest ? `<small>Maior teste: ${nm(camp.champBest.id)} (${camp.champBest.v})</small>` : ""}<button data-ch="award">Fazer a premiação</button>`;
-  const marked = [...host.querySelectorAll("[data-ok]:checked")].map((x) => x.dataset.ok), picks = ["data-men", "data-tit"].map((a) => [a, host.querySelector(`[${a}]`)?.value]);
+  const marked = [...host.querySelectorAll("[data-ok]:checked")].map((x) => x.dataset.ok), picks = ["data-men", "data-tit", "data-cap-r", "data-cap-a"].map((a) => [a, host.querySelector(`[${a}]`)?.value]);
   const sameRound = host.dataset.marks === now;
   host.dataset.marks = now;
   host.innerHTML = h;
@@ -319,9 +334,13 @@ async function act(host, b){
   const cmd = b.dataset.ch, c = C() && structuredClone(C());
   try {
     if (cmd === "team") {
-      const id = b.closest("[data-id]").dataset.id, data = { uid, k: key(c), a: "team", t: b.dataset.v };
+      const id = b.closest("[data-id]").dataset.id, data = { uid, k: key(c), a: "team", t: b.dataset.v, lv: c.lv || 0 };
       await fs.setDoc(fs.doc(db, "campaigns", camp.id, "champChoices", id), data);
       choices[id] = data; draw(host);
+    } else if (cmd === "recruit" || cmd === "drop") {
+      const id = b.closest("[data-id]").dataset.id, data = { uid, k: key(c), a: "team", t: c.cap.r === id ? "r" : "a", want: b.dataset.v, drop: cmd === "drop", lv: c.lv };
+      await fs.setDoc(fs.doc(db, "campaigns", camp.id, "champChoices", id), data);
+      choices[id] = data; b.blur(); draw(host);
     } else if (cmd === "send") {
       const box = b.closest(".cp-form"), v = (f) => (box.querySelector(`[data-f="${f}"]:checked`) || box.querySelector(`[data-f="${f}"]`))?.value || "";
       if (C().type === "ctf" && ["atk", "help"].includes(v("a"))) {
@@ -339,11 +358,20 @@ async function act(host, b){
       await fs.setDoc(fs.doc(db, "campaigns", camp.id, "champChoices", "_mapa"), { uid, spot: SPOTS[Math.floor(Math.random() * 9)] });
       await save({ champ: { on: true, lobby: type === "ctf", type, id: Date.now(), stage: 0, round: 1, p, traps: [], cross: 0, out: [], found: false, mat: { tabua: 4, corda: 3, escudo: 3 }, win: "", far: { r: 0, a: 0 }, flag: { r: { by: "", pos: 0 }, a: { by: "", pos: 4 } }, log: ["Quíron abre a competição."] } });
       ctx.log("📯", `Quíron anuncia: começou o <b>${NAMES[type]}</b>!`);
+    } else if (cmd === "caps" || cmd === "nocaps") {
+      const r = host.querySelector("[data-cap-r]").value, a = host.querySelector("[data-cap-a]").value;
+      if (cmd === "caps" && r === a) return void showAlert("Escolha um representante diferente para cada time.");
+      Object.values(c.p).forEach((m) => { m.team = ""; });
+      c.lv = Date.now();
+      if (cmd === "caps") { c.cap = { r, a }; c.p[r].team = "r"; c.p[a].team = "a"; } else delete c.cap;
+      b.blur();
+      await save({ champ: c });
     } else if (cmd === "begin") {
       const ids = Object.keys(c.p), count = { r: 0, a: 0 }, roles = Object.keys(ROLES);
       ids.forEach((id) => { c.p[id].team = teamOf(C(), id); if (c.p[id].team) count[c.p[id].team]++; });
       ids.filter((id) => !c.p[id].team).forEach((id) => { const t = count.r <= count.a ? "r" : "a"; c.p[id].team = t; count[t]++; });
       if (!count.r || !count.a) return void showAlert("Cada time precisa de pelo menos 1 semideus.");
+      if (Math.abs(count.r - count.a) > 1) return void showAlert(`Times desequilibrados: ${count.r} de Ares e ${count.a} de Atena. A diferença pode ser de no máximo 1.`);
       const n = { r: 0, a: 0 };
       ids.forEach((id) => { const m = c.p[id]; m.role = roles[n[m.team]++ % roles.length]; m.pos = home(m.team); });
       c.lobby = false;
