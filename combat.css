@@ -106,3 +106,32 @@ background:linear-gradient(105deg,rgba(77,184,255,.3),transparent 46%),linear-gr
 @keyframes cpWave{50%{transform:rotate(9deg)}}
 @media (prefers-reduced-motion:reduce){.cp-log li,.cp-map em,.cp-splash,.cp-splash i{animation:none}}
 #champPane[hidden]{display:none}
+
+/* caça bandeiras: clareza */
+.cp-goal{margin:0;padding:10px 12px;border-radius:6px;background:#d3ab5f22;border:1px dashed var(--br);font-weight:700}
+.cp-tiles:has(input[value=adv]){grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.cp-tiles small{font-size:11px;line-height:1.35;opacity:.8}
+.cp-form:has(input[value=adv]):not(:has(input[value=atk]:checked,input[value=help]:checked)) select[data-f=t]{display:none}
+.cp-map span.me{outline:2px dashed #ffd877;outline-offset:3px;border-radius:8px}.cp-map span.me::after{content:"você";color:#ffd877;font-weight:700}
+#champPane .cp-log li{display:flex;gap:10px;align-items:flex-start;--k:#d3ab5f;border-left:4px solid var(--k);line-height:1.4}
+.cp-log i{font-style:normal;font-size:22px}.cp-log small{display:block;opacity:.65;font-size:11px}
+#champPane .cp-log .flag{--k:#ffd877;background:#5c4a1a}#champPane .cp-log .hit{--k:#ff6b62;background:#3d1618}
+#champPane .cp-log .heal{--k:#63d29a}#champPane .cp-log .trap{--k:#ff9d42}#champPane .cp-log .miss,#champPane .cp-log .move{--k:#8296ad}
+
+/* cenários da prova e dos chalés */
+.cp-scene{display:grid;justify-items:center;gap:14px;padding:18px 10px;border:2px solid var(--br);border-radius:10px;text-align:center}
+.cp-scene.range{background:linear-gradient(#21466b 0 40%,#1c4429 40%)}
+.cp-target{width:130px;aspect-ratio:1;border-radius:50%;border:4px solid #3b2c16;background:radial-gradient(#ffd23f 0 18%,#d63a30 0 38%,#2a6fc0 0 58%,#111 0 78%,#f4f1e6 0)}
+.cp-scene .cp-roster{justify-content:center}.cp-scene .cp-roster>div{background:#0b1a2bcc}
+.cp-scene.course{background:#4a3618;justify-items:stretch}
+.cp-lane{display:grid;grid-template-columns:80px 1fr 28px;gap:8px;align-items:center;font-size:12px;overflow-wrap:anywhere}
+.cp-lane>div{position:relative;height:46px;margin-right:42px;border-bottom:4px dashed var(--br);background:repeating-linear-gradient(90deg,transparent 0 18%,#0006 18% 20%)}
+.cp-lane u{position:absolute;top:0;text-decoration:none;transition:left .8s}
+.cp-scene.arena{background:radial-gradient(ellipse,#a8844a,#4a3618)}
+.cp-scene.scroll{color:#3b2c16;background:linear-gradient(90deg,#b8975a,#f0e0b4 12% 88%,#b8975a);font-family:Cinzel,Georgia,serif;padding:34px 24px}.cp-scroll i,.scroll i{font-style:normal;font-size:52px}
+.cp-scene.map{background:#2b2010}.cp-scene .cp-grid{grid-template-columns:repeat(3,80px);border:0}.cp-grid .yes{background:var(--br);color:#0b1a2b;font-weight:700}
+.cp-scene.river{background:repeating-linear-gradient(170deg,#12566b 0 16px,#0f4558 16px 32px)}
+.cp-cross{width:100%;height:30px;background:#0006;border-inline:14px solid #6b5330;border-radius:6px}.cp-cross u{display:block;height:100%;background:repeating-linear-gradient(90deg,#a8844a 0 22px,#6b5330 22px 26px);transition:width .8s}
+.cp-scene.river>div:last-child{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.cp-scene.river>div:last-child span{padding:6px 10px;border-radius:6px;background:#0b1a2bcc}
+.cp-tiles:has(input[value="10"],input[value=tabua]){grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+@media (prefers-reduced-motion:reduce){.cp-lane u,.cp-cross u{transition:none}}

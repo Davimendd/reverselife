@@ -62,11 +62,48 @@ const visible = (c, p) => {
 const ICON = { adv: "👣", back: "↩️", atk: "⚔️", guard: "🛡️", grab: "🚩", trap: "🕸️", heal: "🌿", help: "🤝", 10: "🎯", 15: "🏹", 18: "🦅", tabua: "🪵", corda: "🪢", escudo: "🛡️" };
 const face = (id) => who(id)?.photoUrl ? `<img src="${esc(who(id).photoUrl)}" alt="">` : `<i>${esc((who(id)?.fullName || "?")[0])}</i>`;
 // troca a lista de ações por botões grandes, mais fáceis de tocar
+const HINT = { adv: "Anda 1 zona rumo à base inimiga", back: "Anda 1 zona rumo à sua base", atk: "Força contra a Agilidade de um inimigo na sua zona", guard: "Ataca o primeiro inimigo que entrar na zona", grab: "Pega a bandeira inimiga (Agilidade 15) ou devolve a sua", trap: "Deixa uma armadilha escondida nesta zona", heal: "Recupera um aliado ferido (Carisma 10)", help: "Dá bônus a um aliado na sua zona" };
+function goal(c, id){
+  const p = c.p[id], enemy = c.flag[foe(p.team)], mine = c.flag[p.team];
+  if (enemy.by === id) return "Você está com a bandeira! Recue até a sua base para vencer.";
+  if (mine.by) return `Alerta: ${nm(mine.by)} está levando a sua bandeira. Ataque ou proteja o caminho.`;
+  if (mine.pos !== home(p.team)) return "Sua bandeira está caída. Vá até ela e use “Pegar ou devolver”.";
+  if (enemy.by) return `${nm(enemy.by)} está com a bandeira inimiga. Proteja quem a carrega.`;
+  if (p.pos === enemy.pos) return "A bandeira inimiga está aqui. Use “Pegar ou devolver”.";
+  return `A bandeira inimiga está a ${Math.abs(enemy.pos - p.pos)} zona(s) de você.`;
+}
+const KIND = [[/\(\+\d+\)|decifrou|encontrou/, "heal", "⭐"], [/errou|quebrou|hesitou|sem material/, "miss", "💨"], [/🏆|🚩|bandeira/, "flag", "🚩"], [/armadilha/i, "trap", "🕸️"], [/acertou|caiu|enfermaria/, "hit", "💥"], [/desviou|não |perdeu/, "miss", "💨"], [/recuperou|apoiou/, "heal", "🌿"], [/✨|🎒/, "power", "✨"], [/avançou|recuou/, "move", "👣"]];
+function results(c){
+  return `<h4>${c.round > 1 ? `O que aconteceu na rodada ${c.round - 1}` : "Antes de começar"}</h4><ol class="cp-log">${(c.log || []).map((l) => { const [, k, i] = KIND.find(([r]) => r.test(l)) || [0, "", "📯"]; return `<li class="${k}"><i>${i}</i><div>${l}</div></li>`; }).join("")}</ol>`;
+}
+const STAGE_HINT = {
+  "prova0": { 10: "Fácil: vale 5 pontos", 15: "Médio: vale 10 pontos", 18: "Difícil: vale 13 pontos" },
+  "prova1": { 10: "Precisa de 10: vale 6 pontos", 15: "Precisa de 15: vale 12 pontos" },
+  "chale2": { tabua: "Passarela firme", corda: "Balanço sobre o vão", escudo: "Pedra de apoio" },
+};
+const hint = (v) => { const c = C(); return c.type === "ctf" ? HINT[v] : STAGE_HINT[c.type + c.stage]?.[v]; };
+const GOAL = {
+  prova: ["Escolha a distância do seu tiro. Vale o teste de Agilidade.", "Escolha a rota. A arriscada vale o dobro, mas é mais difícil.", "Escolha quem desafiar. Derrube o fôlego dele para marcar mais."],
+  chale: ["Leia a charada do narrador e envie sua resposta em segredo.", "Escolha um quadrado do mapa. As pistas aparecem nos resultados.", "Escolha um material. Cada sucesso leva o grupo mais perto da outra margem."],
+};
+function scene(c){
+  const list = Object.entries(c.p).sort((a, b) => b[1].pts - a[1].pts), card = ([id, p], extra = "") => `<div>${face(id)}<span>${nm(id)}</span><b>${p.pts} pts</b>${extra}</div>`;
+  const roster = (extra) => `<div class="cp-roster">${list.map((e) => card(e, extra?.(e[1]))).join("")}</div>`;
+  if (c.type === "prova") {
+    if (c.stage === 0) return `<div class="cp-scene range"><div class="cp-target"></div>${roster()}</div>`;
+    if (c.stage === 1) return `<div class="cp-scene course">${list.map(([id, p]) => `<div class="cp-lane"><span>${nm(id)}</span><div><u style="left:${Math.min(100, p.pts / 60 * 100)}%">${face(id)}</u></div><b>${p.pts}</b></div>`).join("")}</div>`;
+    return `<div class="cp-scene arena">${roster((p) => `<small>fôlego ${"❤️".repeat(Math.max(0, p.hp))}${p.down ? " ✚" : ""}<br>duelos ${p.duels || 0}/2</small>`)}</div>`;
+  }
+  if (c.stage === 0) return `<div class="cp-scene scroll"><i>📜</i><b>O Oráculo propõe uma charada</b><span>Só o narrador sabe a resposta.</span></div>`;
+  if (c.stage === 1) return `<div class="cp-scene map"><div class="cp-grid">${SPOTS.map((x) => `<span class="${c.found && choices._mapa?.spot === x ? "yes" : c.out?.includes(x) ? "no" : ""}">${x}</span>`).join("")}</div><span>${c.found ? "Artefato encontrado!" : "Riscados já foram vasculhados."}</span></div>`;
+  const need = list.length * 2, pct = Math.min(100, c.cross / need * 100);
+  return `<div class="cp-scene river"><div class="cp-cross"><u style="width:${pct}%"></u></div><b>${pct >= 100 ? "O grupo atravessou!" : `Travessia: ${c.cross} de ${need} passos`}</b><div>${Object.entries(MAT).map(([k, n]) => `<span>${ICON[k]} ${n}: ${c.mat[k]}</span>`).join("")}</div></div>`;
+}
 function tiles(host){
   host.querySelectorAll('select[data-f="a"]').forEach((sel) => {
     const box = document.createElement("div"); box.className = "cp-tiles"; box.setAttribute("role", "radiogroup");
     const name = "a-" + sel.closest("[data-id]").dataset.id;
-    box.innerHTML = [...sel.options].map((o, i) => `<label><input type="radio" data-f="a" name="${name}" value="${o.value}" ${i ? "" : "checked"}><span><b>${ICON[o.value] || "📍"}</b>${esc(o.text)}</span></label>`).join("");
+    box.innerHTML = [...sel.options].map((o, i) => `<label><input type="radio" data-f="a" name="${name}" value="${o.value}" ${i ? "" : "checked"}><span><b>${ICON[o.value] || "📍"}</b>${esc(o.text)}${hint(o.value) ? `<small>${hint(o.value)}</small>` : ""}</span></label>`).join("");
     sel.replaceWith(box);
   });
 }
@@ -96,28 +133,29 @@ function form(c, id){
   if (p.down) return `<p><b>${nm(id)}</b> está na enfermaria nesta rodada.</p>`;
   const others = Object.keys(c.p).filter((x) => x !== id && (c.type !== "ctf" || c.p[x].pos === p.pos));
   let f = "";
-  if (c.type === "ctf") f = `<select data-f="a">${opt("adv", "Avançar")}${opt("back", "Recuar")}${opt("atk", "Atacar")}${opt("guard", "Proteger a zona")}${opt("grab", "Pegar ou devolver bandeira")}${opt("trap", "Armar armadilha")}${opt("heal", "Cuidar de um aliado")}${opt("help", "Apoiar um aliado")}</select><select data-f="t">${opt("", "alvo do ataque")}${others.map((x) => opt(x, (c.p[x].team === p.team ? "aliado: " : "inimigo: ") + nm(x))).join("")}</select>`;
+  if (c.type === "ctf") f = `<select data-f="a">${opt("adv", "Avançar")}${opt("back", "Recuar")}${opt("atk", "Atacar")}${opt("guard", "Proteger a zona")}${opt("grab", "Pegar ou devolver bandeira")}${opt("trap", "Armar armadilha")}${opt("heal", "Cuidar de um aliado")}${opt("help", "Apoiar um aliado")}</select><select data-f="t">${opt("", "Em quem? (atacar ou apoiar)")}${others.map((x) => opt(x, (c.p[x].team === p.team ? "aliado: " : "inimigo: ") + nm(x))).join("")}</select>`;
   else if (c.type === "prova") f = c.stage === 0 ? `<select data-f="a">${opt(10, "Alvo perto (10)")}${opt(15, "Alvo médio (15)")}${opt(18, "Alvo longe (18)")}</select>`
     : c.stage === 1 ? `<select data-f="a">${opt(10, "Rota segura (10)")}${opt(15, "Rota arriscada (15)")}</select>`
     : (p.duels || 0) >= 2 ? "<small>Você já fez seus 2 duelos.</small>" : `<select data-f="t">${others.filter((x) => !c.p[x].down).map((x) => opt(x, "Desafiar " + nm(x))).join("")}</select>`;
   else f = c.stage === 0 ? `<input data-f="t" maxlength="120" placeholder="Sua resposta ao enigma">`
     : c.stage === 1 ? `<select data-f="a">${SPOTS.map((x) => opt(x, "Procurar em " + x)).join("")}</select>`
     : `<select data-f="a">${Object.entries(MAT).map(([k, n]) => opt(k, `${n} (restam ${c.mat[k]})`)).join("")}</select>`;
-  return `<div class="cp-form" data-id="${id}"><b>${nm(id)}</b>${c.type === "ctf" ? `<small>${TEAM[p.team]}, ${ROLES[p.role]}, ${ZONES[p.pos]}, fôlego ${p.hp}</small>` : ""}${f}${extras(c, id)}<button data-ch="send">${sent ? "Trocar escolha" : "Enviar em segredo"}</button>${sent ? "<small>Escolha guardada.</small>" : ""}</div>`;
+  return `<div class="cp-form" data-id="${id}"><b>${nm(id)}</b>${c.type === "ctf" ? `<small>${TEAM[p.team]}, ${ROLES[p.role]}, ${ZONES[p.pos]}, fôlego ${p.hp}</small><p class="cp-goal">${goal(c, id)}</p>` : ""}${f}${extras(c, id)}<button data-ch="send">${sent ? "Trocar escolha" : "Enviar em segredo"}</button>${sent ? "<small>Escolha guardada.</small>" : ""}</div>`;
 }
 
 function draw(host){
   const c = C(), narr = ctx.isNarrator(), rank = Object.entries(camp.champRank || {}).map(([id, v]) => ({ id, ...v, sum: (v.ctf || 0) + (v.prova || 0) + (v.chale || 0) })).sort((a, b) => b.sum - a.sum);
-  if (host.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)) return;
+  const now = c?.on ? key(c) : "";
+  if (host.dataset.k === now && host.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)) return;
+  host.dataset.k = now;
   let h = `<header class="cp-hero"><h3>Campeonatos do acampamento</h3><p>Glória, dracmas e medalhas para quem se destacar.</p></header>`;
   h += help(c?.on && c.type);
   cue(c);
   if (!c?.on) h += narr ? `<div class="cp-cards">${[["ctf", "🚩", "Duas equipes, uma bandeira em cada lado."], ["prova", "🏛️", "Alvos, obstáculos e duelos, cada um por si."], ["chale", "📜", "Enigma, artefato e travessia em grupo."]].map(([k, i, d]) => `<button class="${k}" data-ch="start" data-v="${k}"><i>${i}</i><b>${NAMES[k]}</b><span>${d}</span></button>`).join("")}</div>` : "<p>Nenhum campeonato em andamento.</p>";
   else {
     h += `<div class="cp-title ${c.type}"><h4>${STAGES[c.type][c.stage]}</h4><span>${NAMES[c.type]}</span><b>Rodada ${c.round}</b></div>`;
-    if (c.type === "prova") h += `<div class="cp-roster">${Object.entries(c.p).sort((a, b) => b[1].pts - a[1].pts).map(([id, p]) => `<div>${face(id)}<span>${nm(id)}</span><b>${p.pts} pts</b>${c.stage === 2 ? `<small>${"❤️".repeat(Math.max(0, p.hp))}</small>` : ""}</div>`).join("")}</div>`;
-    if (c.type === "ctf") h += `<div class="cp-map">${ZONES.map((z, i) => `<div class="z${i}"><small>${z}</small>${["r", "a"].map((t) => c.flag[t].pos === i && !c.flag[t].by ? `<em class="${t}">⚑</em>` : "").join("")}${Object.entries(c.p).filter(([, p]) => p.pos === i && visible(c, p)).map(([id, p]) => `<span class="${p.team} ${p.down ? "down" : ""}">${face(id)}${nm(id)}${c.flag[foe(p.team)].by === id ? " ⚑" : ""}${p.down ? " ✚" : ""}</span>`).join("")}</div>`).join("")}</div>`;
-    if (c.type === "chale" && c.stage === 1) h += `<div class="cp-grid">${SPOTS.map((x) => `<span class="${c.out?.includes(x) ? "no" : ""}">${x}</span>`).join("")}</div>`;
+    if (c.type !== "ctf") h += `${scene(c)}<p class="cp-goal">${GOAL[c.type][c.stage]}</p>`;
+    if (c.type === "ctf") h += `<div class="cp-map">${ZONES.map((z, i) => `<div class="z${i}"><small>${z}</small>${["r", "a"].map((t) => c.flag[t].pos === i && !c.flag[t].by ? `<em class="${t}">⚑</em>` : "").join("")}${Object.entries(c.p).filter(([, p]) => p.pos === i && visible(c, p)).map(([id, p]) => `<span class="${p.team} ${p.down ? "down" : ""} ${who(id)?.creatorUid === uid ? "me" : ""}">${face(id)}${nm(id)}${c.flag[foe(p.team)].by === id ? " ⚑" : ""}${p.down ? " ✚" : ""}</span>`).join("")}</div>`).join("")}</div>`;
     h += chars().filter((x) => x.creatorUid === uid).map((x) => (c.p[x.id] ? form(c, x.id) : cheer(c, x.id))).join("");
     if (narr) {
       const sent = Object.keys(c.p).filter((id) => choices[id]?.k === key(c));
@@ -125,7 +163,7 @@ function draw(host){
       if (c.type === "chale" && c.stage === 0) h += sent.map((id) => `<label><input type="checkbox" data-ok="${id}"> ${nm(id)}: ${esc(choices[id].t)}</label>`).join("") + "<small>Marque as respostas certas antes de revelar.</small>";
       h += `<button data-ch="reveal">Revelar rodada</button>${c.stage < STAGES[c.type].length - 1 ? `<button data-ch="next">Próxima prova</button>` : ""}<button data-ch="end">Encerrar competição</button>`;
     }
-    h += `<ol class="cp-log">${(c.log || []).map((l) => `<li>${l}</li>`).join("")}</ol>`;
+    h += results(c);
   }
   h += `<h4>Ranking do acampamento</h4>` + (rank.length ? `${podium(rank)}<table><tr><th>Semideus</th><th>Bandeira</th><th>Campeões</th><th>Chalés</th><th>Total</th></tr>${rank.map((r) => `<tr><td>${nm(r.id)}</td><td>${r.ctf || 0}</td><td>${r.prova || 0}</td><td>${r.chale || 0}</td><td><b>${r.sum}</b></td></tr>`).join("")}</table>` : "<p>Sem pontos ainda.</p>");
   if (narr && rank.length && !c?.on) h += `<select data-men>${rank.map((r) => opt(r.id, nm(r.id))).join("")}</select><select data-tit>${["Coragem", "Liderança", "Inteligência", "Espírito de Equipe"].map((t) => opt(t, t)).join("")}</select>${camp.champBest ? `<small>Maior teste: ${nm(camp.champBest.id)} (${camp.champBest.v})</small>` : ""}<button data-ch="award">Fazer a premiação</button>`;
@@ -135,76 +173,81 @@ function draw(host){
 }
 
 function resolve(c, ok){
-  const log = [], ids = Object.keys(c.p), pick = {}; let best = camp.champBest;
+  let dice = [];
+  const log = [], say = (t) => { log.push(dice.length ? `${t}<small>${dice.join(" · ")}</small>` : t); dice = []; }, ids = Object.keys(c.p), pick = {}; let best = camp.champBest;
   ids.forEach((id) => { if (!c.p[id].down && choices[id]?.k === key(c)) pick[id] = choices[id]; });
   const boost = {};
   Object.entries(pick).forEach(([id, ch]) => {
     const p = c.p[id]; p.used ||= []; boost[id] = 0;
     const pw = ch.pw !== "" && ch.pw != null ? powers(id)[+ch.pw] : null;
-    if (pw) { const n = pw.name || pw.l || pw.n || `Poder ${+ch.pw + 1}`; boost[id] += +ch.pw >= 2 ? 8 : 4; p.used.push(n); log.push(`✨ ${nm(id)} invocou ${esc(n)}.`); }
-    if (ch.it) { boost[id] += 2; p.used.push("item"); log.push(`🎒 ${nm(id)} usou ${ch.it}.`); }
+    if (pw) { const n = pw.name || pw.l || pw.n || `Poder ${+ch.pw + 1}`; boost[id] += +ch.pw >= 2 ? 8 : 4; p.used.push(n); say(`✨ ${nm(id)} invocou ${esc(n)}.`); }
+    if (ch.it) { boost[id] += 2; p.used.push("item"); say(`🎒 ${nm(id)} usou ${ch.it}.`); }
   });
   Object.entries(choices).forEach(([, ch]) => { if (ch.a === "cheer" && ch.k === key(c) && c.p[ch.t]) boost[ch.t] = (boost[ch.t] || 0) + 1; });
-  const roll = (id, attr, bonus = 0) => { const v = d20() + attrValue(who(id), attr) + bonus + (boost[id] || 0); if (!best || v > best.v) best = { id, v }; return v; };
+  const roll = (id, attr, bonus = 0) => { const v = d20() + attrValue(who(id), attr) + bonus + (boost[id] || 0); if (!best || v > best.v) best = { id, v };
+    dice.push(`${nm(id)}: d20 + bônus = ${v} (${attr === "forca" ? "Força" : attr[0].toUpperCase() + attr.slice(1)})`); return v; };
   const pts = (id, n) => { c.p[id].pts += n; };
   const hurt = (id, from) => {
-    const p = c.p[id]; p.hp--; log.push(`${nm(from)} acertou ${nm(id)}.`);
+    const p = c.p[id]; p.hp--; say(`${nm(from)} acertou ${nm(id)}.`);
     if (p.hp > 0) return;
     p.down = 2; p.hp = 2;
-    if (c.type === "ctf") { const f = c.flag[foe(p.team)]; if (f.by === id) { f.by = ""; f.pos = p.pos; pts(from, 15); log.push("A bandeira caiu."); } p.pos = home(p.team); }
-    log.push(`${nm(id)} caiu e vai para a enfermaria.`);
+    if (c.type === "ctf") { const f = c.flag[foe(p.team)]; if (f.by === id) { f.by = ""; f.pos = p.pos; pts(from, 15); say("A bandeira caiu."); } p.pos = home(p.team); }
+    say(`${nm(id)} caiu e vai para a enfermaria.`);
   };
   if (c.type === "ctf") {
     const by = (a) => Object.keys(pick).filter((id) => pick[id].a === a && !c.p[id].down);
     ids.forEach((id) => pts(id, 2));
-    by("help").forEach((id) => { const t = pick[id].t; if (c.p[t]?.team === c.p[id].team && c.p[t].pos === c.p[id].pos) { boost[t] = (boost[t] || 0) + (c.p[id].role === "est" ? 5 : 3); log.push(`${nm(id)} apoiou ${nm(t)}.`); } });
-    by("trap").forEach((id) => { c.traps.push({ z: c.p[id].pos, team: c.p[id].team, by: id }); });
-    by("heal").forEach((id) => { const me = c.p[id], al = ids.find((x) => x !== id && c.p[x].team === me.team && (c.p[x].down || c.p[x].hp < 2)); if (al && roll(id, "carisma", me.role === "cur" ? 5 : 0) >= 10) { c.p[al].down = 0; c.p[al].hp = 2; pts(id, 10); log.push(`${nm(id)} recuperou ${nm(al)}.`); } });
+    by("help").forEach((id) => { const t = pick[id].t; if (c.p[t]?.team === c.p[id].team && c.p[t].pos === c.p[id].pos) { boost[t] = (boost[t] || 0) + (c.p[id].role === "est" ? 5 : 3); say(`${nm(id)} apoiou ${nm(t)}.`); } });
+    by("trap").forEach((id) => { c.traps.push({ z: c.p[id].pos, team: c.p[id].team, by: id }); say(`${nm(id)} preparou algo em segredo.`); });
+    by("guard").forEach((id) => say(`${nm(id)} ficou de guarda em ${ZONES[c.p[id].pos]}.`));
+    by("heal").forEach((id) => { const me = c.p[id], al = ids.find((x) => x !== id && c.p[x].team === me.team && (c.p[x].down || c.p[x].hp < 2)); if (al && roll(id, "carisma", me.role === "cur" ? 5 : 0) >= 10) { c.p[al].down = 0; c.p[al].hp = 2; pts(id, 10); say(`${nm(id)} recuperou ${nm(al)}.`); } else say(al ? `${nm(id)} não conseguiu cuidar de ${nm(al)}.` : `${nm(id)} não achou aliado ferido.`); });
     const river = (id) => (c.p[id].pos === 2 && who(id)?.percy?.god === "poseidon" ? 3 : 0);
-    by("atk").forEach((id) => { const t = pick[id].t, me = c.p[id]; if (!t || me.down || c.p[t]?.team === me.team || c.p[t]?.down || c.p[t].pos !== me.pos) return; if (roll(id, "forca", river(id)) > roll(t, "agilidade", (pick[t]?.a === "guard" ? 3 : 0) + river(t))) hurt(t, id); else log.push(`${nm(t)} desviou de ${nm(id)}.`); });
+    by("atk").forEach((id) => { const t = pick[id].t, me = c.p[id]; if (!t || me.down || c.p[t]?.team === me.team || c.p[t]?.down || c.p[t].pos !== me.pos) return void say(`${nm(id)} não tinha um alvo ao alcance.`); if (roll(id, "forca", river(id)) > roll(t, "agilidade", (pick[t]?.a === "guard" ? 3 : 0) + river(t))) hurt(t, id); else say(`${nm(t)} desviou de ${nm(id)}.`); });
     ["adv", "back"].forEach((a) => by(a).forEach((id) => {
       const p = c.p[id]; p.pos = Math.max(0, Math.min(4, p.pos + (p.team === "r" ? 1 : -1) * (a === "adv" ? 1 : -1)));
+      say(`${nm(id)} ${a === "adv" ? "avançou" : "recuou"} para ${ZONES[p.pos]}.`);
       const i = c.traps.findIndex((t) => t.z === p.pos && t.team !== p.team);
-      if (i >= 0) { const t = c.traps.splice(i, 1)[0]; if (roll(id, "intelecto", p.role === "bat" ? 6 : 0) < (c.p[t.by].role === "est" ? 18 : 15)) { pts(t.by, 10); log.push("Uma armadilha disparou!"); hurt(id, t.by); } else log.push(`${nm(id)} percebeu uma armadilha.`); }
+      if (i >= 0) { const t = c.traps.splice(i, 1)[0]; if (roll(id, "intelecto", p.role === "bat" ? 6 : 0) < (c.p[t.by].role === "est" ? 18 : 15)) { pts(t.by, 10); say("Uma armadilha disparou!"); hurt(id, t.by); } else say(`${nm(id)} percebeu uma armadilha.`); }
       by("guard").filter((g) => c.p[g].pos === p.pos && c.p[g].team !== p.team).slice(0, 1).forEach((g) => { if (!p.down && roll(g, "forca", c.p[g].role === "gua" ? 3 : 0) > roll(id, "agilidade")) hurt(id, g); });
       const f = c.flag[foe(p.team)]; if (f.by === id) f.pos = p.pos;
     }));
     by("grab").forEach((id) => {
       const p = c.p[id], mine = c.flag[p.team], f = c.flag[foe(p.team)];
-      if (!mine.by && mine.pos === p.pos && mine.pos !== home(p.team)) { mine.pos = home(p.team); pts(id, 20); log.push(`${nm(id)} devolveu a bandeira à base.`); }
-      else if (!f.by && f.pos === p.pos) { if (roll(id, "agilidade", p.role === "atk" ? 3 : 0) >= 15) { f.by = id; log.push(`🚩 ${nm(id)} pegou a bandeira de ${TEAM[foe(p.team)]}!`); } else log.push(`${nm(id)} não conseguiu pegar a bandeira.`); }
+      if (!mine.by && mine.pos === p.pos && mine.pos !== home(p.team)) { mine.pos = home(p.team); pts(id, 20); say(`${nm(id)} devolveu a bandeira à base.`); }
+      else if (!f.by && f.pos === p.pos) { if (roll(id, "agilidade", p.role === "atk" ? 3 : 0) >= 15) { f.by = id; say(`🚩 ${nm(id)} pegou a bandeira de ${TEAM[foe(p.team)]}!`); } else say(`${nm(id)} não conseguiu pegar a bandeira (precisava de 15).`); }
+      else say(`${nm(id)} não achou bandeira para pegar aqui.`);
     });
     ["r", "a"].forEach((t) => {
       const f = c.flag[foe(t)];
       c.far[t] = Math.max(c.far[t], Math.abs(f.pos - home(foe(t))));
-      if (!c.win && f.by && f.pos === home(t)) { c.win = t; pts(f.by, 50); log.push(`🏆 A equipe de ${TEAM[t]} capturou a bandeira!`); }
+      if (!c.win && f.by && f.pos === home(t)) { c.win = t; pts(f.by, 50); say(`🏆 A equipe de ${TEAM[t]} capturou a bandeira!`); }
     });
-    if (!c.win && c.round >= 10 && c.far.r !== c.far.a) { c.win = c.far.r > c.far.a ? "r" : "a"; log.push(`🏆 Tempo esgotado: vitória de ${TEAM[c.win]}.`); }
+    if (!c.win && c.round >= 10 && c.far.r !== c.far.a) { c.win = c.far.r > c.far.a ? "r" : "a"; say(`🏆 Tempo esgotado: vitória de ${TEAM[c.win]}.`); }
   } else {
     Object.entries(pick).forEach(([id, ch]) => {
       if (c.type === "prova" && c.stage < 2) {
         const dt = +ch.a, v = roll(id, "agilidade"), hit = v >= dt, n = hit ? (c.stage ? (dt > 10 ? 12 : 6) : dt - 5) : 0;
-        pts(id, n); log.push(`${nm(id)}: ${v} contra ${dt}, ${hit ? `acertou (+${n})` : "errou"}.`);
+        pts(id, n); say(`${nm(id)}: ${v} contra ${dt}, ${hit ? `acertou (+${n})` : "errou"}.`);
       } else if (c.type === "prova") {
         const t = ch.t; if (!c.p[t] || c.p[t].down || c.p[id].down || (c.p[id].duels || 0) >= 2) return;
         c.p[id].duels = (c.p[id].duels || 0) + 1;
-        if (roll(id, "forca") > roll(t, "agilidade")) { hurt(t, id); pts(id, c.p[t].down ? 25 : 8); } else log.push(`${nm(t)} defendeu o golpe de ${nm(id)}.`);
+        if (roll(id, "forca") > roll(t, "agilidade")) { hurt(t, id); pts(id, c.p[t].down ? 25 : 8); } else say(`${nm(t)} defendeu o golpe de ${nm(id)}.`);
       } else if (c.stage === 0) {
-        if (ok.has(id)) { pts(id, 30); log.push(`${nm(id)} decifrou o enigma.`); }
+        if (ok.has(id)) { pts(id, 30); say(`${nm(id)} decifrou o enigma.`); }
       } else if (c.stage === 1) {
         const spot = choices._mapa?.spot; if (c.found) return;
-        if (ch.a === spot) { c.found = true; pts(id, 40); log.push(`🏺 ${nm(id)} encontrou o artefato em ${spot}!`); return; }
+        if (ch.a === spot) { c.found = true; pts(id, 40); say(`🏺 ${nm(id)} encontrou o artefato em ${spot}!`); return; }
         (c.out ||= []).push(ch.a);
-        if (roll(id, "intelecto") >= 15) log.push(`${nm(id)} achou uma pista: o artefato ${Math.random() < 0.5 ? `está na linha ${spot[0]}` : `está na coluna ${spot[1]}`}.`);
-        else log.push(`${nm(id)} não achou nada em ${ch.a}.`);
+        if (roll(id, "intelecto") >= 15) say(`${nm(id)} achou uma pista: o artefato ${Math.random() < 0.5 ? `está na linha ${spot[0]}` : `está na coluna ${spot[1]}`}.`);
+        else say(`${nm(id)} não achou nada em ${ch.a}.`);
       } else {
-        if (!c.mat[ch.a]) return void log.push(`${nm(id)} ficou sem material.`);
+        if (!c.mat[ch.a]) return void say(`${nm(id)} ficou sem material.`);
         const v = roll(id, "intelecto");
         if (v >= 12) { pts(id, 10); c.cross++; } else if (v < 8) c.mat[ch.a]--;
-        log.push(`${nm(id)} com ${MAT[ch.a].toLowerCase()}: ${v >= 12 ? "avançou" : v < 8 ? "quebrou o material" : "hesitou"}.`);
+        say(`${nm(id)} com ${MAT[ch.a].toLowerCase()}: ${v >= 12 ? "avançou" : v < 8 ? "quebrou o material" : "hesitou"}.`);
       }
     });
-    if (c.type === "chale" && c.stage === 2) log.push(`Travessia: ${Math.min(c.cross, ids.length * 2)} de ${ids.length * 2}.`);
+    if (c.type === "chale" && c.stage === 2) say(`Travessia: ${Math.min(c.cross, ids.length * 2)} de ${ids.length * 2}.`);
   }
   ids.forEach((id) => { if (c.p[id].down) c.p[id].down--; });
   c.round++; c.log = log.length ? log : ["Nada aconteceu nesta rodada."];
@@ -232,7 +275,7 @@ async function act(host, b){
       if (c.win) return void showAlert("A partida já tem vencedor. Encerre a competição.");
       const best = resolve(c, new Set([...host.querySelectorAll("[data-ok]:checked")].map((x) => x.dataset.ok)));
       await save({ champ: c, champBest: best });
-      c.log.forEach((l) => ctx.log("🏕️", l));
+      c.log.forEach((l) => ctx.log("🏕️", l.replace(/<small>.*<\/small>/, "")));
     } else if (cmd === "next") {
       c.stage++; c.round = 1; Object.values(c.p).forEach((p) => { p.down = 0; p.hp = 3; });
       await save({ champ: c });
