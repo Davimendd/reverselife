@@ -57,6 +57,15 @@
 #champPane[data-type=prova]{--tone:#ffb84d}#champPane[data-type=chale]{--tone:#5fe0b0}
 #champPane[data-type]:not([data-type=""]) .cp-title{border-left-color:var(--tone);background:linear-gradient(90deg,color-mix(in srgb,var(--tone) 30%,transparent),transparent)}
 #champPane[data-type]:not([data-type=""]) .cp-form{border-color:var(--tone);border-top-width:6px}
+
+.cp-score-controls{margin:1rem 0;padding:1rem;border:1px solid #78839a;border-radius:12px}
+.cp-score-controls summary{cursor:pointer;font-weight:700}
+.cp-score-controls p,.cp-score-row small{font-size:.85rem;opacity:.85}
+.cp-score-row{display:flex;align-items:center;gap:.5rem;padding:.6rem 0;border-top:1px solid #78839a55}
+.cp-score-row span{flex:1;min-width:0;overflow-wrap:anywhere}
+.cp-score-row small{display:block}
+.cp-score-row input{width:5rem;min-width:0;padding:.4rem}
+.cp-score-row button{min-width:2.5rem;min-height:2.5rem;font-size:1.2rem;cursor:pointer}
 #champPane[data-type]:not([data-type=""]) .cp-tiles{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
 #champPane[data-type]:not([data-type=""]) .cp-tiles span{min-height:104px;border:2px solid color-mix(in srgb,var(--tone) 45%,transparent);border-radius:12px;background:linear-gradient(color-mix(in srgb,var(--tone) 16%,#0b1a2b),#0b1a2b);transition:transform .15s}
 #champPane[data-type]:not([data-type=""]) .cp-tiles b{font-size:32px}

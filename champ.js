@@ -10,6 +10,7 @@ import { helpHtml } from "./champ-help.js";
 import { HONORS, honorMedal, honorBonusText, medalBonusText, prizeFor, CTF_WIN_DRACHMAS } from "./champ-medals.js";
 import { honorsHtml, honorsSplash, currentHonors } from "./champ-honors.js";
 import { sceneHtml, MAT_ATTR, attrLabel } from "./champ-scene.js";
+import { advanceStageScores, competitionPoints, adjustCompetitionScore } from "./champ-score.js";
 
 const ZONES = ["Base Vermelha", "Bosque Vermelho", "Riacho", "Bosque Azul", "Base Azul"];
 const CHATS = ["Floresta 1", "Floresta 2", "Praia", "Floresta 3", "Floresta 4"];
@@ -93,6 +94,9 @@ const GOAL = {
   chale: ["Leia a charada do narrador e envie sua resposta em segredo.", "Escolha um quadrado do mapa. As pistas aparecem nos resultados.", "Escolha um material. Cada sucesso leva o grupo mais perto da outra margem."],
 };
 const scene = (c) => sceneHtml(c, { face, nm, mine: (id) => who(id)?.creatorUid === uid, spots: SPOTS, mat: MAT });
+function scoreControls(c){
+  return `<details class="cp-score-controls"><summary>Ajustar pontos dos participantes</summary><p>Adicione ou retire pontos da competição. A redução usa primeiro os pontos da etapa e depois os anteriores.</p><div>${Object.entries(c.p).filter(([id]) => who(id)).map(([id, p]) => `<div class="cp-score-row" data-score-id="${esc(id)}"><span><b>${nm(id)}</b><small>Etapa: ${p.pts || 0} · Total: ${competitionPoints(p)}</small></span><input type="number" min="1" step="1" value="1" aria-label="Quantidade de pontos para ${nm(id)}"><button data-ch="score-minus" aria-label="Diminuir pontos de ${nm(id)}">−</button><button data-ch="score-plus" aria-label="Aumentar pontos de ${nm(id)}">+</button></div>`).join("")}</div></details>`;
+}
 const draft = {};
 const sentAct = (c, id) => choices[id]?.k === key(c) && choices[id].a !== "team";
 function restore(host){
@@ -200,6 +204,7 @@ function draw(host){
       h += `<div class="cp-narr"><div class="cp-ready"><progress max="${Object.keys(c.p).length}" value="${sent.length}"></progress>${sent.length} de ${Object.keys(c.p).length} já escolheram</div>`;
       if (c.type === "chale" && c.stage === 0) h += sent.map((id) => `<label><input type="checkbox" data-ok="${id}"> ${nm(id)}: ${esc(choices[id].t)}</label>`).join("") + "<small>Marque as respostas certas antes de revelar.</small>";
       h += `<button data-ch="reveal">Revelar rodada</button>${c.stage < STAGES[c.type].length - 1 ? `<button data-ch="next">Próxima prova</button>` : ""}<button data-ch="end">Encerrar competição</button></div>`;
+      h += scoreControls(c);
     }
     h += results(c);
   }
@@ -210,7 +215,11 @@ function draw(host){
   const marked = [...host.querySelectorAll("[data-ok]:checked")].map((x) => x.dataset.ok), picks = ["data-cap-r", "data-cap-a"].map((a) => [a, host.querySelector(`[${a}]`)?.value]);
   const sameRound = host.dataset.marks === now;
   host.dataset.marks = now;
+  const scoreOpen = host.querySelector(".cp-score-controls")?.open;
+  const amounts = new Map([...host.querySelectorAll("[data-score-id]")].map((row) => [row.dataset.scoreId, row.querySelector("input").value]));
   host.innerHTML = h;
+  if (scoreOpen) { const panel = host.querySelector(".cp-score-controls"); if (panel) panel.open = true; }
+  host.querySelectorAll("[data-score-id]").forEach((row) => { if (amounts.has(row.dataset.scoreId)) row.querySelector("input").value = amounts.get(row.dataset.scoreId); });
   if (sameRound) host.querySelectorAll("[data-ok]").forEach((x) => { x.checked = marked.includes(x.dataset.ok); });
   picks.forEach(([a, v]) => { const el = host.querySelector(`[${a}]`); if (el && v) el.value = v; });
   tiles(host);
@@ -345,7 +354,15 @@ async function act(host, b){
       await fs.setDoc(fs.doc(db, "campaigns", camp.id, "champChoices", box.dataset.id), { uid, k: key(c), a: v("a"), t: v("t"), pw: v("pw"), it: v("it") });
       document.activeElement?.blur();
     } else if (!ctx.isNarrator()) return;
-    else if (cmd === "start") {
+    else if (cmd === "score-plus" || cmd === "score-minus") {
+      if (!c?.on || c.lobby) return;
+      const row = b.closest("[data-score-id]"), id = row?.dataset.scoreId, amount = Number(row?.querySelector("input").value);
+      if (!c.p[id] || !Number.isSafeInteger(amount) || amount < 1) return void showAlert("Informe uma quantidade inteira maior que zero.");
+      if (!adjustCompetitionScore(c.p[id], cmd === "score-plus" ? amount : -amount)) return void showAlert("Não foi possível ajustar essa quantidade de pontos.");
+      b.blur();
+      await save({ champ: c });
+      draw(host);
+    } else if (cmd === "start") {
       const type = b.dataset.v, p = {}, roles = Object.keys(ROLES);
       const list = chars().filter((x) => !ctx.isDead(x)).sort(() => Math.random() - 0.5);
       if (list.length < 2) return void showAlert("São necessários pelo menos 2 semideuses.");
@@ -379,14 +396,16 @@ async function act(host, b){
       await save({ champ: c, champBest: best });
       c.log.forEach((l) => ctx.log("🏕️", l.replace(/<small>.*<\/small>/, "")));
     } else if (cmd === "next") {
-      c.stage++; c.round = 1; c.log = [`Começa a prova: ${STAGES[c.type][c.stage]}.`]; Object.values(c.p).forEach((p) => { p.down = 0; p.hp = 3; });
+      if (c.stage >= STAGES[c.type].length - 1) return;
+      advanceStageScores(c.p);
+      c.stage++; c.round = 1; c.log = [`Começa a prova: ${STAGES[c.type][c.stage]}.`];
       await save({ champ: c });
     } else if (cmd === "end") {
       if (!await showConfirm("Encerrar e somar os pontos ao ranking?")) return;
       const rank = structuredClone(camp.champRank || {});
       for (const [id, p] of Object.entries(c.p)) {
         const won = c.type === "ctf" && c.win === p.team;
-        (rank[id] ||= {})[c.type] = (rank[id][c.type] || 0) + Math.min(100, p.pts + (won ? 25 : 0));
+        (rank[id] ||= {})[c.type] = (rank[id][c.type] || 0) + Math.min(100, competitionPoints(p) + (won ? 25 : 0));
         if (won && who(id)) await ctx.api.patchCharacter(camp.id, id, { drachmas: (who(id).drachmas || 0) + CTF_WIN_DRACHMAS });
       }
       await save({ champ: { on: false }, champRank: rank });
