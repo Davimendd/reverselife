@@ -7,6 +7,9 @@ import { PERKS, perkText } from "./champ-perks.js";
 import { rankHtml } from "./champ-rank.js";
 import { applyDraft, canPick, canDrop, size } from "./champ-draft.js";
 import { helpHtml } from "./champ-help.js";
+import { HONORS, honorMedal, honorBonusText, medalBonusText, prizeFor, CTF_WIN_DRACHMAS } from "./champ-medals.js";
+import { honorsHtml, honorsSplash, currentHonors } from "./champ-honors.js";
+import { sceneHtml, MAT_ATTR, attrLabel } from "./champ-scene.js";
 
 const ZONES = ["Base Vermelha", "Bosque Vermelho", "Riacho", "Bosque Azul", "Base Azul"];
 const CHATS = ["Floresta 1", "Floresta 2", "Praia", "Floresta 3", "Floresta 4"];
@@ -82,26 +85,14 @@ function results(c){
 const STAGE_HINT = {
   "prova0": { 10: "Fácil: vale 5 pontos", 15: "Médio: vale 10 pontos", 18: "Difícil: vale 13 pontos" },
   "prova1": { 10: "Precisa de 10: vale 6 pontos", 15: "Precisa de 15: vale 12 pontos" },
-  "chale2": { tabua: "Passarela firme", corda: "Balanço sobre o vão", escudo: "Pedra de apoio" },
+  "chale2": { tabua: "Montar a passarela: Intelecto", corda: "Balançar sobre o vão: Vigor", escudo: "Guiar o grupo: Carisma" },
 };
 const hint = (v) => { const c = C(); return c.type === "ctf" ? HINT[v] : STAGE_HINT[c.type + c.stage]?.[v]; };
 const GOAL = {
   prova: ["Escolha a distância do seu tiro. Vale o teste de Agilidade.", "Escolha a rota. A arriscada vale o dobro, mas é mais difícil.", "Escolha quem desafiar. Derrube o fôlego dele para marcar mais."],
   chale: ["Leia a charada do narrador e envie sua resposta em segredo.", "Escolha um quadrado do mapa. As pistas aparecem nos resultados.", "Escolha um material. Cada sucesso leva o grupo mais perto da outra margem."],
 };
-function scene(c){
-  const list = Object.entries(c.p).sort((a, b) => b[1].pts - a[1].pts), card = ([id, p], extra = "") => `<div>${face(id)}<span>${nm(id)}</span><b>${p.pts} pts</b>${extra}</div>`;
-  const roster = (extra) => `<div class="cp-roster">${list.map((e) => card(e, extra?.(e[1]))).join("")}</div>`;
-  if (c.type === "prova") {
-    if (c.stage === 0) return `<div class="cp-scene range"><div class="cp-target"></div>${roster()}</div>`;
-    if (c.stage === 1) return `<div class="cp-scene course">${list.map(([id, p]) => `<div class="cp-lane"><span>${nm(id)}</span><div><u style="left:${Math.min(100, p.pts / 60 * 100)}%">${face(id)}</u></div><b>${p.pts}</b></div>`).join("")}</div>`;
-    return `<div class="cp-scene arena">${roster((p) => `<small>fôlego ${"❤️".repeat(Math.max(0, p.hp))}${p.down ? " ✚" : ""}<br>duelos ${p.duels || 0}/2</small>`)}</div>`;
-  }
-  if (c.stage === 0) return `<div class="cp-scene scroll"><i>📜</i><b>O Oráculo propõe uma charada</b><span>Só o narrador sabe a resposta.</span></div>`;
-  if (c.stage === 1) return `<div class="cp-scene map"><div class="cp-grid">${SPOTS.map((x) => `<span class="${c.foundSpot === x ? "yes" : c.out?.includes(x) ? "no" : ""}">${x}</span>`).join("")}</div><span>${c.found ? "Artefato encontrado!" : "Riscados já foram vasculhados."}</span></div>`;
-  const need = list.length * 2, pct = Math.min(100, c.cross / need * 100);
-  return `<div class="cp-scene river"><div class="cp-cross"><u style="width:${pct}%"></u></div><b>${pct >= 100 ? "O grupo atravessou!" : `Travessia: ${c.cross} de ${need} passos`}</b><div>${Object.entries(MAT).map(([k, n]) => `<span>${ICON[k]} ${n}: ${c.mat[k]}</span>`).join("")}</div></div>`;
-}
+const scene = (c) => sceneHtml(c, { face, nm, mine: (id) => who(id)?.creatorUid === uid, spots: SPOTS, mat: MAT });
 const draft = {};
 const sentAct = (c, id) => choices[id]?.k === key(c) && choices[id].a !== "team";
 function restore(host){
@@ -183,6 +174,7 @@ function capSetup(c, ids){
 function draw(host){
   const c = C(), narr = ctx.isNarrator(), rank = Object.entries(camp.champRank || {}).filter(([id]) => who(id)).map(([id, v]) => ({ id, ...v, sum: (v.ctf || 0) + (v.prova || 0) + (v.chale || 0) })).sort((a, b) => b.sum - a.sum);
   const now = c?.on ? key(c) : "";
+  host.dataset.type = c?.on && c.type !== "ctf" ? c.type : "";
   if (host.dataset.k === now && host.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)) return;
   host.dataset.k = now;
   let h = `<header class="cp-hero"><h3>Campeonatos do acampamento</h3><p>Glória, dracmas e medalhas para quem se destacar.</p></header>`;
@@ -211,9 +203,11 @@ function draw(host){
     }
     h += results(c);
   }
-  h += rankHtml(rank, { nm, face, mine: (id) => who(id)?.creatorUid === uid, medals: (id) => who(id)?.medals?.length || 0 });
-  if (narr && rank.length && !c?.on) h += `<select data-men>${rank.map((r) => opt(r.id, nm(r.id))).join("")}</select><select data-tit>${["Coragem", "Liderança", "Inteligência", "Espírito de Equipe"].map((t) => opt(t, t)).join("")}</select>${camp.champBest ? `<small>Maior teste: ${nm(camp.champBest.id)} (${camp.champBest.v})</small>` : ""}<button data-ch="award">Fazer a premiação</button>`;
-  const marked = [...host.querySelectorAll("[data-ok]:checked")].map((x) => x.dataset.ok), picks = ["data-men", "data-tit", "data-cap-r", "data-cap-a"].map((a) => [a, host.querySelector(`[${a}]`)?.value]);
+  const view = { who, nm, face, mine: (id) => who(id)?.creatorUid === uid, medals: (id) => who(id)?.medals || [] };
+  h += honorsHtml(camp, rank, view) + rankHtml(rank, view);
+  honorsSplash(camp, view);
+  if (narr && rank.length && !c?.on) h += `<div class="cp-narr"><small>A premiação entrega dracmas, medalhas de pódio e as honras mostradas acima.</small><button data-ch="award">Fazer a premiação</button></div>`;
+  const marked = [...host.querySelectorAll("[data-ok]:checked")].map((x) => x.dataset.ok), picks = ["data-cap-r", "data-cap-a"].map((a) => [a, host.querySelector(`[${a}]`)?.value]);
   const sameRound = host.dataset.marks === now;
   host.dataset.marks = now;
   host.innerHTML = h;
@@ -233,7 +227,7 @@ function resolve(c, ok){
   ["r", "a"].forEach((t) => { const f = c.flag[t]; if (f.by && !c.p[f.by]) f.by = ""; });
   c.traps = (c.traps || []).filter((t) => c.p[t.by]);
   let dice = [];
-  const log = [], say = (t) => { log.push(dice.length ? `${t}<small>${dice.join(" · ")}</small>` : t); dice = []; }, ids = Object.keys(c.p), pick = {}; let best = camp.champBest;
+  const log = [], say = (t) => { log.push(dice.length ? `${t}<small>${dice.join(" · ")}</small>` : t); dice = []; }, ids = Object.keys(c.p), pick = {}; const best = camp.champBest && !("id" in camp.champBest) ? structuredClone(camp.champBest) : {};
   ids.forEach((id) => { if (who(id) && !c.p[id].down && sentAct(c, id)) pick[id] = choices[id]; });
   const boost = {}, perks = {}, shielded = new Set();
   const ctxOf = (id) => (c.type === "ctf" ? pick[id]?.a : c.type[0] + c.stage);
@@ -247,7 +241,7 @@ function resolve(c, ok){
   });
   Object.entries(choices).forEach(([, ch]) => { if (ch.a === "cheer" && ch.k === key(c) && c.p[ch.t]) boost[ch.t] = (boost[ch.t] || 0) + 1; });
   const roll = (id, attr, bonus = 0, def = false) => { const w = def ? "def" : ctxOf(id), die = perk(id, "r", w) ? Math.max(d20(), d20()) : d20();
-    const v = die + attrValue(who(id), attr) + bonus + perk(id, "b", w) + (boost[id] || 0); if (!best || v > best.v) best = { id, v };
+    const v = die + attrValue(who(id), attr) + bonus + perk(id, "b", w) + (boost[id] || 0); const top = (best[id] ||= {}); if (!(top[attr] >= v)) top[attr] = v;
     dice.push(`${nm(id)}: d20 + bônus = ${v} (${attr === "forca" ? "Força" : attr[0].toUpperCase() + attr.slice(1)})`); return v; };
   const pts = (id, n) => { c.p[id].pts += n; };
   const hurt = (id, from) => {
@@ -317,7 +311,7 @@ function resolve(c, ok){
       } else {
         c.mat[ch.a] += perk(id, "q");
         if (!c.mat[ch.a]) return void say(`${nm(id)} ficou sem material.`);
-        const v = roll(id, "intelecto");
+        const v = roll(id, MAT_ATTR[ch.a]);
         if (v >= 12) { pts(id, 10); c.cross += 1 + perk(id, "x"); } else if (v < 8 && !perk(id, "k")) c.mat[ch.a]--;
         say(`${nm(id)} com ${MAT[ch.a].toLowerCase()}: ${v >= 12 ? "avançou" : v < 8 ? "quebrou o material" : "hesitou"}.`);
       }
@@ -327,7 +321,7 @@ function resolve(c, ok){
   Object.keys(perks).forEach((id) => { const n = perk(id, "p"); if (n && (ctxOf(id) !== "c0" || ok.has(id))) { pts(id, n); say(`${nm(id)} ganhou +${n} pela utilidade escolhida.`); } });
   ids.forEach((id) => { if (c.p[id].down) c.p[id].down--; });
   c.round++; c.log = log.length ? log : ["Nada aconteceu nesta rodada."];
-  return best || null;
+  return best;
 }
 
 async function act(host, b){
@@ -393,24 +387,27 @@ async function act(host, b){
       for (const [id, p] of Object.entries(c.p)) {
         const won = c.type === "ctf" && c.win === p.team;
         (rank[id] ||= {})[c.type] = (rank[id][c.type] || 0) + Math.min(100, p.pts + (won ? 25 : 0));
-        if (won && who(id)) await ctx.api.patchCharacter(camp.id, id, { drachmas: (who(id).drachmas || 0) + 20 });
+        if (won && who(id)) await ctx.api.patchCharacter(camp.id, id, { drachmas: (who(id).drachmas || 0) + CTF_WIN_DRACHMAS });
       }
       await save({ champ: { on: false }, champRank: rank });
     } else if (cmd === "award") {
       if (!await showConfirm("Entregar dracmas e medalhas e zerar o ranking?")) return;
-      const men = host.querySelector("[data-men]").value, tit = host.querySelector("[data-tit]").value;
       const rows = Object.entries(camp.champRank).filter(([id]) => who(id)).map(([id, v]) => [id, Object.values(v).reduce((s, n) => s + n, 0)]).sort((a, b) => b[1] - a[1]);
-      let place = 0;
-      for (const [i, [id, sum]] of rows.entries()) {
-        if (!i || sum < rows[i - 1][1]) place = i + 1;   // empate divide a colocação
+      const won = currentHonors(camp, who, rows.map(([id, sum]) => ({ id, sum })));
+      const places = {};
+      rows.forEach(([id, sum], i) => { places[id] = i && sum === rows[i - 1][1] ? places[rows[i - 1][0]] : i + 1; });   // empate divide a colocação
+      const ids = new Set([...rows.map(([id]) => id), ...Object.values(won).map((w) => w.id)]);
+      for (const id of ids) {
         const ch = who(id); if (!ch) continue;
-        const medals = [...(ch.medals || [])];
+        const place = places[id], medals = [...(ch.medals || [])], patch = { medals };
         if (place <= 3) medals.push(`${["🥇", "🥈", "🥉"][place - 1]} ${place}º lugar do acampamento`);
-        if (id === men) medals.push(`🎖️ Menção honrosa: ${tit}`);
-        await ctx.api.patchCharacter(camp.id, id, { drachmas: (ch.drachmas || 0) + ([100, 75, 50][place - 1] || (place <= 7 ? 30 : 15)), medals });
+        HONORS.filter((h) => won[h.attr]?.id === id).forEach((h) => medals.push(honorMedal(h)));
+        if (place) patch.drachmas = (ch.drachmas || 0) + prizeFor(place);
+        await ctx.api.patchCharacter(camp.id, id, patch);
       }
-      await save({ champRank: {}, champBest: null });
-      ctx.log("🏅", `Quíron entregou a premiação. Menção honrosa: <b>${nm(men)}</b> (${tit}).`);
+      await save({ champRank: {}, champBest: null, champHonors: { at: Date.now(), won } });
+      HONORS.filter((h) => won[h.attr]).forEach((h) => ctx.log("🎖️", `Quíron honra <b>${nm(won[h.attr].id)}</b> pela ${h.title}: ${honorBonusText(h)}.`));
+      rows.filter(([id]) => places[id] <= 3).forEach(([id]) => ctx.log("🏅", `<b>${nm(id)}</b> ficou em ${places[id]}º lugar: ${medalBonusText(["🥇", "🥈", "🥉"][places[id] - 1])}.`));
     }
   } catch (e) { console.error(e); showAlert("Não foi possível salvar. Confira a conexão e se as novas regras do Firestore foram publicadas."); }
   finally { busy = false; }

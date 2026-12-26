@@ -4,6 +4,7 @@
 // ============================================================
 
 import { DISTRICT_BY_N } from "./hunger-data.js";
+import { medalBonus } from "./champ-medals.js";
 
 export const ATTR_POINTS_TOTAL = 10;
 export const ATTR_MAX = 5;
@@ -30,13 +31,13 @@ export function passiveAttrBonus(character, key){
 }
 export function maxExtra(character){
   const p = passiveOf(character);
-  return (p && p.maxDmg) || 0;
+  return ((p && p.maxDmg) || 0) + (character && !character.hpMax ? medalBonus(character).hp : 0);
 }
 
 // valor base do atributo (a passiva do distrito entra aqui: vale em testes, dano, carga e vida)
 export function attrValue(character, key){
   const v = character && character.attrs ? Number(character.attrs[key]) : 0;
-  return (Number.isFinite(v) ? v : 0) + passiveAttrBonus(character, key);
+  return (Number.isFinite(v) ? v : 0) + passiveAttrBonus(character, key) + (medalBonus(character).attr[key] || 0);
 }
 
 // Modificadores temporários de ficha também afetam os cálculos derivados do atributo.
@@ -155,7 +156,7 @@ export const CARRY_BASE = 5;
 export const CARRY_PER_STRENGTH = 2;
 export function carryCapacity(character){
   const bonus = ((character && character.items) || []).reduce((s, it) => s + (Number(it.capBonus) || 0), 0);
-  return CARRY_BASE + CARRY_PER_STRENGTH * attrValue(character, "forca") + bonus;
+  return CARRY_BASE + CARRY_PER_STRENGTH * attrValue(character, "forca") + bonus + medalBonus(character).slots;
 }
 // itens "vestidos" (ex.: mochila) não ocupam espaço
 export function itemsCarried(items){

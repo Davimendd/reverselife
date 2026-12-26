@@ -1,6 +1,7 @@
 // Iniciativa de combate: rodada dos jogadores × rodada das ameaças.
 // Cada ficha guarda turn = { r: "idDoCombate:rodada", atk, items, lost }.
 // Regra: no máximo 1 ataque e atk + items <= 2.
+import { medalBonusText } from "./champ-medals.js";
 import { renderChamp } from "./champ.js";
 import * as EN from "./percy-engine.js";
 import { showAlert, showConfirm } from "./dialogs.js";
@@ -192,6 +193,8 @@ function medals(ch){
     li.className = kind;
     li.innerHTML = `<i aria-hidden="true">${mark}</i><span></span>`;
     li.querySelector("span").textContent = icon ? text.slice(icon.length).trim() : text;
+    const bonus = medalBonusText(text);
+    if (bonus) { const b = document.createElement("small"); b.textContent = bonus; li.querySelector("span").append(b); }
     if (ctx?.isNarrator()) {
       const x = document.createElement("button");
       x.type = "button"; x.textContent = "×"; x.title = "Remover medalha"; x.setAttribute("aria-label", `Remover: ${text}`);

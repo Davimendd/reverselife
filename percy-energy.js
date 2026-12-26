@@ -1,5 +1,6 @@
 // Energia Divina: stamina dos semideuses. Funções puras.
 import { attrValue } from "./rules.js";
+import { medalBonus } from "./champ-medals.js";
 
 export const ENERGY_BASE = 100, ENERGY_PER_CHA = 5, ENERGY_REFILL_MS = 5 * 3600000, ULT_COST = 85, ITEM_BONUS_CAP = 60;
 
@@ -9,7 +10,7 @@ export function itemEnergyBonus(char){
   (char.items || []).forEach((it) => { if (it.energyMax && (it.quantity ?? 1) > 0) seen.set(it.key || it.id, it.energyMax); });
   return Math.min(ITEM_BONUS_CAP, [...seen.values()].reduce((a, b) => a + b, 0));
 }
-export const energyMax = (char) => Math.max(0, ENERGY_BASE + ENERGY_PER_CHA * (Number(attrValue(char, "carisma")) || 0) + itemEnergyBonus(char));
+export const energyMax = (char) => Math.max(0, ENERGY_BASE + ENERGY_PER_CHA * (Number(attrValue(char, "carisma")) || 0) + itemEnergyBonus(char) + medalBonus(char).energy);
 
 // guardamos o quanto foi gasto e quando; a barra enche por inteiro em 5 horas
 export function energyUsed(char, now = Date.now()){

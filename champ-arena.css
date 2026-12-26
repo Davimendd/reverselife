@@ -1,0 +1,100 @@
+/* Prova dos Campeões, Desafio dos Chalés, honras de Quíron e ranking. Nada daqui muda o Caça Bandeiras. */
+.ar{--ac:#e8c56a;display:grid;gap:14px;padding:16px 12px;border:2px solid var(--ac);border-radius:14px;text-align:center;overflow:hidden;box-shadow:inset 0 0 40px #0009,0 12px 28px #0007}
+.ar header{display:grid;gap:2px}.ar header small{text-transform:uppercase;letter-spacing:.18em;font-size:11px;color:var(--ac)}
+.ar header b{font:22px Marcellus,Georgia,serif;text-shadow:0 2px 6px #000}.ar p{margin:0;font-size:13px}
+.ar ul,.ar ol{list-style:none;margin:0;padding:0}
+.ar-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.ar-cards li{display:grid;justify-items:center;align-content:start;gap:5px;padding:12px 6px;border:1px solid #fff3;border-radius:52px 52px 10px 10px;background:#070d16d9;font-size:12px;overflow-wrap:anywhere;min-width:0}
+.ar-cards li.lead{border-color:var(--ac);box-shadow:0 0 16px color-mix(in srgb,var(--ac) 55%,transparent)}
+.ar-cards li.me{outline:2px dashed #fff;outline-offset:2px}.ar-cards li.down{opacity:.45;filter:grayscale(1)}
+.ar-cards strong{font:20px Marcellus,Georgia,serif;color:var(--ac)}.ar-cards strong small{font-size:11px}
+#champPane .ar-face :is(img,i),#champPane .ar-track u :is(img,i),#champPane .hn-face :is(img,i),.hn-splash .hn-face :is(img,i){width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center;font-style:normal;background:#0b1a2b}
+.ar-face{width:52px;height:52px;border:2px solid var(--ac);border-radius:50%}
+
+/* tiro ao alvo */
+.ar-range{--ac:#ffd23f;background:linear-gradient(#152c52 0,#3d6a8f 30%,#2c5b34 30%,#12301b)}
+.ar-field{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-items:end}
+.ar-butt{display:grid;justify-items:center;gap:4px;min-width:0}
+.ar-butt i{display:block;width:var(--s);aspect-ratio:1;border-radius:50%;border:4px solid #5a4020;box-shadow:0 8px 0 -2px #0005;background:radial-gradient(#ffd23f 0 18%,#d63a30 0 38%,#2a6fc0 0 58%,#111 0 78%,#f4f1e6 0)}
+.ar-butt.d10{--s:min(96px,100%)}.ar-butt.d15{--s:min(70px,75%)}.ar-butt.d18{--s:min(48px,52%)}
+.ar-butt b{font:16px Marcellus,serif}.ar-butt small{font-size:11px;padding:2px 6px;border-radius:99px;background:#0008}
+/* obstáculos */
+.ar-course{--ac:#ff9d42;background:linear-gradient(#3a2410,#6b4a22 40%,#2c1c0c)}
+.ar-marks{display:flex;justify-content:space-between;gap:4px;font-size:11px}
+.ar-lanes{display:grid;gap:12px}
+.ar-lanes li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;text-align:left;font-size:12px}.ar-lanes li>span{grid-column:1/-1}.ar-lanes li.me>span{color:var(--ac);font-weight:700}
+.ar-track{position:relative;height:34px;margin:0 18px;border-radius:99px;border:1px solid #0008;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 6px),#d9b377 calc(25% - 6px) 25%),#4a3218}
+.ar-track em{position:absolute;inset:0 auto 0 0;border-radius:99px;background:linear-gradient(90deg,transparent,#ff9d42aa);transition:width .8s}
+.ar-track u{position:absolute;top:-4px;width:40px;height:40px;margin-left:-20px;border:2px solid var(--ac);border-radius:50%;text-decoration:none;transition:left .8s}
+.ar-lanes strong{align-self:center;font:18px Marcellus,serif;color:var(--ac)}
+/* duelo */
+.ar-duel{--ac:#ff6b62;background:repeating-radial-gradient(ellipse at 50% 120%,#7a5a2e 0 26px,#66491f 26px 52px)}
+.ar-swords{font-size:54px;line-height:1;filter:drop-shadow(0 0 14px #ff6b62)}
+.ar-hp{display:flex;gap:4px}.ar-hp i{width:18px;height:8px;border-radius:2px;background:#fff2}.ar-hp i.on{background:#ff5a52;box-shadow:0 0 6px #ff5a52}
+/* enigma */
+.ar-oracle{--ac:#6ff2b4;background:radial-gradient(ellipse at 50% 35%,#1f6b4e,#0b2119 55%,#05100c)}
+.ar-orb{position:relative;justify-self:center;display:grid;place-items:center;width:120px;height:120px;font-size:58px;border-radius:50%;background:radial-gradient(#6ff2b455,transparent 70%)}
+.ar-orb i{position:absolute;inset:0;border:1px solid #6ff2b4;border-radius:50%;opacity:0;animation:arRing 3s ease-out infinite}.ar-orb i:nth-child(2){animation-delay:1s}.ar-orb i:nth-child(3){animation-delay:2s}
+/* artefato */
+.ar-map{--ac:#7a4a12;color:#2e1d08;background:radial-gradient(ellipse,#f3e2b3,#c9a561 80%,#8d6a2f)}
+.ar-map header b{text-shadow:none}.ar-map .ar-cards li{color:#f3e8c9}.ar-map .ar-cards{--ac:#e8c56a}
+.ar-compass{font-size:40px;line-height:1}
+.ar-grid{display:grid;grid-template-columns:repeat(3,minmax(0,86px));gap:6px;justify-content:center}
+.ar-grid span{display:grid;place-content:center;aspect-ratio:1;border:2px dashed #7a4a12;border-radius:10px;background:#fff4}
+.ar-grid b{font-size:26px}.ar-grid small{font-size:11px;font-weight:700}
+.ar-grid .no{opacity:.45;border-style:solid}.ar-grid .no b{color:#8c1c13}.ar-grid .yes{background:#ffd877;border-style:solid;box-shadow:0 0 22px #ffb300}
+/* travessia */
+.ar-river{--ac:#7fd8ff;background:linear-gradient(#24425c,#0e2233 45%,#04090f)}
+.ar-gorge{position:relative;padding:34px 0 20px;border-inline:18px solid #6b5330;border-radius:6px;background:repeating-linear-gradient(170deg,#12566b55 0 12px,#0f455855 12px 24px)}
+.ar-bridge{display:flex;gap:3px;height:22px;border-block:3px solid #c7a15a}
+.ar-bridge i{flex:1;min-width:0;border:1px dashed #fff4}.ar-bridge i.on{background:#a8763c;border:1px solid #3b2610}
+.ar-gorge>span{position:absolute;top:4px;font-size:26px;transform:translateX(-50%) scaleX(-1);transition:left .8s}
+.ar-mats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ar-mats li{display:grid;justify-items:center;gap:2px;padding:10px 4px;border:1px solid #7fd8ff66;border-radius:10px;background:#07101be0;font-size:12px}
+.ar-mats b{font-size:28px}.ar-mats strong{font-size:18px;color:var(--ac)}.ar-mats small{font-size:11px;opacity:.8}.ar-mats .out{opacity:.35}
+
+/* cor de cada campeonato no título, nas escolhas e no resultado */
+#champPane[data-type=prova]{--tone:#ffb84d}#champPane[data-type=chale]{--tone:#5fe0b0}
+#champPane[data-type]:not([data-type=""]) .cp-title{border-left-color:var(--tone);background:linear-gradient(90deg,color-mix(in srgb,var(--tone) 30%,transparent),transparent)}
+#champPane[data-type]:not([data-type=""]) .cp-form{border-color:var(--tone);border-top-width:6px}
+#champPane[data-type]:not([data-type=""]) .cp-tiles{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+#champPane[data-type]:not([data-type=""]) .cp-tiles span{min-height:104px;border:2px solid color-mix(in srgb,var(--tone) 45%,transparent);border-radius:12px;background:linear-gradient(color-mix(in srgb,var(--tone) 16%,#0b1a2b),#0b1a2b);transition:transform .15s}
+#champPane[data-type]:not([data-type=""]) .cp-tiles b{font-size:32px}
+#champPane[data-type]:not([data-type=""]) .cp-tiles input:checked+span{background:var(--tone);border-color:#fff;color:#0b1a2b;transform:translateY(-3px)}
+#champPane[data-type]:not([data-type=""]) input[data-f=t]{font-size:16px;text-align:center;padding:16px}
+
+/* honras de Quíron */
+.hn{display:grid;gap:10px;padding:18px 10px;text-align:center;border:1px solid var(--gold);border-radius:12px;background:radial-gradient(ellipse at 50% 0,#e8c56a33,transparent 65%),#0b1a2b}
+.hn h4{font-size:clamp(19px,5vw,26px);color:var(--gold)}.hn>p{margin:0;font-size:13px;opacity:.85}
+.hn ul{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0;padding:0;list-style:none}
+.hn li{--m:#e8c56a;flex:1 1 140px;max-width:200px;min-width:0;display:grid;justify-items:center;align-content:start;gap:4px;padding:12px 6px;border:1px solid var(--m);border-top:6px solid var(--m);border-radius:10px;background:linear-gradient(color-mix(in srgb,var(--m) 22%,#0b1a2b),#0b1a2b);overflow-wrap:anywhere}
+.hn .hn-forca{--m:#ff6b62}.hn .hn-agilidade{--m:#ffd23f}.hn .hn-vigor{--m:#63d29a}.hn .hn-carisma{--m:#d69bff}.hn .hn-intelecto{--m:#7bbcff}
+.hn-medal{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;font-size:28px;border:3px solid var(--m);box-shadow:0 0 14px var(--m);background:#0008}
+.hn h5{margin:0;font:18px Marcellus,serif;color:var(--m)}.hn li>small{font-size:11px;opacity:.75}
+.hn-face{width:46px;height:46px;flex:none;display:grid;place-items:center;border:2px solid var(--m,#e8c56a);border-radius:50%}
+.hn li>strong{font-size:24px;color:var(--m)}.hn-tag{font-size:11px;font-weight:700;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--m);color:#0b1a2b}
+.hn li p{margin:4px 0 0;font-size:12px}.hn li.empty{opacity:.55}.hn li.empty .hn-tag{background:#fff3;color:#fff}
+.hn li.me{outline:2px solid #fff;outline-offset:2px}.hn em{font-style:normal;font-size:11px;color:var(--m)}
+.hn-splash{position:fixed;inset:0;z-index:999;display:grid;place-items:center;padding:16px;overflow:auto;color:#fff;background:radial-gradient(#1d3a57,#050b14f2);animation:cpIn .5s}
+.hn-splash>div{display:grid;gap:14px;width:min(420px,100%);text-align:center}.hn-splash h3{margin:0;font:28px Marcellus,serif;color:#e8c56a}
+.hn-splash ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.hn-splash li{display:flex;align-items:center;gap:12px;padding:10px;text-align:left;border:1px solid #e8c56a88;border-radius:10px;background:#0b1a2b;animation:cpIn .6s both}
+.hn-splash li:nth-child(2){animation-delay:.4s}.hn-splash li:nth-child(3){animation-delay:.8s}.hn-splash li:nth-child(4){animation-delay:1.2s}.hn-splash li:nth-child(5){animation-delay:1.6s}
+.hn-splash li>i{font-size:30px;font-style:normal}.hn-splash small{display:block;opacity:.8}
+.hn-splash button{padding:12px;font:inherit;font-weight:700;border:0;border-radius:8px;background:#e8c56a;color:#0b1a2b;cursor:pointer}
+
+/* ranking */
+.rk-name{font-weight:700}.rk-gift{margin:0;display:grid;font-size:13px;color:var(--m)}.rk-gift small{font-size:11px;color:#f3e8c9;opacity:.8}
+.rk .rk-prizes{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0;padding:0;list-style:none;font-size:12px}
+.rk-prizes li{display:flex;gap:6px;padding:4px 10px;border:1px solid #e8c56a55;border-radius:99px}
+.rk-list li{display:grid;grid-template-columns:28px 44px minmax(0,1fr) auto}
+.rk-bar i{display:block;background:linear-gradient(90deg,#8a6a22,var(--m,#8fb6dd));border-radius:99px}
+.rk-chips{display:inline-flex;gap:3px;margin-left:6px}.rk-chips i{font-style:normal}
+.rk-comps{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.rk-comps>div{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:4px 8px;border-radius:6px;border-bottom:3px solid var(--c);background:#0006}
+.rk-comps small{font-size:11px;opacity:.75}.rk-comps .best{background:color-mix(in srgb,var(--c) 28%,#0006)}.rk-comps .best b::before{content:"★ ";color:#ffd877}
+@media (max-width:420px){.rk-list li{grid-template-columns:24px 34px minmax(0,1fr) auto}.rk-comps small{font-size:10px}.ar-marks span{font-size:10px}}
+@media (prefers-reduced-motion:reduce){.ar-orb i,.hn-splash,.hn-splash li{animation:none}.ar-track em,.ar-track u,.ar-gorge>span{transition:none}}
+
+/* bônus da medalha na ficha */
+.cp-medals span small{display:block;color:var(--m);font-weight:700}
