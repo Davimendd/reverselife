@@ -10,6 +10,7 @@ import { useSlot, isHostile, costBadge } from "./combat.js";
 import { showAlert, showConfirm } from "./dialogs.js";
 import { ATTRS, attrValue, D20_TESTS, d20Message, maxDamageOf, rollD20, fxRollFlag } from "./rules.js";
 import { GODS, GOD_BY_ID, godEntries, giftKey } from "./olympus-data.js";
+import { atenaRoost } from "./atena.js";
 import { SUMMON_TEMPLATES } from "./bestiary-data.js";
 import * as EN from "./percy-engine.js";
 import { migrateNarrativeItems, kitRepair, KIT_KEY, kitUsable, findKit, repairable, kitRepairRoll, spendKitCharge, refundKitCharge, applyRepair } from "./percy-items.js";
@@ -160,11 +161,13 @@ function entryCard(character, kind, entry, writable, now, god){
     const key = `${character.id}|${entry.id}|${act.id}`;
     const cost = NRG.energyCost(kind, entry, act, null, character), low = cost > NRG.energyNow(character, now);
     const noCorpse = !!act.needDefeated && !EN.drainTargets(allTargets(), character.id).length;
-    const blocked = !writable || !st.ready || noCorpse;
+    const noOwl = !!act.needOwl && !owlOf(character);
+    const blocked = !writable || !st.ready || noCorpse || noOwl;
     const lock = `${blocked || low ? "disabled" : ""} data-en="${cost}" ${blocked ? 'data-locked="1"' : ""}`;
     let cls = "", style = "", status = "";
     const lowCls = cost > NRG.energyNow(character, now) ? "no-energy" : "";
-    if (st.ready){
+    if (noOwl && st.ready) status = `<span class="pz-cd manual">chame a coruja</span>`;
+    else if (st.ready){
       anyReady = true;
       if (wasCooling.delete(key)) cls = "back";
     } else {
@@ -194,7 +197,7 @@ function entryCard(character, kind, entry, writable, now, god){
     pool = `<span class="pz-pool" aria-label="${left} de ${entry.pool.n} cargas"><b aria-hidden="true">${"●".repeat(left)}${"○".repeat(entry.pool.n - left)}</b> recarrega em ${entry.pool.rec} min</span>`;
   }
   const relic = kind === "presente" ? `<div class="pz-relic" aria-hidden="true">${giftIcon(entry.id)}<i></i></div>` : "";
-  return `<article class="pz-card kind-${kind} ${help ? `circe circe-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
+  return `<article class="pz-card kind-${kind} ${help ? `circe circe-${entry.id}` : ""} ${god.id === "atena" ? `atena atena-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
     ${entry.corrupt ? cracksSvg() : ""}
     <span class="pz-mark" aria-hidden="true">${god.ico}</span>
     ${relic}
@@ -261,6 +264,7 @@ export function percySections(character){
       </div>
     </section>
     <section class="sheet-section pz-section">${energyBar(character, Date.now())}</section>
+    ${god.id === "atena" ? atenaRoost(character, owlOf(character)) : ""}
     ${god.id === "circe" ? circePanel(character, god, gift, pre) : `<section class="sheet-section pz-section">
       ${sectionTitle("vigor", "poderes")}
       <div class="pz-cards">${god.powers.map((p) => pre("comum", p)).join("")}${(character.fx || []).filter((f) => f.borrowGod).map((f) => pre("comum", GOD_BY_ID[f.borrowGod].powers[0])).join("")}</div>
@@ -720,6 +724,7 @@ export async function openAction(character, kind, entryId, actId){
   if (r.item && r.item.broken) { showAlert("Este item quebrou e não pode mais ser usado."); return; }
   if (r.item && r.item.atk && r.item.atk.ammo != null && r.item.atk.ammo <= 0) { showAlert("Sem munição: peça ao narrador para repor."); return; }
   if (r.item && r.item.mg && r.item.mg.charges != null && r.item.mg.charges <= 0) { showAlert("As cargas acabaram e o item quebrou."); return; }
+  if (act.needOwl && !owlOf(character)) { showAlert("Sua coruja não está em campo. Chame-a primeiro."); return; }
   if (!await checkActionAllowed(character, false, { kind, entry, act })) return;
   const chars = ctx.characters();
   const mons = monstersNow().filter((m) => m.id !== character.id);
@@ -738,7 +743,7 @@ export async function openAction(character, kind, entryId, actId){
   if (insane) lines.push("🌀 INSANO: todos os atributos valem +0 nos testes; ao atacar, 50% de chance de atingir a si mesmo; ao usar item, 50% de chance de perdê-lo.");
   if (act.dmg) lines.push(`Dano: <b>${esc(act.dmg)}</b>${act.melee ? ` + Força (${EN.effAttr(character, "forca", now)})` : ""}${act.dt ? ` ${esc(act.dt)}` : ""} · crítico (20 natural): dano ×${act.ranged ? 3 : 2}`);
   if (act.needDefeated) lines.push("💀 Só funciona em uma criatura derrotada em que você causou dano (por você ou por outro golpe final), uma vez por criatura.");
-  if (act.summon) lines.push(`👻 Convoca ${act.summon.tpl.length} guerreiros espectrais (cards próprios, ${act.summon.acts || 3} ataques cada, ${act.summon.min || 10} min).`);
+  if (act.summon) lines.push(`✨ Convoca: ${act.summon.tpl.map((k) => SUMMON_TEMPLATES[k].fullName).join(" e ")} (cards próprios, ${act.summon.acts || 3} ataques cada, ${act.summon.min || 10} min).`);
   if (act.heal || act.healS) lines.push(`Cura: <b>${esc(act.healS && !act.heal ? act.healS : act.heal)}</b>${act.healS && !act.heal ? " em você" : ""}`);
   if (act.hg && act.tags && act.tags.length) lines.push(`Bônus de distrito pode somar dano fixo (tags da arma: ${act.tags.map(esc).join(", ")})`);
   if (act.bleed > 0) lines.push(`🩸 Chance de sangramento: <b>${act.bleed}%</b> (20 natural: +15)`);
@@ -1208,11 +1213,11 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     try {
       const made = await spawnSummons(character, entry, act);
       made.forEach((m) => { rows.push(`<div class="pz-line good">${esc(m.ico)} <b>${esc(m.fullName)}</b> surge: ${m.hpMax} de vida, ${act.summon.acts || 3} ataques, ${act.summon.min || 10} min.</div>`); selfChips.push({ tone: "good", html: `${esc(m.ico)} <b>${esc(m.fullName)}</b> surgiu <small>${m.hpMax} de vida · ${act.summon.acts || 3} ataques · ${act.summon.min || 10} min</small>` }); });
-      if (made.length) ctx.log("👻", `${who} convocou ${made.map((m) => `<b>${esc(m.ico)} ${esc(m.fullName)}</b>`).join(" e ")}!`);
+      if (made.length) ctx.log(entry.id === "coruja" ? "🦉" : "👻", `${who} convocou ${made.map((m) => `<b>${esc(m.ico)} ${esc(m.fullName)}</b>`).join(" e ")}!`);
     } catch (err) {
       console.error("percy convocação:", err);
       selfChips.push({ tone: "bad", html: "👻 os invocados não atenderam ao chamado" });
-      rows.push(`<div class="pz-line fail">Os guerreiros não atenderam ao chamado (${esc(ctx.describeError(err, "erro ao convocar"))}). Peça ao narrador para publicar as regras novas do Firebase.</div>`);
+      rows.push(`<div class="pz-line fail">Os invocados não atenderam ao chamado (${esc(ctx.describeError(err, "erro ao convocar"))}). Peça ao narrador para publicar as regras novas do Firebase.</div>`);
     }
   }
   if (frustration) {
@@ -1319,7 +1324,7 @@ function sweepSummons(now){
     if (!gone || fading.get(`del:${m.id}`)) continue;
     fading.set(`del:${m.id}`, now);
     ctx.api.deleteMonster(cid, m.id).catch((e) => console.error("percy convocado:", e));
-    if (uid && m.summon.ownerUid === uid) ctx.log("💨", `<b>${esc(m.ico || "")} ${esc(m.fullName)}</b> ${isDead(m) ? "foi dissipado" : "se desfez nas sombras"}.`);
+    if (uid && m.summon.ownerUid === uid) ctx.log("💨", `<b>${esc(m.ico || "")} ${esc(m.fullName)}</b> ${isDead(m) ? "foi dissipado" : m.tpl === "coruja_atena" ? "voltou aos céus" : "se desfez nas sombras"}.`);
   }
 }
 // assinatura das criaturas derrotadas ainda absorvíveis (a ficha redesenha o botão do Bidente quando muda)
@@ -1331,7 +1336,8 @@ export function percyGhosts(character){
   const n = Math.min(2, percyDecoys(character));
   return Array.from({ length: n }, (_, i) => `<img class="pz-ghost g${i + 1}" src="${esc(character.photoUrl)}" alt="" aria-hidden="true">`).join("");
 }
-export const drainSig = () => allTargets().filter((c) => isDead(c) && c.hitBy && !c.drained && !c.summon).map((c) => c.id).sort().join(",");
+const owlOf = (c) => monstersNow().find((m) => m.summon && m.summon.ownerId === c.id && m.summon.src === "coruja" && !isDead(m) && m.actsLeft !== 0 && m.summon.expiresAt > Date.now());
+export const drainSig = () => monstersNow().filter((m) => m.summon?.src === "coruja").map((m) => `${m.id}:${m.damage || 0}:${m.actsLeft}`).join() + allTargets().filter((c) => isDead(c) && c.hitBy && !c.drained && !c.summon).map((c) => c.id).sort().join(",");
 
 function describeApplied(tname, packet0, res, via, mon){
   const packet = res.decoy ? { ...packet0, dmg: 0, fx: (packet0.fx || []).filter((f) => !f.bad) } : packet0;
@@ -1340,7 +1346,7 @@ function describeApplied(tname, packet0, res, via, mon){
   // monstros: sem % nem vida restante (o narrador decide o que o grupo sabe)
   if (packet.dmg > 0) {
     const took = res.taken != null ? res.taken : packet.dmg - (res.absorbed || 0);
-    const note = res.amplified ? ` (🐾 forma animal: ×${String(res.amplified).replace(".", ",")})` : (res.absorbed ? ` (${res.absorbed} absorvido)` : "");
+    const note = res.amplified ? ` (${res.amplified < 2 ? "🎯 falha exposta" : "🐾 forma animal"}: ×${String(res.amplified).replace(".", ",")})` : (res.absorbed ? ` (${res.absorbed} absorvido)` : "");
     bits.push(mon ? `sofreu <b>${took}</b> de dano${note}` : `sofreu <b>${took}%</b> de dano${note} — agora em ${res.after}%`);
   }
   if (packet.heal > 0) bits.push(mon ? `se recuperou` : `recuperou <b>${Math.min(packet.heal, res.before)}%</b> de dano — agora em ${res.after}%`);

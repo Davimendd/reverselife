@@ -1,0 +1,19 @@
+/* Atena: noite de azeitona, prata e bronze */
+.owl-roost{display:flex;gap:16px;align-items:center;padding:14px 16px;border:1px solid #56708a;border-bottom:4px solid #b08d57;border-radius:40px 40px 6px 6px;background:radial-gradient(circle at 12% 0,#2b4258,#0d151f 70%);color:#e6eef5}
+.owl-roost>div{flex:1;min-width:0;display:grid;gap:6px}
+.owl-roost svg{width:72px;flex:none;fill:#3b4d60}
+.owl-roost .disc{fill:#8fa3b5}.owl-roost .eye{fill:#1a2430}.owl-roost .beak{fill:#c9a46a}
+.owl-roost .feather{fill:none;stroke:#8fa3b5;stroke-width:2}
+.owl-roost.awake svg{fill:#a9bfd2;filter:drop-shadow(0 0 8px #9fc3dd88)}
+.owl-roost.awake .eye{fill:#ffd36b;animation:owlBlink 5s infinite;transform-box:fill-box;transform-origin:center}
+.owl-roost.awake .wing{transform-box:fill-box;transform-origin:top;animation:owlWing 3s ease-in-out infinite}
+.owl-hp{height:8px;background:#05090e;border-radius:4px;overflow:hidden}
+.owl-hp i{display:block;height:100%;background:linear-gradient(90deg,#6f94b3,#e6f3ff)}
+@keyframes owlBlink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes owlWing{50%{transform:scaleY(.9)}}
+.pz-card.atena{border-color:#6f8aa3;border-top:3px solid #b08d57;background:repeating-linear-gradient(115deg,transparent 0 38px,#cfe3f20a 38px 39px),linear-gradient(170deg,#1c2b3b,#0c121a)}
+.pz-card.atena .pz-name{color:#e6f1fa;letter-spacing:.02em}
+.pz-card.atena .pz-desc,.pz-card.atena .pz-tags,.pz-card.atena .pz-kind,.pz-card.atena .pz-fx{color:#b9cad8}
+.pz-card.atena-elmo_coruja{border:2px solid #b08d57;border-radius:48px 48px 8px 8px;padding-top:22px;box-shadow:0 0 0 4px #0c121a,0 0 0 5px #6f8aa3,0 0 26px #9fc3dd44}
+.pz-card.atena-elmo_coruja .pz-relic svg{color:#ffd36b;filter:drop-shadow(0 0 8px #ffd36baa)}
+@media (prefers-reduced-motion:reduce){.owl-roost *{animation:none!important}}

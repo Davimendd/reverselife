@@ -79,7 +79,7 @@ export function targetHtml(t, now = Date.now()){
   if (t.resist && !t.defense) chips.push(chip("mute", `🧠 resistência ${esc(t.resist.attrLabel)} <b>${esc(t.resist.total)}</b>${t.resist.contest ? "" : ` (precisa ${esc(t.resist.need)}+)`}`));
   if (t.absorbed > 0) chips.push(chip("info", `🛡 −${esc(t.absorbed)} absorvido pela armadura`));
   if (t.pierce) chips.push(chip("warn", "🖤 ignorou armadura"));
-  if (t.amplified) chips.push(chip("warn", `🐾 ×${esc(String(t.amplified).replace(".", ","))} forma animal`));
+  if (t.amplified) chips.push(chip("warn", `${t.amplified < 2 ? "🎯" : "🐾"} ×${esc(String(t.amplified).replace(".", ","))} ${t.amplified < 2 ? "falha exposta" : "forma animal"}`));
   if (t.bled) chips.push(chip("bad", "🩸 começou a sangrar"));
   if (t.stopBleed) chips.push(chip("good", "🩹 sangramento estancado"));
   if (t.woke) chips.push(chip("good", "👁 recobrou a consciência"));

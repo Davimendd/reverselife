@@ -121,7 +121,7 @@ function cardHtml(m, narr, now){
   const own = narr || isOwner(m);
   const spent = m.summon && m.actsLeft === 0;
   const attacks = atks.map((a) => attackBtn(m, a, a.phase === 2 && !p2, dead || spent)).join("");
-  const summonBar = m.summon ? `<div class="mon-summon"><span>👻 invocado por <b>${esc(m.summon.ownerName || "?")}</b></span>${own ? `<span title="ataques restantes">⚔ <b>${m.actsLeft != null ? m.actsLeft : (m.summon.acts || 3)}</b> ataques</span>` : ""}<span title="some quando o tempo acabar">⏳ <em data-until="${m.summon.expiresAt}">${fmtMs(Math.max(0, m.summon.expiresAt - now))}</em></span>${isOwner(m) ? `<button type="button" class="btn-mini" data-mon-dismiss="${m.id}" title="dispensar o guerreiro">dispensar</button>` : ""}</div>` : "";
+  const summonBar = m.summon ? `<div class="mon-summon"><span>${m.tpl === "coruja_atena" ? "🦉 companheira de" : "👻 invocado por"} <b>${esc(m.summon.ownerName || "?")}</b></span>${own ? `<span title="ataques restantes">⚔ <b>${m.actsLeft != null ? m.actsLeft : (m.summon.acts || 3)}</b> ataques</span>` : ""}<span title="some quando o tempo acabar">⏳ <em data-until="${m.summon.expiresAt}">${fmtMs(Math.max(0, m.summon.expiresAt - now))}</em></span>${isOwner(m) ? `<button type="button" class="btn-mini" data-mon-dismiss="${m.id}" title="dispensar o guerreiro">dispensar</button>` : ""}</div>` : "";
   const tick = m.enrage ? `<i class="mon-tick" style="left:${Math.max(2, Math.min(98, m.enrage.at || 50))}%" title="Fase 2 abaixo de ${m.enrage.at || 50}% de vida"></i>` : "";
   const stats = [
     m.armor ? `<span class="mon-chip armor" title="reduz cada golpe sofrido">🛡 couraça <b>-${m.armor}</b></span>` : "",

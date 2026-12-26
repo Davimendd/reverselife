@@ -38,6 +38,12 @@ export const DAMAGE_TYPES = [{ k: "", l: "físico" }, ...RESIST_TYPES.filter((t)
 
 // Convocados (cards próprios, criados por poderes). Vida bem baixa de propósito: caem em poucos golpes.
 export const SUMMON_TEMPLATES = {
+  coruja_atena: { ico: "🦉", tier: "comum", color: "#9fc3dd", fullName: "Coruja de Atena", kind: "Companheira invocada",
+    desc: "Coruja de penas prateadas e olhos cinzentos. Voa em silêncio absoluto.",
+    tactics: "Rápida e frágil: ataca e volta a subir.",
+    attrs: { forca: 1, agilidade: 6, vigor: 1, carisma: 0, intelecto: 5 }, hpMax: 45, armor: 0, actions: 1,
+    traits: [{ n: "Elo com a semideusa", d: "Enquanto viver, libera as utilidades da coruja e do Elmo." }],
+    attacks: [{ name: "Garras de prata", attr: "agilidade", dmg: "2d6", range: "melee", targets: 1, dt: "físico" }] },
   guerreiro_lamina: { ico: "🗡️", tier: "comum", color: "#7a5cc0", fullName: "Guerreiro Espectral — Lâmina", kind: "Espectro convocado",
     desc: "Soldado de um exército esquecido, de armadura rachada e olhos de chama pálida. Responde só ao Rei dos Mortos.",
     tactics: "Frágil, mas golpeia sem hesitar. Luz e impacto o dissipam; veneno e mente não o afetam.",
