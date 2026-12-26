@@ -21,6 +21,9 @@ const PARTICLES = {
 };
 // Circe: cada feitiço tem os seus próprios símbolos (chave = id do poder)
 const CIRCE_GLYPHS = {
+  cajado_m: ["🐍", "✦", "◈"],
+  grimorio_e: ["📜", "🌿", "✧"],
+  frasco: ["🎭", "🧪", "🪞", "✦", "✧"],
   metamorfose_f: ["🐀", "🐸", "🐦‍⬛", "✦", "✦"],
   encantamento: ["✧", "◈", "❖", "✦"],
   grande_feitico: ["✦", "✧", "☾", "❂", "✺"],

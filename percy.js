@@ -108,9 +108,13 @@ if (typeof document !== "undefined") setInterval(() => {
   });
 }, 5000);
 
+import { CIRCE_HELP } from "./circe-help.js";
+
 function entryCard(character, kind, entry, writable, now, god){
   const kindLabel = kind === "ultimate" ? "Ultimate" : kind === "presente" ? "Presente divino" : "Poder comum";
   let anyReady = !entry.acts.length;
+  const help = god.id === "circe" ? CIRCE_HELP[entry.id] : null;
+  const face = help && entry.id === "frasco" ? (character.fx || []).find((f) => f.group === "face" && !(f.until && f.until <= now)) : null;
   const acts = entry.acts.map((act) => {
     const st = EN.cdState(character, entry, act, now);
     const key = `${character.id}|${entry.id}|${act.id}`;
@@ -138,7 +142,7 @@ function entryCard(character, kind, entry, writable, now, god){
     }
     return `<div class="pz-act-block">${actSeals(entry, act)}<div class="pz-act-row">
       <button class="pz-act ${cls} ${lowCls}" ${style} data-pact="${kind}|${entry.id}|${act.id}" ${lock}><span>${esc(act.l)}</span> <small class="pz-cost">⚡${cost}</small></button>${status}
-    </div></div>`;
+    </div>${help ? `<p class="circe-tip">${esc(help.a[act.id] || "")}</p>` : ""}</div>`;
   }).join("");
   let pool = "";
   if (entry.pool){
@@ -148,12 +152,15 @@ function entryCard(character, kind, entry, writable, now, god){
     pool = `<span class="pz-pool" aria-label="${left} de ${entry.pool.n} cargas"><b aria-hidden="true">${"●".repeat(left)}${"○".repeat(entry.pool.n - left)}</b> recarrega em ${entry.pool.rec} min</span>`;
   }
   const relic = kind === "presente" ? `<div class="pz-relic" aria-hidden="true">${giftIcon(entry.id)}<i></i></div>` : "";
-  return `<article class="pz-card kind-${kind} ${anyReady ? "is-ready" : "is-spent"}">
+  return `<article class="pz-card kind-${kind} ${help ? `circe circe-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}">
     <span class="pz-mark" aria-hidden="true">${god.ico}</span>
     ${relic}
     <header><b class="pz-name">${esc(entry.n)}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span>${costBadge(entry)}</header>
     <span class="pz-tags">${esc(entry.tags)}</span>
+    ${help ? `<div class="circe-orb" aria-hidden="true">${help.i}</div>` : ""}
     <p class="pz-desc">${esc(entry.d)}</p>
+    ${help && entry.id === "frasco" ? `<div class="circe-face ${face ? "on" : ""}">${face ? `Face ativa: <b>${esc(face.l)}</b>` : "Nenhuma face ativa"}</div>` : ""}
+    ${help ? `<div class="circe-how"><b>Como funciona</b>${help.how.map((h) => `<span>${esc(h)}</span>`).join("")}</div>` : ""}
     <details class="pz-fx"><summary>ver efeitos</summary><ul>${entry.fx.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>
     ${pool}
     <div class="pz-acts">${acts}</div>
@@ -1107,7 +1114,8 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
 
     // efeitos com "ações" que esta ação usa são gastos antes de entrarem os efeitos novos (os novos não são gastos na mesma ação)
     spendRes = EN.spendFx(data, spendUsage, t0);
-    const kept = foes.length && (act.dmg || act.ap) ? spendRes.fx.filter((f) => !f.breakOnAttack) : spendRes.fx;
+    let kept = foes.length && (act.dmg || act.ap) ? spendRes.fx.filter((f) => !f.breakOnAttack) : spendRes.fx;
+    if (act.needGroup) kept = kept.filter((f) => f.group !== act.needGroup);   // a face é estilhaçada
     const fx = EN.stackFx(kept, plan.failed ? [] : selfFx);
     if ((selfFx.length && !plan.failed) || spendRes.spent.length || kept.length !== spendRes.fx.length) patch.fx = fx;
     if (cost) {

@@ -151,6 +151,7 @@ export function makeFx(def, src, now = Date.now()){
   if (def.blockAction) f.blockAction = true;
   for (const k of ["adv", "dis", "retaliate", "rdt", "reflect", "only", "dodge", "breakOnAttack"]) if (def[k]) f[k] = def[k];
   if (def.bad) f.bad = 1;
+  if (def.group) f.group = def.group;            // só um efeito por grupo (ex.: faces do Frasco)
   if (def.look) f.look = def.look;
   if (def.noHarm) f.noHarm = true;              // não ataca quem encantou
   if (def.noAttack) f.noAttack = true;          // não ataca ninguém              // aparência própria do efeito na ficha
@@ -196,20 +197,23 @@ export const burnNext = (f) => (f.burn.d || 1) + (f.burn.g || 0) * (f.burnTicks 
 // reaplicar o mesmo efeito renova em vez de acumular
 export function stackFx(list, added){
   const same = (a, b) => b.src && !b.tag && !(b.sched && b.sched.length) && a.src === b.src && a.l === b.l;
-  return list.filter((a) => !added.some((b) => same(a, b))).concat(added);
+  return list.filter((a) => !added.some((b) => same(a, b) || (b.group && a.group === b.group))).concat(added);
 }
 
 // ---------- recarga ----------
 export function cdKey(entryId, actId){ return `${entryId}:${actId}`; }
+// act.cdg: várias ações dividindo a mesma recarga
+const actKey = (entry, act) => cdKey(entry.id, act.cdg || act.id);
 
 export function cdState(char, entry, act, now = Date.now()){
   const cds = char.cds || {};
+  if (act && act.needGroup && !(char.fx || []).some((f) => f.group === act.needGroup && !(f.until && f.until <= now))) return { ready: false, manual: true, label: "beba uma face antes" };
   if (entry && entry.pool) {
     const p = cds[`pool:${entry.id}`];
     if (p && p.used >= entry.pool.n && p.readyAt > now) return { ready: false, until: p.readyAt, label: "recarregando" };
     return { ready: true };
   }
-  const c = cds[cdKey(entry.id, act.id)];
+  const c = cds[actKey(entry, act)];
   if (c == null || c === 0) return { ready: true };
   if (c === "u") return { ready: false, manual: true, label: act.cd === "d" ? "usado hoje" : "usado no combate" };
   if (typeof c === "number" && c > now) return { ready: false, until: c, label: "recarga" };
@@ -227,8 +231,8 @@ export function startCd(cds, entry, act, now = Date.now(), f = 1){
     out[k] = { used, readyAt: used >= entry.pool.n ? now + entry.pool.rec * 60000 * f : 0 };
     return out;
   }
-  if (typeof act.cd === "number") out[cdKey(entry.id, act.id)] = now + act.cd * 60000 * f;
-  else if (act.cd === "c" || act.cd === "d") out[cdKey(entry.id, act.id)] = "u";
+  if (typeof act.cd === "number") out[actKey(entry, act)] = now + act.cd * 60000 * f;
+  else if (act.cd === "c" || act.cd === "d") out[actKey(entry, act)] = "u";
   return out;
 }
 

@@ -329,3 +329,23 @@
 .imp-draw.struck{animation:imp-strike .5s}
 @keyframes imp-strike{0%{background:#fff}100%{background:#000}}
 @media (prefers-reduced-motion:reduce){.imp-mask,.imp-draw.struck{animation:none}}
+
+/* ===== Cards da Circe: vidro de poção verde-água e violeta ===== */
+.pz-card.circe{ position:relative; border:1px solid transparent; border-radius:16px;
+  background:linear-gradient(165deg,#0d1f26,#171029 60%,#0c1a22) padding-box, linear-gradient(135deg,#3fbfa6,#8a5cff,#e8c66a,#3fbfa6) border-box;
+  background-size:100% 100%,300% 300%; box-shadow:0 0 22px rgba(63,191,166,.18); animation:circeBorda 9s linear infinite; color:#e8f4f1; }
+.pz-card.circe.is-spent{ filter:saturate(.55); }
+.circe .pz-name{ background:linear-gradient(90deg,#8ff0d8,#c3a6ff,#ffe29a); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.circe .pz-desc{ font-style:italic; opacity:.85; }
+.circe-orb{ width:56px; height:56px; margin:8px auto; display:grid; place-items:center; font-size:28px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#bafff0,#3fbfa6 30%,#4a2a9a 75%); box-shadow:0 0 18px #8a5cff99; animation:circeOrbe 3.5s ease-in-out infinite; }
+.circe-how{ display:grid; gap:4px; margin:8px 0; padding:10px 12px; border-radius:10px; background:rgba(255,255,255,.05); border-left:3px solid #3fbfa6; font-size:.86rem; line-height:1.45; }
+.circe-how b{ color:#8ff0d8; text-transform:uppercase; font-size:.72rem; letter-spacing:.08em; }
+.circe-face{ text-align:center; padding:7px; border-radius:999px; border:1px dashed #8a5cff88; font-size:.85rem; }
+.circe-face.on{ border-style:solid; border-color:#e8c66a; box-shadow:0 0 14px #e8c66a55; }
+.circe .pz-act-block{ padding:8px; margin-top:8px; border-radius:12px; background:rgba(138,92,255,.09); border:1px solid rgba(63,191,166,.22); }
+.circe-tip{ margin:6px 2px 0; font-size:.82rem; line-height:1.4; color:#bfd9d4; }
+.circe-frasco .pz-act-block:nth-child(n+6){ border-color:#ff7ab866; background:rgba(255,92,160,.09); }
+@keyframes circeBorda{ to{ background-position:0 0,300% 0; } }
+@keyframes circeOrbe{ 50%{ transform:translateY(-4px) scale(1.06); box-shadow:0 0 28px #3fbfa6cc; } }
+@media (prefers-reduced-motion:reduce){ .pz-card.circe,.circe-orb{ animation:none; } }
