@@ -236,6 +236,42 @@ export const PERCY_CATALOG = [
     desc: "Pergaminho com trilhas, chalés e áreas proibidas. Quem consulta o mapa descobre atalhos e rotas seguras." },
 ];
 
+// ───────────── leva extra: 10 itens ─────────────
+PERCY_CATALOG.push(
+  { key: "unguento_ninfas", group: "cura", tier: 1, price: 5, name: "Unguento das Ninfas", category: "cura", healPct: 15,
+    desc: "Pasta verde de ervas do bosque. Cura 15% de dano e estanca sangramento." },
+  { key: "rede_arremesso", group: "consumivel", tier: 1, price: 7, name: "Rede de Arremesso", category: "magico",
+    mg: { text: "prende 1 alvo: -3 Agilidade por 3 min", attr: "agilidade", foes: 1, consume: true,
+      foe: [B("Preso na rede (-3 Agilidade)", { agilidade: -3 }, { min: 3, bad: 1 })] },
+    desc: "Rede com pesos de chumbo, das aulas de gladiador. Consome o item." },
+  { key: "repelente_monstros", group: "consumivel", tier: 1, price: 9, name: "Spray Repelente de Monstros", category: "magico",
+    mg: { text: "nuvem fedorenta: até 3 alvos com -2 no ataque por 3 min", attr: "agilidade", foes: 3, consume: true,
+      foe: [B("Enjoado (-2 ataque)", { ataque: -2 }, { min: 3, bad: 1 })] },
+    desc: "Fórmula caseira do Chalé de Deméter. Consome o item." },
+  { key: "chicote_bc", group: "corpo", tier: 2, price: 28, name: "Chicote de Bronze Celestial", category: "arma",
+    atk: { attr: "agilidade", dmg: "2d8", range: "melee", bleed: 35 },
+    desc: "Elos afiados que estalam no ar. Dano moderado e sangramento alto." },
+  { key: "arco_cacadoras", group: "distancia", tier: 2, price: 48, name: "Arco de Prata das Caçadoras (8 flechas)", category: "arma",
+    atk: { attr: "agilidade", dmg: "3d10", range: "ranged", bleed: 25, ammo: 8, ammoMax: 8 },
+    desc: "Leve e silencioso, presente das Caçadoras de Ártemis. Cada ataque gasta 1 flecha." },
+  { key: "couro_erimanto", group: "armadura", tier: 2, price: 42, name: "Couro do Javali de Erimanto", category: "armadura",
+    def: { absorb: 6, hp: 48 }, desc: "Couro grosso e cerdoso. Absorve 6 por golpe (durabilidade 48)." },
+  { key: "multivitaminas_hermes", group: "consumivel", tier: 2, price: 40, name: "Multivitaminas de Hermes", category: "magico",
+    mg: { text: "vigor mastigável: +2 em todos os atributos por 10 min", consume: true,
+      self: [B("Vitaminado (+2 em todos os atributos)", { forca: 2, agilidade: 2, intelecto: 2, carisma: 2 }, { min: 10 })] },
+    desc: "Pastilhas em forma de deuses. Consome o item." },
+  { key: "lanca_eletrica", group: "corpo", tier: 3, price: 145, name: "Lança Elétrica de Ares", category: "arma",
+    atk: { attr: "forca", dmg: "4d8", range: "melee", bleed: 20 },
+    desc: "Haste vermelha com ponta que estala de eletricidade. Presente do deus da guerra." },
+  { key: "arco_apolo", group: "distancia", tier: 3, price: 165, name: "Arco Dourado de Apolo (10 flechas)", category: "arma",
+    atk: { attr: "agilidade", dmg: "4d8", range: "ranged", bleed: 30, ammo: 10, ammoMax: 10 },
+    desc: "Brilha como o sol do meio-dia. Cada ataque gasta 1 flecha." },
+  { key: "elmo_trevas", group: "magico", tier: 3, price: 240, name: "Elmo das Trevas de Hades", category: "magico",
+    mg: { text: "pavor: até 3 alvos com -4 no ataque por 5 min", attr: "carisma", foes: 3, charges: 1, chargesMax: 1,
+      foe: [B("Apavorado (-4 ataque)", { ataque: -4 }, { min: 5, bad: 1 })] },
+    desc: "O elmo do senhor do Mundo Inferior exala puro terror. As cargas acabam e o item quebra." },
+);
+
 // ───────────── energia divina ─────────────
 const potion = (key, tier, price, name, energy, desc, extra = {}) => ({ key, group: "consumivel", tier, price, name, category: "magico",
   mg: { text: energy >= 999 ? "restaura toda a Energia Divina" : `+${energy} de Energia Divina`, energy, consume: true, ...extra }, desc });
