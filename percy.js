@@ -1,3 +1,4 @@
+import { ARES_HELP } from "./ares-help.js";
 import { useSlot, isHostile, costBadge } from "./combat.js";
 // ============================================================
 // REVERSE LIFE — sistema Percy Jackson (interface e integração)
@@ -177,7 +178,7 @@ function entryCard(character, kind, entry, writable, now, god){
     const head = flask && act.id === "a" ? `<h5 class="flask-h">🎭 Vestir uma face</h5>` : flask && act.id === "f" ? `<h5 class="flask-h hit">💥 Atacar</h5>` : "";
     return `${head}<div class="pz-act-block ${flask && face?.l.startsWith(act.l) ? "worn" : ""}" ${flask ? `style="--face:${FACE_COLOR[act.id] || "#ff5ca0"}"` : ""}>${actSeals(entry, act)}<div class="pz-act-row">
       <button class="pz-act ${cls} ${lowCls}" ${style} data-pact="${kind}|${entry.id}|${act.id}" ${lock}><span>${esc(act.l)}</span> <small class="pz-cost">⚡${cost}</small></button>${status}
-    </div>${help ? `<p class="circe-tip">${esc(help.a[act.id] || "")}</p>` : ""}</div>`;
+    </div>${help ? `<p class="circe-tip">${esc(help.a[act.id] || "")}</p>` : ""}${ARES_HELP[entry.id] ? `<p class="ares-dica">${esc(ARES_HELP[entry.id][act.id] || "")}</p>` : ""}</div>`;
   }).join("");
   let pool = "";
   if (entry.pool){
@@ -187,7 +188,7 @@ function entryCard(character, kind, entry, writable, now, god){
     pool = `<span class="pz-pool" aria-label="${left} de ${entry.pool.n} cargas"><b aria-hidden="true">${"●".repeat(left)}${"○".repeat(entry.pool.n - left)}</b> recarrega em ${entry.pool.rec} min</span>`;
   }
   const relic = kind === "presente" ? `<div class="pz-relic" aria-hidden="true">${giftIcon(entry.id)}<i></i></div>` : "";
-  return `<article class="pz-card kind-${kind} ${help ? `circe circe-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}">
+  return `<article class="pz-card kind-${kind} ${help ? `circe circe-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}">
     <span class="pz-mark" aria-hidden="true">${god.ico}</span>
     ${relic}
     <header><b class="pz-name">${esc(entry.n)}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span>${costBadge(entry)}</header>
@@ -196,7 +197,7 @@ function entryCard(character, kind, entry, writable, now, god){
     <p class="pz-desc">${esc(entry.d)}</p>
     ${help && entry.id === "frasco" ? flaskArt(entry, face) : ""}
     ${help ? `<details class="circe-info"><summary>ℹ️ Como funciona</summary><div class="circe-how">${help.how.map((h) => `<span>${esc(h)}</span>`).join("")}</div></details>` : ""}
-    <details class="pz-fx"><summary>ver efeitos</summary><ul>${entry.fx.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>
+    <details class="pz-fx"><summary>${ARES_HELP[entry.id] ? "Regras completas" : "ver efeitos"}</summary><ul>${entry.fx.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>
     ${pool}
     <div class="pz-acts">${acts}</div>
   </article>`;

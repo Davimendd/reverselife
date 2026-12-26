@@ -49,6 +49,7 @@ const AFRO_GLYPHS = { encanto: ["💘","✨"], coracao: ["💔","🥀"], euforia
 const ARES_GLYPHS = { furia: { g: "▲", n: 16 }, resist_g: { g: "⬢", n: 10 }, carnificina: { g: "✖", n: 24 }, lanca_d: { g: "➤", n: 9 }, elmo_c: { g: "⚔", n: 10 }, bracadeiras: { g: "✸", n: 14 } };
 // Ares: uma cena desenhada para cada poder e presente
 function aresScene(id){
+  const defs = '<defs><linearGradient id="aresBz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3ad"/><stop offset=".4" stop-color="#b9752f"/><stop offset="1" stop-color="#3d1d0c"/></linearGradient></defs>';
   const art = {
     furia: '<path class="olho" d="M30 90L90 108 78 122 40 112ZM210 90L150 108 162 122 200 112Z"/><circle class="onda" cx="120" cy="110" r="50"/><circle class="onda d2" cx="120" cy="110" r="50"/>',
     resist_g: '<g class="selo"><path class="bronze" d="M120 35L185 60V115Q180 175 120 205 60 175 55 115V60Z"/><path class="risco" pathLength="1" d="M128 40L108 92 135 112 104 148 122 200"/></g><circle class="onda d2" cx="120" cy="120" r="70"/>',
@@ -57,7 +58,8 @@ function aresScene(id){
     elmo_c: '<g class="selo"><path class="bronze" d="M60 200V110Q60 55 120 55T180 110V200H145V130L120 110 95 130V200Z"/><path class="crista" d="M55 75Q70 5 150 15 200 30 195 100 165 45 55 75Z"/></g><circle class="onda" cx="120" cy="130" r="80"/><circle class="onda d2" cx="120" cy="130" r="80"/>',
     bracadeiras: '<g class="esq"><path class="bronze" d="M20 85H95L105 155H30Z"/></g><g class="dir"><path class="bronze" d="M220 85H145L135 155H210Z"/></g><path class="estouro" d="M120 45L134 100 190 80 148 120 195 165 134 142 120 200 106 142 45 165 92 120 50 80 106 100Z"/>',
   }[id];
-  return art ? `<svg class="ares-cena" viewBox="0 0 240 240" aria-hidden="true">${art}</svg>` : "";
+  const brasas = Array.from({ length: 34 }, () => `<b style="left:${Math.random() * 100}%;--s:${3 + Math.random() * 7}px;--x:${Math.random() * 120 - 60}px;animation-delay:${Math.random() * .5}s"></b>`).join("");
+  return art ? `<div class="ares-brasas">${brasas}</div><svg class="ares-cena" viewBox="0 0 240 240" aria-hidden="true">${defs}${art}</svg>` : "";
 }
 const FX_VARIANTS = { ares: ARES_GLYPHS, afrodite: AFRO_GLYPHS, circe: CIRCE_GLYPHS, hades: HADES_GLYPHS, iris: IRIS_GLYPHS };
 // Íris: o arco-íris se desenha, as duas imagens se separam do corpo, a flecha risca a tela
@@ -126,7 +128,7 @@ export function playFx({ god = null, kind = "power", crit = false, title = "", m
   if (crit) setTimeout(playCritSfx, g ? (big ? 600 : 260) : 0);
 
   // visual
-  const dur = big || (crit && !g) ? 1400 : (crit ? 1100 : 950);
+  const dur = g && g.id === "ares" ? (big ? 2200 : 1500) : big || (crit && !g) ? 1400 : (crit ? 1100 : 950);
   const el = document.createElement("div");
   const fxKey = g && (FX_VARIANTS[g.id] || {})[fxId] ? ` fx-${fxId}` : "";     // variação por poder (Circe, Hades)
   el.className = `pzfx kind-${big ? "ultimate" : "power"}${g ? ` pzfx-${g.id}` : ""}${fxKey}${crit ? " is-crit" : ""}`;
@@ -135,6 +137,7 @@ export function playFx({ god = null, kind = "power", crit = false, title = "", m
   el.setAttribute("aria-hidden", "true");
   const lines = [];
   if (big && title) lines.push(`<small>ULTIMATE</small><b>${esc(title)}</b>`);
+  else if (g && g.id === "ares" && title) lines.push(`<b>${esc(title)}</b>`);
   if (crit) lines.push(`<em>★ 20 NATURAL ★</em>`);
   el.innerHTML = `
     <i class="l1"></i><i class="l2"></i><i class="l3"></i>
