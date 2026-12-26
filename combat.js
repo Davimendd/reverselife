@@ -184,10 +184,15 @@ export function renderCombat(){
 }
 
 const PODIUM = { "🥇": ["ouro", "1º"], "🥈": ["prata", "2º"], "🥉": ["bronze", "3º"] };
+const openMedals = new Set();   // lembra quais fichas estão com as medalhas abertas
 function medals(ch){
-  const box = document.createElement("section");
+  const box = document.createElement("details");
+  box.open = openMedals.has(ch.id);
+  box.addEventListener("toggle", () => openMedals[box.open ? "add" : "delete"](ch.id));
   box.className = "cp-medals"; box.setAttribute("aria-label", "Medalhas");
-  box.innerHTML = `<h5>Medalhas do acampamento</h5><ul></ul>`;
+  box.innerHTML = `<summary><span class="md-row"></span><span class="md-count"></span></summary><ul></ul>`;
+  box.querySelector(".md-count").textContent = ch.medals.length === 1 ? "1 medalha" : `${ch.medals.length} medalhas`;
+  const row = box.querySelector(".md-row");
   const list = box.querySelector("ul");
   ch.medals.forEach((text, i) => {
     const icon = Object.keys(PODIUM).find((k) => text.startsWith(k)), honor = honorOf(text);
@@ -197,7 +202,10 @@ function medals(ch){
     const bonus = medalBonusText(text);
     const li = document.createElement("li");
     li.className = kind;
-    li.innerHTML = `<div class="md-piece" aria-hidden="true"><i class="md-ribbon"></i><i class="md-disc"><b></b></i></div><div class="md-text"><small></small><strong></strong>${bonus ? "<em></em>" : ""}</div>`;
+    const mini = document.createElement("i");
+    mini.className = `md-disc ${kind}`; mini.title = [name, sub, bonus].filter(Boolean).join(" · ");
+    mini.innerHTML = "<b></b>"; mini.firstChild.textContent = mark; row.append(mini);
+    li.innerHTML = `<i class="md-disc" aria-hidden="true"><b></b></i><div class="md-text"><small></small><strong></strong>${bonus ? "<em></em>" : ""}</div>`;
     li.querySelector("b").textContent = mark;
     li.querySelector("small").textContent = sub;
     li.querySelector("strong").textContent = name;
