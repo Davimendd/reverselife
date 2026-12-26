@@ -95,6 +95,3 @@
 .rk-comps small{font-size:11px;opacity:.75}.rk-comps .best{background:color-mix(in srgb,var(--c) 28%,#0006)}.rk-comps .best b::before{content:"★ ";color:#ffd877}
 @media (max-width:420px){.rk-list li{grid-template-columns:24px 34px minmax(0,1fr) auto}.rk-comps small{font-size:10px}.ar-marks span{font-size:10px}}
 @media (prefers-reduced-motion:reduce){.ar-orb i,.hn-splash,.hn-splash li{animation:none}.ar-track em,.ar-track u,.ar-gorge>span{transition:none}}
-
-/* bônus da medalha na ficha */
-.cp-medals span small{display:block;color:var(--m);font-weight:700}

@@ -1,7 +1,7 @@
 // Iniciativa de combate: rodada dos jogadores × rodada das ameaças.
 // Cada ficha guarda turn = { r: "idDoCombate:rodada", atk, items, lost }.
 // Regra: no máximo 1 ataque e atk + items <= 2.
-import { medalBonusText } from "./champ-medals.js";
+import { medalBonusText, honorOf } from "./champ-medals.js";
 import { renderChamp } from "./champ.js";
 import * as EN from "./percy-engine.js";
 import { showAlert, showConfirm } from "./dialogs.js";
@@ -183,18 +183,25 @@ export function renderCombat(){
     ${section("Fora do combate", rows.filter((r) => r.out))}`;
 }
 
-const MEDALS = { "🥇": ["ouro", "1"], "🥈": ["prata", "2"], "🥉": ["bronze", "3"], "🎖️": ["honra", "★"] };
+const PODIUM = { "🥇": ["ouro", "1º"], "🥈": ["prata", "2º"], "🥉": ["bronze", "3º"] };
 function medals(ch){
-  const list = document.createElement("ul");
-  list.className = "cp-medals"; list.setAttribute("aria-label", "Medalhas");
+  const box = document.createElement("section");
+  box.className = "cp-medals"; box.setAttribute("aria-label", "Medalhas");
+  box.innerHTML = `<h5>Medalhas do acampamento</h5><ul></ul>`;
+  const list = box.querySelector("ul");
   ch.medals.forEach((text, i) => {
-    const icon = Object.keys(MEDALS).find((k) => text.startsWith(k)), [kind, mark] = MEDALS[icon] || ["honra", "★"];
+    const icon = Object.keys(PODIUM).find((k) => text.startsWith(k)), honor = honorOf(text);
+    const [kind, mark] = icon ? PODIUM[icon] : [`honra ${honor ? honor.attr : ""}`, honor ? honor.icon : "★"];
+    const name = icon ? "Pódio do acampamento" : honor ? honor.title : text.replace("🎖️", "").replace("Menção honrosa:", "").trim();
+    const sub = icon ? `${mark} lugar` : "Honra de Quíron";
+    const bonus = medalBonusText(text);
     const li = document.createElement("li");
     li.className = kind;
-    li.innerHTML = `<i aria-hidden="true">${mark}</i><span></span>`;
-    li.querySelector("span").textContent = icon ? text.slice(icon.length).trim() : text;
-    const bonus = medalBonusText(text);
-    if (bonus) { const b = document.createElement("small"); b.textContent = bonus; li.querySelector("span").append(b); }
+    li.innerHTML = `<div class="md-piece" aria-hidden="true"><i class="md-ribbon"></i><i class="md-disc"><b></b></i></div><div class="md-text"><small></small><strong></strong>${bonus ? "<em></em>" : ""}</div>`;
+    li.querySelector("b").textContent = mark;
+    li.querySelector("small").textContent = sub;
+    li.querySelector("strong").textContent = name;
+    if (bonus) li.querySelector("em").textContent = bonus;
     if (ctx?.isNarrator()) {
       const x = document.createElement("button");
       x.type = "button"; x.textContent = "×"; x.title = "Remover medalha"; x.setAttribute("aria-label", `Remover: ${text}`);
@@ -203,8 +210,8 @@ function medals(ch){
     }
     list.append(li);
   });
-  list.addEventListener("click", (e) => e.stopPropagation());
-  return list;
+  box.addEventListener("click", (e) => e.stopPropagation());
+  return box;
 }
 async function removeMedal(ch, i, text){
   if (!await showConfirm(`Remover "${text}" de ${ch.fullName}?`)) return;
