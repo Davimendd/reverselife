@@ -349,3 +349,15 @@
 @keyframes circeBorda{ to{ background-position:0 0,300% 0; } }
 @keyframes circeOrbe{ 50%{ transform:translateY(-4px) scale(1.06); box-shadow:0 0 28px #3fbfa6cc; } }
 @media (prefers-reduced-motion:reduce){ .pz-card.circe,.circe-orb{ animation:none; } }
+
+/* Circe: abas, layout compacto */
+.circe-tabs{ display:grid; grid-template-columns:repeat(auto-fit,minmax(70px,1fr)); gap:6px; margin-bottom:10px; }
+.circe-tab{ position:relative; display:grid; justify-items:center; gap:2px; padding:8px 4px; border-radius:12px; cursor:pointer; color:#bfd9d4; background:#111a24; border:1px solid #3fbfa633; transition:.2s; }
+.circe-tab i{ font-style:normal; font-size:22px; } .circe-tab span{ font-size:.7rem; }
+.circe-tab.on{ color:#fff; border-color:#e8c66a; background:linear-gradient(160deg,#1f5a50,#3a2470); box-shadow:0 0 16px #8a5cff77; transform:translateY(-2px); }
+.circe-tab em{ position:absolute; top:6px; right:6px; width:7px; height:7px; border-radius:50%; background:#666; } .circe-tab em.ok{ background:#5dffc0; box-shadow:0 0 6px #5dffc0; }
+.circe-page[hidden]{ display:none; } .circe-page{ grid-template-columns:1fr; }
+.pz-card.circe{ padding:12px; } .circe .circe-orb{ float:right; width:40px; height:40px; font-size:20px; margin:0 0 4px 8px; }
+.circe .pz-acts{ display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:6px; clear:both; }
+.circe .pz-act-block{ margin:0; } .circe .pz-act{ width:100%; } .circe-tip{ font-size:.74rem; }
+.circe-info summary{ cursor:pointer; color:#8ff0d8; font-size:.82rem; padding:4px 0; }

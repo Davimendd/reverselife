@@ -4996,3 +4996,14 @@ html[data-system] :is(
 .rl-dialog-sec p{ margin:2px 0 0; }
 .rl-dialog-sec.strong{ padding:10px 12px; border:1px solid var(--red); background:rgba(var(--accent-rgb),0.12); color:var(--off); }
 .rl-dialog-sec.strong b{ font-size:15px; }
+
+/* Circe: selo central e cores de cada feitiço */
+.circe-sigil{ position:absolute; left:50%; top:50%; width:150px; height:150px; margin:-75px 0 0 -75px; display:grid; place-items:center; font-size:72px; border-radius:50%;
+  border:3px double #e8c66a; box-shadow:0 0 40px #3fbfa6, inset 0 0 30px #8a5cff; animation:circeSelo var(--dur) ease-out both; }
+.circe-sigil::before{ content:""; position:absolute; inset:-22px; border-radius:50%; border:2px dashed #8ff0d8aa; animation:circeGira var(--dur) linear both; }
+@keyframes circeSelo{ 0%{ opacity:0; transform:scale(.2) rotate(-90deg); } 30%{ opacity:1; transform:scale(1.15); } 70%{ opacity:1; transform:scale(1); } 100%{ opacity:0; transform:scale(1.8); } }
+@keyframes circeGira{ to{ transform:rotate(200deg); } }
+.pzfx-circe.fx-frasco .l2{ background:conic-gradient(rgba(255,92,200,.5),rgba(77,184,255,.45),rgba(232,198,106,.5),rgba(63,191,166,.5),rgba(255,92,200,.5)); -webkit-mask:radial-gradient(circle,#000,transparent 65%); mask:radial-gradient(circle,#000,transparent 65%); }
+.pzfx-circe.fx-cajado_m .l2{ background:repeating-conic-gradient(rgba(63,191,100,.5) 0 8deg,transparent 8deg 30deg); -webkit-mask:radial-gradient(circle,#000,transparent 65%); mask:radial-gradient(circle,#000,transparent 65%); }
+.pzfx-circe.fx-grimorio_e .l2{ background:radial-gradient(circle,rgba(255,214,120,.65),rgba(63,191,100,.3) 35%,transparent 65%); }
+@media (prefers-reduced-motion:reduce){ .circe-sigil, .circe-sigil::before{ animation:none; } }

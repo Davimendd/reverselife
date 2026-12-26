@@ -110,6 +110,21 @@ if (typeof document !== "undefined") setInterval(() => {
 
 import { CIRCE_HELP } from "./circe-help.js";
 
+const circeTab = new Map();   // aba aberta em cada ficha
+function circePanel(character, god, gift, pre){
+  const list = [...god.powers.map((e) => ["comum", e]), ["ultimate", god.ult], ...(gift ? [["presente", gift]] : []),
+    ...(character.fx || []).filter((f) => f.borrowGod).map((f) => ["comum", GOD_BY_ID[f.borrowGod].powers[0]])];
+  const sel = list.some(([, e]) => e.id === circeTab.get(character.id)) ? circeTab.get(character.id) : list[0][1].id;
+  const tabs = list.map(([, e]) => {
+    const ready = e.acts.some((a) => EN.cdState(character, e, a, Date.now()).ready);
+    return `<button type="button" class="circe-tab ${e.id === sel ? "on" : ""}" data-ctab="${character.id}|${e.id}"><i>${CIRCE_HELP[e.id]?.i || "✦"}</i><span>${esc(CIRCE_HELP[e.id]?.s || e.n)}</span><em class="${ready ? "ok" : ""}" title="${ready ? "pronto" : "recarregando"}"></em></button>`;
+  }).join("");
+  return `<section class="sheet-section pz-section circe-panel">${sectionTitle("vigor", "grimório de feitiços")}
+    <div class="circe-tabs">${tabs}</div>
+    ${list.map(([k, e]) => `<div class="pz-cards circe-page" data-cpage="${e.id}" ${e.id === sel ? "" : "hidden"}>${pre(k, e)}</div>`).join("")}
+  </section>`;
+}
+
 function entryCard(character, kind, entry, writable, now, god){
   const kindLabel = kind === "ultimate" ? "Ultimate" : kind === "presente" ? "Presente divino" : "Poder comum";
   let anyReady = !entry.acts.length;
@@ -160,7 +175,7 @@ function entryCard(character, kind, entry, writable, now, god){
     ${help ? `<div class="circe-orb" aria-hidden="true">${help.i}</div>` : ""}
     <p class="pz-desc">${esc(entry.d)}</p>
     ${help && entry.id === "frasco" ? `<div class="circe-face ${face ? "on" : ""}">${face ? `Face ativa: <b>${esc(face.l)}</b>` : "Nenhuma face ativa"}</div>` : ""}
-    ${help ? `<div class="circe-how"><b>Como funciona</b>${help.how.map((h) => `<span>${esc(h)}</span>`).join("")}</div>` : ""}
+    ${help ? `<details class="circe-info"><summary>ℹ️ Como funciona</summary><div class="circe-how">${help.how.map((h) => `<span>${esc(h)}</span>`).join("")}</div></details>` : ""}
     <details class="pz-fx"><summary>ver efeitos</summary><ul>${entry.fx.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>
     ${pool}
     <div class="pz-acts">${acts}</div>
@@ -217,7 +232,7 @@ export function percySections(character){
       </div>
     </section>
     <section class="sheet-section pz-section">${energyBar(character, Date.now())}</section>
-    <section class="sheet-section pz-section">
+    ${god.id === "circe" ? circePanel(character, god, gift, pre) : `<section class="sheet-section pz-section">
       ${sectionTitle("vigor", "poderes")}
       <div class="pz-cards">${god.powers.map((p) => pre("comum", p)).join("")}${(character.fx || []).filter((f) => f.borrowGod).map((f) => pre("comum", GOD_BY_ID[f.borrowGod].powers[0])).join("")}</div>
     </section>
@@ -228,7 +243,7 @@ export function percySections(character){
     <section class="sheet-section pz-section">
       ${sectionTitle("shield", "presente divino")}
       <div class="pz-cards">${gift ? pre("presente", gift) : `<p class="pz-empty">presente não encontrado.</p>`}</div>
-    </section>
+    </section>`}
     <section class="sheet-section pz-section">
       ${sectionTitle("dice", "combate")}
       <div class="pz-acts pz-punch"><div class="pz-act-row"><button class="pz-act" data-pact="punch|punch|punch" ${writable ? "" : "disabled"}>👊 Soco<small>${character.impostor ? "2d8" : "1d4"} + Força</small></button></div>
@@ -531,6 +546,12 @@ function forgeCard(card, c){
 
 export function bindCard(card, character){
   forgeCard(card, fresh(character));
+  card.querySelectorAll("[data-ctab]").forEach((b) => b.addEventListener("click", () => {
+    const [chId, id] = b.dataset.ctab.split("|");
+    circeTab.set(chId, id);
+    card.querySelectorAll("[data-ctab]").forEach((x) => x.classList.toggle("on", x === b));
+    card.querySelectorAll("[data-cpage]").forEach((x) => { x.hidden = x.dataset.cpage !== id; });
+  }));
   card.querySelectorAll("[data-pact]").forEach((b) => b.addEventListener("click", () => {
     const r = b.getBoundingClientRect();
     strikeAt = { x: r.left + r.width / 2, y: r.top + r.height / 2 };

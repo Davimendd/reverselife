@@ -128,6 +128,7 @@ export function playFx({ god = null, kind = "power", crit = false, title = "", m
     ${crit ? `<i class="lc"></i>` : ""}
     ${g && g.id === "zeus" ? bolts(big) : ""}
     ${fxKey && g.id === "circe" && fxId === "grande_feitico" ? runeCircle() : ""}
+    ${g && g.id === "circe" ? `<span class="circe-sigil">${({ metamorfose_f: "🐖", encantamento: "🌀", grande_feitico: "🍷", cajado_m: "🐍", frasco: "🎭", grimorio_e: "📜" })[fxId] || "🧪"}</span>` : ""}
     ${fxKey && g.id === "hades" ? hadesExtra(fxId) : ""}
     ${fxKey && g.id === "iris" ? irisExtra(fxId) : ""}
     ${g ? particles(g.id, big, fxId) : ""}
