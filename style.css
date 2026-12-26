@@ -5049,3 +5049,29 @@ html[data-system] :is(
 .pz-card.ares.is-ready{ animation:aresPulso 3s ease-in-out infinite; }
 @keyframes aresPulso{ 50%{ border-color:#ffcf85; } }
 @media (prefers-reduced-motion:reduce){ .ares-brasas{ display:none; } .pz-card.ares.is-ready{ animation:none; } }
+
+/* Poder corrompido (Correio do Arco-Íris): obsidiana rachada em ouro */
+.pz-card.corrupted{ position:relative; isolation:isolate; overflow:hidden; border:1px solid #a87d22; background:radial-gradient(120% 70% at 50% 0%, rgba(150,70,190,.22), transparent 60%), linear-gradient(165deg, #1b1220, #0b080d 55%, #171006); box-shadow:0 0 0 1px rgba(255,205,90,.18), 0 0 22px rgba(224,166,46,.28), inset 0 0 34px rgba(0,0,0,.75); color:#f3e9d2; }
+.pz-card.corrupted .corr-cracks{ position:absolute; inset:0; width:100%; height:100%; z-index:-1; pointer-events:none; }
+.corr-cracks path{ fill:none; stroke-linecap:round; stroke-linejoin:miter; vector-effect:non-scaling-stroke; }
+.corr-cracks .glow{ stroke:#ffae1f; stroke-width:6px; opacity:.22; animation:corrPulse 3.2s ease-in-out infinite; }
+.corr-cracks .line{ stroke:#f6cd63; stroke-width:1.4px; opacity:.9; }
+/* sem vector-effect aqui para o traço correr na medida do pathLength */
+.corr-cracks .run{ vector-effect:none; stroke:#fff6d0; stroke-width:1.6; stroke-dasharray:.12 1; stroke-dashoffset:.12; animation:corrRun 4.5s calc(var(--i) * .37s) linear infinite; }
+.pz-card.corrupted .pz-name{ background:linear-gradient(100deg, #8a5f14, #ffe9a3 35%, #d79b28 55%, #fff3c4 75%, #a8741a); background-size:220% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:corrShine 5s linear infinite; }
+.corr-tag{ display:inline-block; align-self:flex-start; margin:4px 0; padding:2px 10px; font-size:.68rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:#ffdf8a; background:linear-gradient(90deg, rgba(120,80,10,.55), rgba(70,25,95,.55)); border:1px solid #c99a33; clip-path:polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.corr-seal{ position:relative; width:74px; height:74px; margin:6px auto; display:grid; place-items:center; flex:none; }
+.corr-seal i{ position:absolute; inset:0; border-radius:50%; background:conic-gradient(#ff4d6d, #ffb02e, #ffe66d, #4fd18b, #4db8ff, #9b5cff, #ff4d6d); -webkit-mask:radial-gradient(circle, transparent 60%, #000 62%); mask:radial-gradient(circle, transparent 60%, #000 62%); filter:saturate(.75); animation:corrSpin 9s linear infinite; }
+.corr-seal span{ font-size:2.3rem; color:#ffe2a0; text-shadow:0 0 14px #ffab1a; }
+.corr-seal::after{ content:""; position:absolute; inset:8px 30px; background:linear-gradient(#fff4c2, #d8981f); clip-path:polygon(55% 0, 100% 0, 60% 38%, 90% 42%, 20% 100%, 42% 56%, 5% 52%); filter:drop-shadow(0 0 5px #ffb52e); opacity:.85; }
+.pz-card.corrupted .pz-act{ border-color:#c99a33; box-shadow:inset 0 0 12px rgba(255,190,60,.18); }
+.pz-card.corrupted .pz-act:not(:disabled):hover{ box-shadow:0 0 14px rgba(255,190,60,.6), inset 0 0 14px rgba(255,190,60,.25); }
+/* ao usar o poder, a tela também racha */
+.pzfx-iris.fx-correio .corr-cracks{ position:absolute; inset:0; width:100%; height:100%; animation:corrBreak 1.2s ease-out both; }
+.pzfx-iris.fx-correio .corr-cracks .run{ display:none; }
+@keyframes corrPulse{ 50%{ opacity:.45; } }
+@keyframes corrRun{ 0%{ stroke-dashoffset:.12; } 55%,100%{ stroke-dashoffset:-1; } }
+@keyframes corrShine{ to{ background-position:-220% 0; } }
+@keyframes corrSpin{ to{ transform:rotate(360deg); } }
+@keyframes corrBreak{ 0%{ opacity:0; transform:scale(1.15); } 15%,70%{ opacity:1; transform:scale(1); } 100%{ opacity:0; } }
+@media (prefers-reduced-motion:reduce){ .pz-card.corrupted *, .pzfx-iris.fx-correio .corr-cracks{ animation:none !important; } .corr-cracks .run{ display:none; } }

@@ -144,6 +144,12 @@ function circePanel(character, god, gift, pre){
   </section>`;
 }
 
+// poder corrompido: rachaduras douradas (brilho por baixo, fio claro por cima, um pulso de luz correndo)
+const CRACKS = ["M0 38 L34 52 46 44 71 70 66 92 94 118", "M46 44 L62 22 58 0", "M71 70 L104 62 118 74", "M300 96 L262 112 254 138 222 150 214 178", "M254 138 L276 160 300 164", "M222 150 L196 140", "M108 400 L118 366 104 346 128 318 122 300", "M128 318 L156 306 164 286", "M300 330 L272 318 268 296 244 288"];
+const cracksSvg = () => `<svg class="corr-cracks" viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true">${["glow", "line", "run"].map((k) => CRACKS.map((d, i) => `<path class="${k}" pathLength="1" style="--i:${i}" d="${d}"/>`).join("")).join("")}</svg>`;
+// o card do Correio: um selo de envelope partido com o arco-íris vazando
+const correioSeal = `<div class="corr-seal" aria-hidden="true"><i></i><span>✉</span></div>`;
+
 function entryCard(character, kind, entry, writable, now, god){
   const kindLabel = kind === "ultimate" ? "Ultimate" : kind === "presente" ? "Presente divino" : "Poder comum";
   let anyReady = !entry.acts.length;
@@ -188,10 +194,12 @@ function entryCard(character, kind, entry, writable, now, god){
     pool = `<span class="pz-pool" aria-label="${left} de ${entry.pool.n} cargas"><b aria-hidden="true">${"●".repeat(left)}${"○".repeat(entry.pool.n - left)}</b> recarrega em ${entry.pool.rec} min</span>`;
   }
   const relic = kind === "presente" ? `<div class="pz-relic" aria-hidden="true">${giftIcon(entry.id)}<i></i></div>` : "";
-  return `<article class="pz-card kind-${kind} ${help ? `circe circe-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}">
+  return `<article class="pz-card kind-${kind} ${help ? `circe circe-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
+    ${entry.corrupt ? cracksSvg() : ""}
     <span class="pz-mark" aria-hidden="true">${god.ico}</span>
     ${relic}
     <header><b class="pz-name">${esc(entry.n)}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span>${costBadge(entry)}</header>
+    ${entry.corrupt ? `<span class="corr-tag">⚠ Poder corrompido</span>${correioSeal}` : ""}
     <span class="pz-tags">${esc(entry.tags)}</span>
     ${help && entry.id !== "frasco" ? `<div class="circe-orb" aria-hidden="true">${help.i}</div>` : ""}
     <p class="pz-desc">${esc(entry.d)}</p>
