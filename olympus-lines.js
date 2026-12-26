@@ -54,6 +54,13 @@ export const LINES = {
   "demeter:semente:a": "A semente dourada pulsa na terra e, num instante, uma planta medicinal desabrocha.",
   "demeter:manto_est:a": "Folhas e galhos envolvem o corpo como uma armadura viva.",
   // ---- ARES
+  "ares:furia:b": "A raiva esfria e vira cálculo: cada abertura do inimigo fica visível.",
+  "ares:furia:c": "Toda a fúria acumulada desce em um único golpe.",
+  "ares:resist_g:b": "Os braços se abrem num convite: quem bater vai se arrepender.",
+  "ares:carnificina:c": "A guerra cobra o seu tributo em um giro brutal.",
+  "ares:lanca_d:c": "A lança crava no chão e um grito de guerra percorre o campo.",
+  "ares:elmo_c:b": "A ponta da arma escolhe um nome. Não há como recusar.",
+  "ares:bracadeiras:c": "Os antebraços se cruzam e o bronze espera o impacto.",
   "ares:furia:a": "Os olhos avermelham, a adrenalina inunda os músculos e o instinto de guerra assume.",
   "ares:resist_g:a": "A dor vira ruído de fundo e o corpo se prepara para o próximo golpe.",
   "ares:carnificina:a": "Uma aura carmesim explode e o semideus deixa de lutar para vencer: passa a ser a própria guerra.",

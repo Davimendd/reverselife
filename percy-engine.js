@@ -207,7 +207,7 @@ const actKey = (entry, act) => cdKey(entry.id, act.cdg || act.id);
 
 export function cdState(char, entry, act, now = Date.now()){
   const cds = char.cds || {};
-  if (act && act.needGroup && !(char.fx || []).some((f) => f.group === act.needGroup && !(f.until && f.until <= now))) return { ready: false, manual: true, label: "beba uma face antes" };
+  if (act && act.needGroup && !(char.fx || []).some((f) => f.group === act.needGroup && !(f.until && f.until <= now))) return { ready: false, manual: true, label: act.needGroup === "ares_sangue" ? "entre em fúria antes" : "beba uma face antes" };
   if (entry && entry.pool) {
     const p = cds[`pool:${entry.id}`];
     if (p && p.used >= entry.pool.n && p.readyAt > now) return { ready: false, until: p.readyAt, label: "recarregando" };

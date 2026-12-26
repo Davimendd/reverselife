@@ -46,7 +46,20 @@ const IRIS_GLYPHS = {
   pingente: ["✦", "✧", "◆"],
 };
 const AFRO_GLYPHS = { encanto: ["💘","✨"], coracao: ["💔","🥀"], euforia: ["💗","🌸","✨"], adaga_eros: ["🏹","💘"], rosa: ["🌹","🌸"], espelho_n: ["🪞","✨"] };
-const FX_VARIANTS = { afrodite: AFRO_GLYPHS, circe: CIRCE_GLYPHS, hades: HADES_GLYPHS, iris: IRIS_GLYPHS };
+const ARES_GLYPHS = { furia: { g: "▲", n: 16 }, resist_g: { g: "⬢", n: 10 }, carnificina: { g: "✖", n: 24 }, lanca_d: { g: "➤", n: 9 }, elmo_c: { g: "⚔", n: 10 }, bracadeiras: { g: "✸", n: 14 } };
+// Ares: uma cena desenhada para cada poder e presente
+function aresScene(id){
+  const art = {
+    furia: '<path class="olho" d="M30 90L90 108 78 122 40 112ZM210 90L150 108 162 122 200 112Z"/><circle class="onda" cx="120" cy="110" r="50"/><circle class="onda d2" cx="120" cy="110" r="50"/>',
+    resist_g: '<g class="selo"><path class="bronze" d="M120 35L185 60V115Q180 175 120 205 60 175 55 115V60Z"/><path class="risco" pathLength="1" d="M128 40L108 92 135 112 104 148 122 200"/></g><circle class="onda d2" cx="120" cy="120" r="70"/>',
+    carnificina: '<path class="risco" pathLength="1" d="M45 25Q120 100 150 215"/><path class="risco d2" pathLength="1" d="M90 15Q165 95 190 205"/><path class="risco d3" pathLength="1" d="M15 55Q80 125 105 225"/><circle class="onda d3" cx="120" cy="120" r="80"/>',
+    lanca_d: '<g class="voa"><path class="haste" d="M-60 180L150 75"/><path class="bronze" d="M140 62L215 42 166 101 158 80Z"/></g><circle class="onda d3" cx="200" cy="50" r="30"/>',
+    elmo_c: '<g class="selo"><path class="bronze" d="M60 200V110Q60 55 120 55T180 110V200H145V130L120 110 95 130V200Z"/><path class="crista" d="M55 75Q70 5 150 15 200 30 195 100 165 45 55 75Z"/></g><circle class="onda" cx="120" cy="130" r="80"/><circle class="onda d2" cx="120" cy="130" r="80"/>',
+    bracadeiras: '<g class="esq"><path class="bronze" d="M20 85H95L105 155H30Z"/></g><g class="dir"><path class="bronze" d="M220 85H145L135 155H210Z"/></g><path class="estouro" d="M120 45L134 100 190 80 148 120 195 165 134 142 120 200 106 142 45 165 92 120 50 80 106 100Z"/>',
+  }[id];
+  return art ? `<svg class="ares-cena" viewBox="0 0 240 240" aria-hidden="true">${art}</svg>` : "";
+}
+const FX_VARIANTS = { ares: ARES_GLYPHS, afrodite: AFRO_GLYPHS, circe: CIRCE_GLYPHS, hades: HADES_GLYPHS, iris: IRIS_GLYPHS };
 // Íris: o arco-íris se desenha, as duas imagens se separam do corpo, a flecha risca a tela
 const RAINBOW = ["#ff4d4d", "#ffa64d", "#ffe14d", "#59d96b", "#4db8ff", "#6a5cff", "#c05cff"];
 function irisExtra(fxId){
@@ -129,6 +142,7 @@ export function playFx({ god = null, kind = "power", crit = false, title = "", m
     ${g && g.id === "zeus" ? bolts(big) : ""}
     ${fxKey && g.id === "circe" && fxId === "grande_feitico" ? runeCircle() : ""}
     ${g && g.id === "circe" ? `<span class="circe-sigil">${({ metamorfose_f: "🐖", encantamento: "🌀", grande_feitico: "🍷", cajado_m: "🐍", frasco: "🎭", grimorio_e: "📜" })[fxId] || "🧪"}</span>` : ""}
+    ${fxKey && g.id === "ares" ? aresScene(fxId) : ""}
     ${fxKey && g.id === "hades" ? hadesExtra(fxId) : ""}
     ${fxKey && g.id === "iris" ? irisExtra(fxId) : ""}
     ${g ? particles(g.id, big, fxId) : ""}

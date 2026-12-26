@@ -5007,3 +5007,23 @@ html[data-system] :is(
 .pzfx-circe.fx-cajado_m .l2{ background:repeating-conic-gradient(rgba(63,191,100,.5) 0 8deg,transparent 8deg 30deg); -webkit-mask:radial-gradient(circle,#000,transparent 65%); mask:radial-gradient(circle,#000,transparent 65%); }
 .pzfx-circe.fx-grimorio_e .l2{ background:radial-gradient(circle,rgba(255,214,120,.65),rgba(63,191,100,.3) 35%,transparent 65%); }
 @media (prefers-reduced-motion:reduce){ .circe-sigil, .circe-sigil::before{ animation:none; } }
+
+/* Ares: cenas por poder e presente */
+.ares-cena{ position:absolute; left:50%; top:50%; width:min(80vmin,460px); aspect-ratio:1; transform:translate(-50%,-50%); overflow:visible; animation:pzFade var(--dur) both; }
+.ares-cena *{ transform-box:fill-box; transform-origin:center; }
+.ares-cena .bronze{ fill:#8a5a2b; stroke:#ffd9a0; stroke-width:3; }
+.ares-cena .crista, .ares-cena .olho{ fill:#ff2d2d; filter:drop-shadow(0 0 10px #ff2d2d); }
+.ares-cena .haste{ stroke:#c58a4a; stroke-width:8; stroke-linecap:round; }
+.ares-cena .risco{ fill:none; stroke:#ff3b30; stroke-width:9; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1; animation:aresRisca .35s .1s ease-out forwards; filter:drop-shadow(0 0 8px #900); }
+.ares-cena .onda{ fill:none; stroke:#ff5548; stroke-width:3; opacity:0; animation:aresOnda .7s ease-out forwards; }
+.ares-cena .d2{ animation-delay:.25s; } .ares-cena .d3{ animation-delay:.45s; }
+.ares-cena .selo{ animation:aresBate .45s cubic-bezier(.2,1.6,.4,1) both; }
+.ares-cena .voa{ animation:aresVoa .55s cubic-bezier(.6,0,.2,1) both; }
+.ares-cena .esq{ animation:aresEsq .35s ease-in both; } .ares-cena .dir{ animation:aresDir .35s ease-in both; }
+.ares-cena .estouro{ fill:#fff1d6; stroke:#d63b3b; stroke-width:5; opacity:0; animation:aresOnda .5s .32s ease-out forwards; }
+@keyframes aresRisca{ to{ stroke-dashoffset:0; } }
+@keyframes aresOnda{ 0%{ opacity:1; transform:scale(.3); } 100%{ opacity:0; transform:scale(2); } }
+@keyframes aresBate{ from{ opacity:0; transform:scale(2.4); } }
+@keyframes aresVoa{ from{ transform:translate(-90%,50%); } }
+@keyframes aresEsq{ from{ transform:translateX(-70%); } } @keyframes aresDir{ from{ transform:translateX(70%); } }
+@media (prefers-reduced-motion:reduce){ .ares-cena *{ animation:none !important; stroke-dashoffset:0; } }
