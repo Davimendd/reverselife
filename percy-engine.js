@@ -194,6 +194,13 @@ export function burnTick(char, now = Date.now()){
 }
 export const burnNext = (f) => (f.burn.d || 1) + (f.burn.g || 0) * (f.burnTicks || 0);
 
+// Correio do Arco-Íris: efeitos que podem mudar de dono ("bad" = negativos, "good" = positivos).
+// Ficam de fora os presos à própria ficha (fase de monstro, faces, vínculos, encantos, custo de poder).
+export function movableFx(char, kind, now = Date.now()){
+  return liveFx(char, now).filter((f) => !!f.bad === (kind === "bad") &&
+    !(f.tag || (f.sched && f.sched.length) || f.phase || f.group || f.noRegen || f.noHarm || f.charm || f.dbl || f.freeUlt || f.borrowGod || /^inconsciente\b/i.test(String(f.l || ""))));
+}
+
 // reaplicar o mesmo efeito renova em vez de acumular
 export function stackFx(list, added){
   const same = (a, b) => b.src && !b.tag && !(b.sched && b.sched.length) && a.src === b.src && a.l === b.l;
@@ -535,6 +542,16 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     (act.apAlly || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
     out.targets.push(t);
   });
+
+  // entrega de efeito: só muda de dono se o inimigo não se defender
+  if (act.move) {
+    const foeT = out.targets.find((t) => t.kind === "foe"), allyT = out.targets.find((t) => t.kind !== "foe");
+    if (foeT && allyT && !foeT.resisted) {
+      const [from, to] = act.move === "bad" ? [allyT, foeT] : [foeT, allyT];
+      const f = movableFx(from.target, act.move, now).find((x) => x.id === opts.moveId);
+      if (f) { to.fx.push({ ...f, id: uid() }); from.take = [f.id]; out.moved = f.l; }
+    }
+  }
 
   // efeitos e custo no próprio conjurador
   (act.apSelf || []).forEach((d) => out.selfFx.push(makeFx(d, src, now)));

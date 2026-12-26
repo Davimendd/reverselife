@@ -39,6 +39,7 @@ const HADES_GLYPHS = {
 // Íris: símbolos de cada poder
 const IRIS_GLYPHS = {
   refracao: ["✦", "✧", "◆", "❖"],
+  correio: ["✉", "✦", "✧", "✉"],
   passagem: ["◇", "◈", "✧", "✦"],
   apoteose_arco: ["✦", "✧", "☀", "❂", "🌈"],
   arco_pris: ["✦", "➳", "✧"],
@@ -67,6 +68,7 @@ const RAINBOW = ["#ff4d4d", "#ffa64d", "#ffe14d", "#59d96b", "#4db8ff", "#6a5cff
 function irisExtra(fxId){
   if (fxId === "apoteose_arco") return `<svg class="pzfx-arc" viewBox="0 0 200 110" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${RAINBOW.map((c, i) => `<path d="M ${12 + i * 5} 108 A ${88 - i * 5} ${88 - i * 5} 0 0 1 ${188 - i * 5} 108" stroke="${c}" style="--i:${i}"/>`).join("")}</svg>`;
   if (fxId === "passagem") return `<span class="pzfx-twin t1"></span><span class="pzfx-twin t2"></span><span class="pzfx-twin t0"></span>`;
+  if (fxId === "correio") return `<svg class="pzfx-arc" viewBox="0 0 200 110" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${RAINBOW.map((c, i) => `<path d="M ${12 + i * 3} 108 A ${88 - i * 3} ${88 - i * 3} 0 0 1 ${188 - i * 3} 108" stroke="${c}" style="--i:${i}"/>`).join("")}</svg><span class="pzfx-letter">💌</span>`;
   if (fxId === "refracao") return `<span class="pzfx-beam" style="--r:-18deg"></span><span class="pzfx-beam" style="--r:0deg"></span><span class="pzfx-beam" style="--r:18deg"></span>`;
   return "";
 }

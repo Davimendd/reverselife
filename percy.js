@@ -766,7 +766,8 @@ export async function openAction(character, kind, entryId, actId){
         ${(act.opt || []).map((o) => { const a = autoOpt(o, ctx.campaign(), character.id); return `<label class="pz-opt"><input type="checkbox" data-opt="${o.id}" ${a ? "checked" : ""}> ${esc(o.l)}${a !== null ? ` <em class="pz-auto" title="preenchido pelo cenário da cena">${a ? "cenário" : "cenário: não"}</em>` : ""}</label>`; }).join("")}
         ${corpseHtml}
         ${act.foe ? pick("foe", "alvos (quem sofre)", act.foe, true, false) : ""}
-        ${act.ally ? pick("ally", "aliados / quem recebe", act.ally, !!act.self, !!act.self) : ""}
+        ${act.ally ? pick("ally", act.move === "bad" ? "aliado que carrega o efeito" : act.move ? "quem recebe a encomenda" : "aliados / quem recebe", act.ally, !!act.self, !!act.self) : ""}
+        ${act.move ? `<label class="modal-label">efeito que vai na carta</label><select class="modal-select" data-pz-move></select>` : ""}
         <label class="pz-opt pz-fxopt"><input type="checkbox" data-pz-fx ${fxEnabled() ? "checked" : ""}> efeitos de tela e som</label>
         <p class="modal-error" data-pz-err></p>
         <div class="pz-result" data-pz-result></div>
@@ -780,6 +781,21 @@ export async function openAction(character, kind, entryId, actId){
   m.querySelector("[data-pz-fx]").addEventListener("change", (e) => setFxEnabled(e.target.checked));
 
   wireTargetPickers(m);   // abas, limite de seleção e resumo
+
+  if (act.move) {
+    const body = m.querySelector(".modal-body"), sel = m.querySelector("[data-pz-move]");
+    const fill = () => {
+      const side = act.move === "bad" ? "ally" : "foe";
+      const id = body.querySelector(`input[data-pick="${side}"]:checked`)?.value;
+      const c = all.find((x) => x.id === id), list = c ? EN.movableFx(fresh(c), act.move) : [], keep = sel.value;
+      sel.innerHTML = list.length ? list.map((f) => `<option value="${esc(f.id)}">${esc(f.l)}</option>`).join("")
+        : `<option value="">${c ? "nenhum efeito que possa viajar" : (side === "ally" ? "escolha o aliado primeiro" : "escolha o inimigo primeiro")}</option>`;
+      if (list.some((f) => f.id === keep)) sel.value = keep;
+    };
+    body.addEventListener("change", (e) => { if (e.target !== sel) fill(); });
+    body.addEventListener("click", (e) => { if (e.target.closest("[data-tp-remove]")) setTimeout(fill); });
+    fill();
+  }
 
   m.querySelector("[data-pz-go]").addEventListener("click", async (ev) => {
     const btn = ev.currentTarget;
@@ -799,6 +815,12 @@ export async function openAction(character, kind, entryId, actId){
     if (act.apAlly && !allies.length) { errEl.textContent = "escolha quem vai receber o efeito."; return; }
     if (act.ap && act.foe && !act.dmg && !foes.length) { errEl.textContent = "escolha pelo menos um alvo para o efeito."; return; }
     const opts = {}; m.querySelectorAll("[data-opt]").forEach((b) => { opts[b.dataset.opt] = b.checked; });
+    if (act.move) {
+      opts.moveId = m.querySelector("[data-pz-move]").value;
+      if (!foes.length || !allies.length) { errEl.textContent = "escolha o inimigo e o aliado da entrega."; return; }
+      if (foes[0].id === allies[0].id) { errEl.textContent = "remetente e destinatário precisam ser diferentes."; return; }
+      if (!opts.moveId) { errEl.textContent = "não há efeito para entregar."; return; }
+    }
     const dcSel = m.querySelector("[data-pz-dc]");
     btn.disabled = true; errEl.textContent = "";
     try {
@@ -968,6 +990,10 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     const loved = foes.find((t) => mine.some((f) => f.charm === t.id));
     if (loved) return `<div class="pz-line fail">💘 ${esc(character.fullName)} está fascinado e não consegue atacar ${esc(loved.fullName)}. Escolha outro alvo.</div>`;
   }
+  if (act.move) {   // o efeito pode ter acabado enquanto a janela estava aberta
+    const from = act.move === "bad" ? allies[0] : foes[0];
+    if (!EN.movableFx(fresh(from), act.move, now).some((f) => f.id === opts.moveId)) return `<div class="pz-line fail">📭 Esse efeito já não está mais em ${esc(from.fullName)}. Nada foi gasto.</div>`;
+  }
   if (act.needDefeated) {
     const ok = corpse && EN.drainTargets([fresh(corpse)], character.id).length;
     if (!ok) return `<div class="pz-line fail">Não há mais energia vital a absorver desta criatura.</div>`;
@@ -1062,7 +1088,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     const packet = { dt: act.dt || "", dmg: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, stopBleed: !!t.stopBleed, fx: t.fx, src: plan.src, bleed: t.bleed || 0, pierce: !!t.pierce,
       by: character.isMonster ? undefined : character.id,
       magic: ["mágico", "arcano", "luminoso", "radiante"].includes(act.dt),
-      used: t.resist && t.resist.opposed && t.resist.attr === "agilidade" ? EN.liveFx(target, now).filter((f) => f.dodge).map((f) => f.id) : [] };
+      used: (t.resist && t.resist.opposed && t.resist.attr === "agilidade" ? EN.liveFx(target, now).filter((f) => f.dodge).map((f) => f.id) : []).concat(t.take || []) };
     target = intercept(character, target, packet);
     const hasEffect = packet.energy > 0 || packet.used.length || packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length;
     const bits = [];
@@ -1071,6 +1097,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     if (t.dmg) bits.push(`dano <b>${t.dmg.total}</b> (${esc(t.dmg.text)}${t.dmg.mult > 1 ? ` ×${t.dmg.mult}` : ""})`);
     if (t.heal) bits.push(`cura <b>${t.heal}</b>`);
     if (t.fx.length) bits.push(t.fx.map((f) => esc(f.l)).join("; "));
+    if (t.take) bits.push(`📮 perdeu: ${esc(plan.moved)}`);
     const header = `<b>${target.isMonster ? `${esc(target.ico || "👹")} ` : ""}${esc(target.fullName)}</b>`;
     let status = "";
     let delivered_ = null;
@@ -1080,7 +1107,9 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     if (hasEffect) {
       const delivered = await deliver(target, packet, character, entry, act);
       status = delivered.queued ? ` <em class="pz-queued">⏳ aguardando ${ctx.isNarrator() ? "o dono da ficha" : "o narrador ou o dono da ficha"} aplicar</em>` : (delivered.steps && delivered.steps.length ? ` <em>(${delivered.steps.map(esc).join("; ")})</em>` : "");
-      logs.push(defenseLog ? `${defenseLog}<br>${delivered.log}` : delivered.log);
+      const moveLog = t.take ? `📮 ${esc(plan.moved)} foi arrancado de ${header} pelo arco-íris.` : "";
+      const main = moveLog && !t.fx.length ? moveLog : delivered.log;
+      logs.push(defenseLog ? `${defenseLog}<br>${main}` : main);
       delivered_ = delivered;
     } else if (defenseLog) logs.push(defenseLog);
     rows.push(`<div class="pz-line">${header}: ${bits.join(" · ") || "sem efeito"}${status}</div>`);
@@ -1108,7 +1137,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
         heal: t.heal || 0, stopBleed: !!t.stopBleed, before: d.before, after: d.after, dead: !!d.dead, woke: !!d.woke, phase: d.phase, amplified: d.amplified, fx: showFx,
         defense: t.resist && t.resist.opposed ? { total: t.resist.total, need: t.resist.need, attrLabel: attrName(t.resist.attr) } : null,
         resist: t.resist && !t.resist.opposed ? { total: t.resist.total, need: t.resist.need, contest: !!t.resist.contest, attrLabel: attrName(t.resist.attr) } : null,
-        extra: t.resisted && t.dmg && t.resist && !t.resist.opposed ? [{ tone: "warn", html: "🧠 resistiu ao efeito extra" }] : [] });
+        extra: t.take ? [{ tone: "warn", html: `📮 perdeu: ${esc(plan.moved)}` }] : t.resisted && t.dmg && t.resist && !t.resist.opposed ? [{ tone: "warn", html: "🧠 resistiu ao efeito extra" }] : [] });
     }
   }
 

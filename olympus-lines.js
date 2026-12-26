@@ -82,6 +82,8 @@ export const LINES = {
   // ---- ÍRIS
   "iris:refracao:a": "A luz se dobra nas mãos e explode em um clarão de mil cores.",
   "iris:passagem:a": "A luz se parte ao redor do corpo e duas cópias cintilantes surgem lado a lado; ninguém sabe qual é a verdadeira.",
+  "iris:correio:a": "O arco-íris recolhe o mal como quem lacra uma carta e o entrega à porta de quem merece.",
+  "iris:correio:b": "Uma faixa de luz atravessa o campo, troca o nome do destinatário e leva a bênção embora.",
   "iris:apoteose_arco:a": "Um arco-íris imenso rasga o céu e despeja todas as cores sobre os inimigos, que perdem o rumo e a visão.",
   "iris:apoteose_arco:b": "O arco-íris desce como uma ponte e envolve o grupo em reflexos: cada um vira dois, três, e a luz protege a todos.",
   "iris:arco_pris:a": "O arco cristalino reflete todas as cores e dispara uma flecha de luz.",
