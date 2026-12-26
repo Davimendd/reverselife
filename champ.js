@@ -9,6 +9,7 @@ import { applyDraft, canPick, canDrop, size } from "./champ-draft.js";
 import { helpHtml } from "./champ-help.js";
 
 const ZONES = ["Base Vermelha", "Bosque Vermelho", "Riacho", "Bosque Azul", "Base Azul"];
+const CHATS = ["Floresta 1", "Floresta 2", "Praia", "Floresta 3", "Floresta 4"];
 const ROLES = { atk: "Atacante", gua: "Guardião", bat: "Batedor", est: "Estrategista", cur: "Curandeiro" };
 const TEAM = { r: "Ares", a: "Atena" }, foe = (t) => (t === "r" ? "a" : "r"), home = (t) => (t === "r" ? 0 : 4);
 const NAMES = { ctf: "Caça Bandeiras", prova: "Prova dos Campeões", chale: "Desafio dos Chalés" };
@@ -199,7 +200,7 @@ function draw(host){
     const steps = c.type === "ctf" ? Array.from({ length: 10 }, (_, i) => [i + 1, c.round - 1]) : STAGES[c.type].map((n) => [n, c.stage]);
     h += `<ol class="cp-steps-bar">${steps.map(([t, now], i) => `<li class="${i < now ? "done" : i === now ? "now" : ""}">${t}</li>`).join("")}</ol>`;
     if (c.type !== "ctf") h += `${scene(c)}<p class="cp-goal">${GOAL[c.type][c.stage]}</p>`;
-    if (c.type === "ctf") h += `<div class="cp-map">${ZONES.map((z, i) => `<div class="z${i}"><small>${z}</small>${["r", "a"].map((t) => c.flag[t].pos === i && !c.flag[t].by ? `<em class="${t}">⚑</em>` : "").join("")}${Object.entries(c.p).filter(([, p]) => p.pos === i && visible(c, p)).map(([id, p]) => `<span class="${p.team} ${p.down ? "down" : ""} ${who(id)?.creatorUid === uid ? "me" : ""}">${face(id)}${nm(id)}${c.flag[foe(p.team)].by === id ? " ⚑" : ""}${p.down ? " ✚" : ""}</span>`).join("")}</div>`).join("")}</div>`;
+    if (c.type === "ctf") h += `<div class="cp-map">${ZONES.map((z, i) => `<div class="z${i}"><small>${z}</small><p class="cp-chat">Chat: ${CHATS[i]}</p>${["r", "a"].map((t) => c.flag[t].pos === i && !c.flag[t].by ? `<em class="${t}">⚑</em>` : "").join("")}${Object.entries(c.p).filter(([, p]) => p.pos === i && visible(c, p)).map(([id, p]) => `<span class="${p.team} ${p.down ? "down" : ""} ${who(id)?.creatorUid === uid ? "me" : ""}">${face(id)}${nm(id)}${c.flag[foe(p.team)].by === id ? " ⚑" : ""}${p.down ? " ✚" : ""}</span>`).join("")}</div>`).join("")}</div>`;
     if (c.win) h += `<p class="cp-goal">🏆 Vitória de ${TEAM[c.win]}! Aguarde o narrador encerrar a competição.</p>`;
     else h += chars().filter((x) => x.creatorUid === uid).map((x) => (c.p[x.id] ? form(c, x.id) : cheer(c, x.id))).join("");
     if (narr) {

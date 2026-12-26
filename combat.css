@@ -228,3 +228,5 @@ background:linear-gradient(105deg,rgba(77,184,255,.3),transparent 46%),linear-gr
 .cp-draft>div{display:flex;flex-wrap:wrap;gap:8px}
 #champPane button:disabled{opacity:.4;cursor:not-allowed}
 .cp-narr label{display:grid;gap:4px}
+
+.cp-chat{margin:-4px 0 0;padding:3px 8px;border-radius:99px;background:#0007;color:#ffd877;font-size:11px;line-height:1.35}
