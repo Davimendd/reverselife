@@ -110,6 +110,24 @@ if (typeof document !== "undefined") setInterval(() => {
 
 import { CIRCE_HELP } from "./circe-help.js";
 
+// cor de cada face do Frasco
+const FACE_COLOR = { a: "#c3a6ff", b: "#ff7a45", c: "#6f7dff", d: "#ffd45e", e: "#7fe9ff" };
+function flaskArt(entry, face){
+  const act = face && entry.acts.find((a) => face.l.startsWith(a.l));
+  const color = FACE_COLOR[act?.id] || "#3fbfa6";
+  const min = face?.until ? Math.max(1, Math.ceil((face.until - Date.now()) / 60000)) : 0;
+  return `<div class="flask ${face ? "on" : ""}" style="--liq:${color}">
+    <svg viewBox="0 0 100 120" aria-hidden="true">
+      <defs><clipPath id="flask-clip"><path d="M40 14h20v28l24 44a18 18 0 0 1-16 28H32a18 18 0 0 1-16-28l24-44z"/></clipPath></defs>
+      <g clip-path="url(#flask-clip)"><path class="flask-liq" d="M-40 66q20-9 40 0t40 0 40 0 40 0 40 0v60H-40z"/>
+        <circle class="bub" cx="38" cy="104" r="3"/><circle class="bub b2" cx="58" cy="108" r="4"/><circle class="bub b3" cx="50" cy="100" r="2"/></g>
+      <path class="flask-glass" d="M40 14h20v28l24 44a18 18 0 0 1-16 28H32a18 18 0 0 1-16-28l24-44z"/>
+      <rect class="flask-cork" x="36" y="4" width="28" height="11" rx="3"/>
+      <text x="50" y="94" text-anchor="middle">${act ? act.l.split(" ")[0] : "🎭"}</text>
+    </svg>
+    <div><small>${face ? "Face vestida" : "Frasco cheio"}</small><b>${esc(act ? act.l.replace(/^\S+ /, "") : "Nenhuma face")}</b><span>${face ? `${min ? `⏳ ${min} min · ` : ""}pronta para estilhaçar` : "beba uma para começar"}</span></div>
+  </div>`;
+}
 const circeTab = new Map();   // aba aberta em cada ficha
 function circePanel(character, god, gift, pre){
   const list = [...god.powers.map((e) => ["comum", e]), ["ultimate", god.ult], ...(gift ? [["presente", gift]] : []),
@@ -155,7 +173,9 @@ function entryCard(character, kind, entry, writable, now, god){
         status = `<span class="pz-cd manual">${st.label}</span>${writable ? `<button class="btn-mini pz-reset" data-pcd-reset="${entry.id}:${act.id}" title="recarregar">↺</button>` : ""}`;
       }
     }
-    return `<div class="pz-act-block">${actSeals(entry, act)}<div class="pz-act-row">
+    const flask = help && entry.id === "frasco";
+    const head = flask && act.id === "a" ? `<h5 class="flask-h">🎭 Vestir uma face</h5>` : flask && act.id === "f" ? `<h5 class="flask-h hit">💥 Atacar</h5>` : "";
+    return `${head}<div class="pz-act-block ${flask && face?.l.startsWith(act.l) ? "worn" : ""}" ${flask ? `style="--face:${FACE_COLOR[act.id] || "#ff5ca0"}"` : ""}>${actSeals(entry, act)}<div class="pz-act-row">
       <button class="pz-act ${cls} ${lowCls}" ${style} data-pact="${kind}|${entry.id}|${act.id}" ${lock}><span>${esc(act.l)}</span> <small class="pz-cost">⚡${cost}</small></button>${status}
     </div>${help ? `<p class="circe-tip">${esc(help.a[act.id] || "")}</p>` : ""}</div>`;
   }).join("");
@@ -172,9 +192,9 @@ function entryCard(character, kind, entry, writable, now, god){
     ${relic}
     <header><b class="pz-name">${esc(entry.n)}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span>${costBadge(entry)}</header>
     <span class="pz-tags">${esc(entry.tags)}</span>
-    ${help ? `<div class="circe-orb" aria-hidden="true">${help.i}</div>` : ""}
+    ${help && entry.id !== "frasco" ? `<div class="circe-orb" aria-hidden="true">${help.i}</div>` : ""}
     <p class="pz-desc">${esc(entry.d)}</p>
-    ${help && entry.id === "frasco" ? `<div class="circe-face ${face ? "on" : ""}">${face ? `Face ativa: <b>${esc(face.l)}</b>` : "Nenhuma face ativa"}</div>` : ""}
+    ${help && entry.id === "frasco" ? flaskArt(entry, face) : ""}
     ${help ? `<details class="circe-info"><summary>ℹ️ Como funciona</summary><div class="circe-how">${help.how.map((h) => `<span>${esc(h)}</span>`).join("")}</div></details>` : ""}
     <details class="pz-fx"><summary>ver efeitos</summary><ul>${entry.fx.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>
     ${pool}

@@ -361,3 +361,18 @@
 .circe .pz-acts{ display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:6px; clear:both; }
 .circe .pz-act-block{ margin:0; } .circe .pz-act{ width:100%; } .circe-tip{ font-size:.74rem; }
 .circe-info summary{ cursor:pointer; color:#8ff0d8; font-size:.82rem; padding:4px 0; }
+
+/* Frasco das Mil Faces */
+.flask{ display:flex; align-items:center; gap:14px; margin:10px 0; padding:12px; border-radius:16px; background:radial-gradient(circle at 18% 50%, color-mix(in srgb,var(--liq) 35%,transparent), transparent 65%), #0b1119; border:1px solid color-mix(in srgb,var(--liq) 55%,transparent); }
+.flask svg{ width:88px; flex:none; overflow:visible; filter:drop-shadow(0 0 10px var(--liq)); }
+.flask-liq{ fill:var(--liq); opacity:.8; animation:flaskOnda 3s linear infinite; } .flask-glass{ fill:none; stroke:#e8f4f1; stroke-width:2.5; }
+.flask-cork{ fill:#a9774a; } .flask text{ font-size:28px; }
+.bub{ fill:#fff; opacity:0; animation:flaskBolha 2.6s ease-in infinite; } .bub.b2{ animation-delay:.9s; } .bub.b3{ animation-delay:1.7s; }
+.flask div{ display:grid; gap:2px; } .flask small{ text-transform:uppercase; letter-spacing:.1em; font-size:.66rem; opacity:.7; }
+.flask b{ font-size:1.15rem; color:var(--liq); } .flask span{ font-size:.75rem; opacity:.8; }
+.flask-h{ grid-column:1/-1; margin:6px 0 0; font-size:.72rem; text-transform:uppercase; letter-spacing:.12em; color:#8ff0d8; border-bottom:1px solid #3fbfa644; padding-bottom:4px; } .flask-h.hit{ color:#ff8fc0; border-color:#ff5ca055; }
+.circe-frasco .pz-act-block, .circe-frasco .pz-act-block:nth-child(n+6){ background:linear-gradient(160deg,color-mix(in srgb,var(--face) 18%,transparent),transparent); border:1px solid color-mix(in srgb,var(--face) 45%,transparent); border-top:3px solid var(--face); }
+.circe-frasco .pz-act-block.worn{ box-shadow:0 0 16px var(--face); }
+@keyframes flaskOnda{ to{ transform:translateX(40px); } }
+@keyframes flaskBolha{ 20%{ opacity:.8; } 100%{ transform:translateY(-36px); opacity:0; } }
+@media (prefers-reduced-motion:reduce){ .flask-liq,.bub{ animation:none; } }
