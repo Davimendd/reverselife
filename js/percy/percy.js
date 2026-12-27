@@ -13,6 +13,7 @@ import { GODS, GOD_BY_ID, godEntries, giftKey } from "./olympus-data.js";
 import { atenaRoost } from "./atena.js";
 import { SUMMON_TEMPLATES } from "../campanha/bestiary-data.js";
 import * as EN from "./percy-engine.js";
+import { openUpgrade, boostAct, canBoost, applyUpgrade as EU } from "./upgrades.js";
 import { migrateNarrativeItems, kitRepair, KIT_KEY, kitUsable, findKit, repairable, kitRepairRoll, spendKitCharge, refundKitCharge, applyRepair } from "./percy-items.js";
 import { resultCardHtml, repairCardHtml, fxChip } from "../ui/result-card.js";
 import { icon } from "../ui/icons.js";
@@ -201,7 +202,7 @@ function entryCard(character, kind, entry, writable, now, god){
     ${entry.corrupt ? cracksSvg() : ""}
     <span class="pz-mark" aria-hidden="true">${god.ico}</span>
     ${relic}
-    <header><b class="pz-name">${esc(entry.n)}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span>${costBadge(entry)}</header>
+    <header><b class="pz-name">${esc(entry.n)}${character.upgrades?.powers?.[entry.id] ? ` <small>nv ${character.upgrades.powers[entry.id]}</small>` : ""}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span>${costBadge(entry)}</header>
     ${entry.corrupt ? `<span class="corr-tag">⚠ Poder corrompido</span>${correioSeal}` : ""}
     <span class="pz-tags">${esc(entry.tags)}</span>
     ${help && entry.id !== "frasco" ? `<div class="circe-orb" aria-hidden="true">${help.i}</div>` : ""}
@@ -447,7 +448,7 @@ export function percyPersonality(character){
 }
 
 // dracmas de ouro: vão na aba Resumo da ficha
-export function percyDrachmas(character){ return drachmasHtml(character); }
+export function percyDrachmas(character){ return `<span class="up-level">Nível ${character.upgrades?.level || 0}</span>` + drachmasHtml(character); }
 
 function drachmaSendHtml(character, n){
   if (!canWrite(character)) return "";
@@ -481,6 +482,9 @@ export const attrBonusOf = (character, key) => (combatOn(ctx.campaign()) ? EN.fx
 // ---------- itens do inventário ----------
 // "etiquetas" do item (dano, sangramento, munição, durabilidade...): devolve só os chips; quem chama coloca no .item-tags
 export function itemMeta(item, character){
+  return (item.upLvl ? `<span class="pz-mod up">nv ${item.upLvl}</span>` : "") + itemTags(item, character);
+}
+function itemTags(item, character){
   const chips = [];
   const chip = (cls, html, title) => chips.push(`<span class="item-tag ${cls}"${title ? ` title="${esc(title)}"` : ""}>${html}</span>`);
   if (item.atk) {
@@ -584,6 +588,17 @@ export function bindCard(card, character){
     circeTab.set(chId, id);
     card.querySelectorAll("[data-ctab]").forEach((x) => x.classList.toggle("on", x === b));
     card.querySelectorAll("[data-cpage]").forEach((x) => { x.hidden = x.dataset.cpage !== id; });
+  }));
+  card.querySelectorAll("[data-pitem-upgrade]").forEach((b) => b.addEventListener("click", () => {
+    const ch = fresh(character), god = godOf(ch), itemId = b.dataset.pitemUpgrade;
+    const name = (ch.items || []).find((i) => i.id === itemId)?.name;
+    openUpgrade({ character: ch, itemId, powers: god ? godEntries(god.id).map((e) => e.entry).filter(canBoost) : [],
+      save: async (target, label) => {
+        let level = 0;
+        await mutateT(ch, (data) => { const patch = EU(data, itemId, target); level = patch ? patch.upgrades.level : 0; return patch; });
+        if (level) ctx.log("💠", `<b>${esc(ch.fullName)}</b> consumiu <b>${esc(name)}</b>${label ? ` em <b>${esc(label)}</b>` : ""} e subiu para o <b>nível ${level}</b>.`);
+        return level;
+      } });
   }));
   card.querySelectorAll("[data-pact]").forEach((b) => b.addEventListener("click", () => {
     const r = b.getBoundingClientRect();
@@ -713,7 +728,7 @@ function resolveAction(character, kind, entryId, actId){
   const found = god && [...godEntries(god.id), ...(lent ? godEntries(lent.borrowGod) : [])].find((e) => e.entry.id === entryId);
   if (!found) return null;
   const act = found.entry.acts.find((a) => a.id === actId);
-  return act ? { entry: found.entry, act, label: act.l } : null;
+  return act ? { entry: found.entry, act: boostAct(act, character.upgrades?.powers?.[entryId] || 0), label: act.l } : null;
 }
 
 export async function openAction(character, kind, entryId, actId){

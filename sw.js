@@ -11,7 +11,7 @@
 // a buscarem os arquivos atualizados em vez de usar o cache antigo.
 // ============================================================
 
-const CACHE_NAME = "reverse-life-v123";
+const CACHE_NAME = "reverse-life-v126";
 const FONT_CACHE = "reverse-life-fonts";      // fontes do Google: ficam guardadas para o app abrir bonito offline
 
 const APP_SHELL = [
@@ -63,7 +63,7 @@ const APP_SHELL = [
   "./css/champ-arena.css",
   "./css/combat.css",
   "./js/base/dialogs.js",
-  "./js/percy/percy-items.js",
+  "./js/percy/percy-items.js", "./js/percy/upgrades.js",
   "./js/champ/champ-perks.js",
   "./js/champ/champ-help.js",
   "./js/champ/champ-draft.js",

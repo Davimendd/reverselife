@@ -9,10 +9,13 @@
 // Efeitos (E): l rótulo · m {atributo|ataque: ±n} · min minutos · acts ações · hits golpes · absorb barreira · dr redução por golpe · bad · blockAction · end {dmg}
 // ============================================================
 
+import { SPECIAL_ITEMS, upgradeText } from "./upgrades.js";
+
 const E = (l, o = {}) => ({ l, ...o });
 const B = (l, m, o = {}) => ({ l, m, ...o });
 
 export const PERCY_GROUPS = [
+  { id: "especial", label: "💠 Especiais (melhorias permanentes)" },
   { id: "corpo", label: "⚔️ Armas corpo a corpo" },
   { id: "distancia", label: "🏹 Armas à distância" },
   { id: "armadura", label: "🛡️ Armaduras" },
@@ -22,8 +25,8 @@ export const PERCY_GROUPS = [
   { id: "magico", label: "✨ Objetos mágicos" },
   { id: "equipamento", label: "🎒 Equipamentos" },
 ];
-export const TIER_LABEL = { 1: "comum", 2: "raro", 3: "lendário" };
-export const TIER_ICON = { 1: "▫️", 2: "🔷", 3: "🌟" };
+export const TIER_LABEL = { 1: "comum", 2: "raro", 3: "lendário", 4: "especial" };
+export const TIER_ICON = { 1: "▫️", 2: "🔷", 3: "🌟", 4: "💠" };
 
 export const PERCY_CATALOG = [
   // ───────────── armas corpo a corpo ─────────────
@@ -287,6 +290,8 @@ PERCY_CATALOG.push(
   relic("coroa_olimpo", 3, 220, "Coroa de Louros do Olimpo", 50, "Folhas de ouro abençoadas pelos doze."),
 );
 
+PERCY_CATALOG.push(...SPECIAL_ITEMS);
+
 export const PERCY_BY_KEY = Object.fromEntries(PERCY_CATALOG.map((c) => [c.key, c]));
 const iid = () => `i_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -307,6 +312,7 @@ export function buildPercyItem(key, quantity = 1){
   const c = PERCY_BY_KEY[key];
   if (!c) return null;
   const it = { id: iid(), key: c.key, name: c.name, description: c.desc, category: c.category, quantity };
+  if (c.upgrade) it.upgrade = { ...c.upgrade };
   if (c.atk) it.atk = { ...c.atk };
   if (c.def) it.def = { absorb: c.def.absorb, hp: c.def.hp, hpMax: c.def.hp, equipped: false, broken: false };
   if (c.mg) it.mg = clone(c.mg);
@@ -350,6 +356,7 @@ export function itemEffects(it){
     out.push(it.mg.consume ? "Consumível: 1 uso" : it.mg.charges != null ? uses(it.mg.charges) : "Uso repetível");
     if (!it.mg.consume && !it.mg.free) out.push(`Gasta ${({ 1: 10, 2: 20, 3: 30 })[it.tier]} de Energia Divina por uso`);
   }
+  if (it.upgrade) out.push(upgradeText(it.upgrade), "Consumível: 1 uso, sobe o nível da ficha");
   if (it.capBonus) out.push(`Vestida: +${it.capBonus} de capacidade de carga e não ocupa espaço`);
   if (it.energyMax) out.push(`+${it.energyMax} de Energia Divina máxima enquanto estiver no inventário`);
   if (it.mg && it.mg.repair) out.push("Conserta armadura ou escudo: 1d6 + 2 + 2×Intelecto de durabilidade (gasta 1 uso)");

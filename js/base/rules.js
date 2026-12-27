@@ -31,13 +31,13 @@ export function passiveAttrBonus(character, key){
 }
 export function maxExtra(character){
   const p = passiveOf(character);
-  return ((p && p.maxDmg) || 0) + (character && !character.hpMax ? medalBonus(character).hp : 0);
+  return ((p && p.maxDmg) || 0) + (character && !character.hpMax ? medalBonus(character).hp + (character.upgrades?.hp || 0) : 0);
 }
 
 // valor base do atributo (a passiva do distrito entra aqui: vale em testes, dano, carga e vida)
 export function attrValue(character, key){
   const v = character && character.attrs ? Number(character.attrs[key]) : 0;
-  return (Number.isFinite(v) ? v : 0) + passiveAttrBonus(character, key) + (medalBonus(character).attr[key] || 0);
+  return (Number.isFinite(v) ? v : 0) + passiveAttrBonus(character, key) + (medalBonus(character).attr[key] || 0) + (character?.upgrades?.attrs?.[key] || 0);
 }
 
 // Modificadores temporários de ficha também afetam os cálculos derivados do atributo.
