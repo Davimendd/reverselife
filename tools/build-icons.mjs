@@ -23,5 +23,5 @@ const out = `// ARQUIVO GERADO por tools/build-icons.mjs — não edite à mão 
 export const ICON_PATHS = ${JSON.stringify(inner, null, 1)};
 export const EMOJI_MAP = ${JSON.stringify(emap, null, 1)};
 `;
-fs.writeFileSync(path.join(here, "..", "icon-set.js"), out);
+fs.writeFileSync(path.join(here, "..", "js", "ui", "icon-set.js"), out);
 console.log(`icon-set.js: ${names.length} ícones, ${Object.keys(emap).length} emojis mapeados, ${(out.length / 1024).toFixed(1)} KB`);

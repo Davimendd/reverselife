@@ -28,8 +28,14 @@ export async function getDb(){
   if (!dbPromise) {
     dbPromise = (async () => {
       const app = await getApp();
-      const { getFirestore } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-      return getFirestore(app);
+      const { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+      // cache no navegador (compartilhado entre abas): recarregar não cobra de novo o que não mudou
+      try {
+        return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+      } catch (err) {
+        console.warn("Cache local indisponível:", err);
+        return getFirestore(app);
+      }
     })();
   }
   return dbPromise;

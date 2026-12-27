@@ -5,14 +5,14 @@
 // O narrador controla tudo; os jogadores só veem monstros revelados e podem atacá-los.
 // ============================================================
 
-import { showConfirm, showAlert } from "./dialogs.js";
-import { applyAura } from "./fx-aura.js";
-import { ATTRS, maxDamageOf } from "./rules.js";
-import { combatOn, isHunger, fxChips, openAction, douseFire, esc, fmtMs } from "./percy.js";
-import { THREAT_TEMPLATES } from "./hunger-data.js";
+import { showConfirm, showAlert } from "../base/dialogs.js";
+import { applyAura } from "../ui/fx-aura.js";
+import { ATTRS, maxDamageOf } from "../base/rules.js";
+import { combatOn, isHunger, fxChips, openAction, douseFire, esc, fmtMs } from "../percy/percy.js";
+import { THREAT_TEMPLATES } from "../hunger/hunger-data.js";
 import { MONSTER_TEMPLATES, TEMPLATE_BY_ID, TIERS, RESIST_TYPES, DAMAGE_TYPES } from "./bestiary-data.js";
 import { explain, narration } from "./monster-lore.js";
-import * as EN from "./percy-engine.js";
+import * as EN from "../percy/percy-engine.js";
 
 let ctx = null;
 const openPowers = new Set();   // mantém o painel aberto quando o card é redesenhado

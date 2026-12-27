@@ -2,6 +2,19 @@
 
 Site de apoio a mesas de RPG de terror: campanhas com fichas de personagem, inventário, dano, regras opcionais e **rolagem de dados dentro de cada campanha** (D6 ou D20 + atributos), com histórico compartilhado em tempo real. Visual preto e vermelho, estilo terminal/glitch.
 
+## Pastas
+
+- raiz — `index.html`, `sw.js` (precisa ficar na raiz), `manifest.json`, `firestore.rules`, `README.md`
+- `css/` — todos os estilos
+- `js/base/` — Firebase, login, app, regras gerais, som e avisos (as credenciais ficam em `js/base/firebase-config.js`)
+- `js/ui/` — ícones, dado 3D, abertura e componentes visuais
+- `js/campanha/` — campanhas, combate, cenário e bestiário
+- `js/percy/` — sistema Percy Jackson e guias
+- `js/champ/` — competições do acampamento
+- `js/hunger/` — Jogos Vorazes
+- `icons/` — ícones do app
+- `tools/` — geração de ícones e guia de estilo
+
 ## Arquivos
 
 - `index.html` — estrutura da página (abas, modais, terminal, campanhas)

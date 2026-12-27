@@ -1,34 +1,34 @@
-import { initImpostor, syncImpostor, stopImpostor, impostorTab, impostorPane, bindImpostor, omensHtml } from "./impostor.js";
-import { initBonds, bondsHtml, waitHtml } from "./bonds.js";
-import { showAlert, showConfirm } from "./dialogs.js";
-import { applyAura } from "./fx-aura.js";
-import { isConfigured, getDb, getFirestoreFns } from "./firebase-core.js";
-import { getCurrentHandle, getCurrentUid, ensureHandle } from "./identity.js";
+import { initImpostor, syncImpostor, stopImpostor, impostorTab, impostorPane, bindImpostor, omensHtml } from "../percy/impostor.js";
+import { initBonds, bondsHtml, waitHtml } from "../percy/bonds.js";
+import { showAlert, showConfirm } from "../base/dialogs.js";
+import { applyAura } from "../ui/fx-aura.js";
+import { isConfigured, getDb, getFirestoreFns } from "../base/firebase-core.js";
+import { getCurrentHandle, getCurrentUid, ensureHandle } from "../base/identity.js";
 import {
   ATTRS, ATTR_POINTS_TOTAL, ATTR_MAX, attrValue, validateAttrs, maxDamageOf, bodyState,
   bleedProgress, computeBleedTicks, BLEED_TICKS, D20_TESTS, rollD20, fxRollFlag, d20Message,
   HERBS, HERB_MIX_BONUS, HERB_SANITY_RESTORE, herbEffect, herbEffectText, INSANE_DESC, carryCapacity, itemsCarried
-} from "./rules.js";
-import { DICE_TABLES, DEFAULT_MODE } from "./dice-data.js";
-import { playDeathAlert } from "./sound.js";
-import { rollOverlay } from "./dice3d.js";
-import { icon, stateIcon } from "./icons.js";
+} from "../base/rules.js";
+import { DICE_TABLES, DEFAULT_MODE } from "../ui/dice-data.js";
+import { playDeathAlert } from "../base/sound.js";
+import { rollOverlay } from "../ui/dice3d.js";
+import { icon, stateIcon } from "../ui/icons.js";
 import { initBestiary, renderBestiary } from "./bestiary.js";
-import { setPassivesActive, maxExtra } from "./rules.js";
-import { initEmojiIcons, iconDataUri } from "./emoji-icons.js";
-import { hungerSeal, hungerBanner, hungerQuickRow, hungerStatusPanel, initHunger, hungerSections, hungerItemMeta, hungerItemActions, hungerControls, hungerCraftActions, bindHungerCard, mountDistrictBlock, districtHeaderHtml, attrPassiveBadge, catalogPresets } from "./hunger.js";
-import { initArena, setArenaData, resetArenaData, renderArena, refreshMap } from "./hunger-arena.js";
-import { renderCounter, fallenTributeFx, popDamages } from "./hunger-fx.js";
-import * as HE from "./hunger-engine.js";
-import { DISTRICT_BY_N } from "./hunger-data.js";
-import { sellValue, itemEffects, percyPresetOptions, percyItemInfo, buildPercyItem, addPercyItem, PERCY_BY_KEY, PERCY_CATALOG, TIER_LABEL } from "./percy-items.js";
-import { DIVINE_MISSIONS, MISSION_TIERS } from "./divine-missions.js";
-import { deathScreen } from "./percy-screens.js";
-import { GODS } from "./olympus-data.js";
+import { setPassivesActive, maxExtra } from "../base/rules.js";
+import { initEmojiIcons, iconDataUri } from "../ui/emoji-icons.js";
+import { hungerSeal, hungerBanner, hungerQuickRow, hungerStatusPanel, initHunger, hungerSections, hungerItemMeta, hungerItemActions, hungerControls, hungerCraftActions, bindHungerCard, mountDistrictBlock, districtHeaderHtml, attrPassiveBadge, catalogPresets } from "../hunger/hunger.js";
+import { initArena, setArenaData, resetArenaData, renderArena, refreshMap } from "../hunger/hunger-arena.js";
+import { renderCounter, fallenTributeFx, popDamages } from "../hunger/hunger-fx.js";
+import * as HE from "../hunger/hunger-engine.js";
+import { DISTRICT_BY_N } from "../hunger/hunger-data.js";
+import { sellValue, itemEffects, percyPresetOptions, percyItemInfo, buildPercyItem, addPercyItem, PERCY_BY_KEY, PERCY_CATALOG, TIER_LABEL } from "../percy/percy-items.js";
+import { DIVINE_MISSIONS, MISSION_TIERS } from "../percy/divine-missions.js";
+import { deathScreen } from "../percy/percy-screens.js";
+import { GODS } from "../percy/olympus-data.js";
 import { initScene, renderScene, sceneVisual, sceneFilterMatches, sceneBadge, openSceneMenu } from "./scene.js";
-import { healCardHtml, showResultOverlay } from "./result-card.js";
+import { healCardHtml, showResultOverlay } from "../ui/result-card.js";
 import { initCombat, renderCombat, decorateCombat, resetCombatTab, useSlot } from "./combat.js";
-import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, checkActionAllowed, EN, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, drainSig as percyDrainSig, percyDecoys, percyGhosts, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "./percy.js";
+import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, checkActionAllowed, EN, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, drainSig as percyDrainSig, percyDecoys, percyGhosts, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "../percy/percy.js";
 
 // ------------------------------------------------------------
 // categorias de item de inventário
@@ -522,11 +522,32 @@ async function initFirebaseBackend(){
   campaignsAPI.listenArena = (campaignId, callback) => onSnapshot(collection(db, "campaigns", campaignId, "arena"),
     (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() })).find((d) => d.id === "cornucopia") || null),
     (err) => console.error("Falha ao ler a Cornucópia:", err));
-  campaignsAPI.seedCornucopia = async (campaignId, stock) => {
-    await setDoc(doc(db, "campaigns", campaignId, "arena", "cornucopia"), { stock, resetAt: Date.now() });
+  // keepCurrent: completa só o que falta, lendo o estoque no servidor (o cache do navegador pode estar velho)
+  campaignsAPI.seedCornucopia = async (campaignId, stock, keepCurrent = false) => {
+    const ref = doc(db, "campaigns", campaignId, "arena", "cornucopia");
+    if (!keepCurrent) { await setDoc(ref, { stock, resetAt: Date.now() }); return; }
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const cur = (snap.exists() && snap.data().stock) || {};
+      if (Object.keys(stock).every((k) => cur[k] !== undefined)) return;
+      tx.set(ref, { stock: { ...stock, ...cur }, resetAt: Date.now() });
+    });
   };
-  campaignsAPI.listenDrops = (campaignId, callback) => onSnapshot(query(collection(db, "campaigns", campaignId, "drops"), orderBy("createdAt", "asc")),
-    (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (err) => console.error("Falha ao ler os presentes:", err));
+  // não lê presentes já esgotados: escuta os que têm estoque + os pratos do banquete
+  // (prato esgotado continua aparecendo como "acabou") e junta as duas listas
+  campaignsAPI.listenDrops = (campaignId, callback) => {
+    const col = collection(db, "campaigns", campaignId, "drops");
+    const parts = [null, null];
+    const createdMs = (d) => (d.createdAt && d.createdAt.toMillis ? d.createdAt.toMillis() : Date.now());
+    const offs = [where("qty", ">", 0), where("kind", "==", "dish")].map((filter, i) =>
+      onSnapshot(query(col, filter), (snap) => {
+        parts[i] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (!parts[0] || !parts[1]) return;                 // espera as duas antes do primeiro desenho
+        const all = new Map([...parts[0], ...parts[1]].map((d) => [d.id, d]));
+        callback([...all.values()].sort((a, b) => createdMs(a) - createdMs(b)));
+      }, (err) => console.error("Falha ao ler os presentes:", err)));
+    return () => offs.forEach((off) => off());
+  };
   campaignsAPI.createDrop = async (campaignId, drop) => {
     const ref = await addDoc(collection(db, "campaigns", campaignId, "drops"), { ...drop, createdAt: serverTimestamp() });
     return ref.id;
@@ -1436,8 +1457,8 @@ function showNotice(text){
 // ------------------------------------------------------------
 // cartões da lista: sistema, jogadores/fichas, atividade e quem está online
 // ------------------------------------------------------------
-const ONLINE_WINDOW_MS = 100000;        // heartbeat a cada 45 s → "online" por até ~100 s sem sinal
-const HEARTBEAT_MS = 45000;
+const ONLINE_WINDOW_MS = 420000;        // heartbeat a cada 3 min → "online" por até 7 min sem sinal
+const HEARTBEAT_MS = 180000;
 let liveData = { presence: [], stats: {} };
 let lastCampaignList = [];
 const cardRefs = new Map();             // campaignId -> elemento do cartão
@@ -1588,22 +1609,28 @@ function renderCampaignCard(campaign){
   tryListen();
 })();
 
-// presença/estatísticas em tempo real + relógio que atualiza "há X min"
-(function watchLive(){
-  const tryListen = () => {
-    if (!campaignsAPI.listenLive) { setTimeout(tryListen, 100); return; }
-    campaignsAPI.listenLive((data) => { liveData = data; refreshAllCardsLive(); });
-    setInterval(() => { if (!campaignListView.hidden) refreshAllCardsLive(); }, 30000);
-  };
-  tryListen();
-})();
+// presença/estatísticas em tempo real: só escuta enquanto a lista de campanhas está na tela
+// (cada sinal de presença é uma leitura para cada pessoa escutando)
+let unsubscribeLive = null;
+function startLive(){
+  if (unsubscribeLive || campaignListView.hidden) return;
+  if (!campaignsAPI.listenLive) { setTimeout(startLive, 100); return; }
+  unsubscribeLive = campaignsAPI.listenLive((data) => { liveData = data; refreshAllCardsLive(); });
+}
+function stopLive(){
+  if (unsubscribeLive) { unsubscribeLive(); unsubscribeLive = null; }
+}
+startLive();
+setInterval(() => { if (!campaignListView.hidden) refreshAllCardsLive(); }, 30000);   // atualiza "há X min"
 
 // "estou nesta campanha": avisa o servidor a cada 45 s enquanto a aba está visível
 let presenceTimer = null;
+let lastBeatAt = 0;
 function beatPresence(){
   if (!campaignsAPI.heartbeat) return;
   const away = document.visibilityState === "hidden";
   const target = (!away && currentCampaign) ? currentCampaign.id : null;
+  if (target) lastBeatAt = Date.now();
   campaignsAPI.heartbeat(target).catch(() => {});
 }
 function startPresence(){
@@ -1615,7 +1642,10 @@ function stopPresence(sendOffline = true){
   if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
   if (sendOffline && campaignsAPI.heartbeat) campaignsAPI.heartbeat(null).catch(() => {});
 }
-document.addEventListener("visibilitychange", () => { if (currentCampaign) beatPresence(); });
+// voltar pra aba só manda sinal se o último já venceu (alternar de janela não gera gravações)
+document.addEventListener("visibilitychange", () => {
+  if (currentCampaign && document.visibilityState !== "hidden" && Date.now() - lastBeatAt >= HEARTBEAT_MS) beatPresence();
+});
 window.addEventListener("pagehide", () => { if (currentCampaign) stopPresence(true); });
 
 let hermesTimer = null;
@@ -1945,7 +1975,7 @@ function eventTimeLabel(date){
 }
 
 // ---- linha do tempo: tipo, filtros e agrupamento por dia ----
-const EVENT_PAGE = 200;   // quantos eventos carregar de cada vez
+const EVENT_PAGE = 30;    // quantos eventos carregar de cada vez
 const EVENT_MAX = 1000;   // teto de eventos carregados (o Firestore cobra por leitura)
 const EVENT_CATEGORIES = {
   dice:   { label: "dados" },
@@ -2188,6 +2218,7 @@ function openCampaign(campaign){
   startPresence();
   campaignListView.hidden = true;
   campaignDetailView.hidden = false;
+  stopLive();
 
   if (unsubscribeCharacters) unsubscribeCharacters();
   characterGrid.innerHTML = "";
@@ -2295,6 +2326,7 @@ function leaveCampaignView(){
   stopBleedTimer();
   campaignDetailView.hidden = true;
   campaignListView.hidden = false;
+  startLive();
   refreshAllCardsLive();
 }
 backToCampaignsBtn.addEventListener("click", leaveCampaignView);

@@ -1,10 +1,10 @@
 // Impostor (Percy Jackson). O segredo fica em campaigns/{id}/impostor/{fichaId}:
 // só narradores e o dono da ficha conseguem ler. Depois de revelado, ficha.impostor é público.
-import { getDb, getFirestoreFns, getAuthInstance } from "./firebase-core.js";
-import { showAlert, showConfirm } from "./dialogs.js";
+import { getDb, getFirestoreFns, getAuthInstance } from "../base/firebase-core.js";
+import { showAlert, showConfirm } from "../base/dialogs.js";
 import { applyPacket, rollDice } from "./percy-engine.js";
 import * as NRG from "./percy-energy.js";
-import { maxDamageOf } from "./rules.js";
+import { maxDamageOf } from "../base/rules.js";
 
 const COOLDOWN = 30 * 60000, DECAY = 3 * 3600000, DECAY_PTS = 10;
 // a humanidade cobra: -10 de Corrupção a cada 3 h (calculado na hora, sem precisar do site aberto)

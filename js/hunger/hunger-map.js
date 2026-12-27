@@ -8,12 +8,12 @@
 //  · zoom, arrastar, pinça, tela cheia e filtros
 // ============================================================
 
-import { maxDamageOf } from "./rules.js";
+import { maxDamageOf } from "../base/rules.js";
 import { DISTRICT_BY_N, REGIONS, regionLabel } from "./hunger-data.js";
 import { EVENT_BY_ID } from "./hunger-events.js";
 import { getCtx, setTributeRegion, toast, errMsg } from "./hunger.js";
-import { esc, fmtMs } from "./percy.js";
-import { svgIconAt } from "./emoji-icons.js";
+import { esc, fmtMs } from "../percy/percy.js";
+import { svgIconAt } from "../ui/emoji-icons.js";
 
 // ---------- biomas e temas ----------
 export const BIOMES = {

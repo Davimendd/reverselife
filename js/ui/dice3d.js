@@ -10,7 +10,7 @@
 //   await rollOverlay({ sides: 20, values: [5, 12], keep: 0, ... }); // flutuante, de qualquer lugar da página
 // ============================================================
 
-import { playDiceTick, playDiceLand } from "./sound.js";
+import { playDiceTick, playDiceLand } from "../base/sound.js";
 
 // ---------- matemática mínima (vetores, matriz 3x3, quaternion) ----------
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

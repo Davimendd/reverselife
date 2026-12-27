@@ -3,8 +3,8 @@
 // Atributos, estados do corpo, sangramento, testes de D20 e ervas.
 // ============================================================
 
-import { DISTRICT_BY_N } from "./hunger-data.js";
-import { medalBonus } from "./champ-medals.js";
+import { DISTRICT_BY_N } from "../hunger/hunger-data.js";
+import { medalBonus } from "../champ/champ-medals.js";
 
 export const ATTR_POINTS_TOTAL = 10;
 export const ATTR_MAX = 5;

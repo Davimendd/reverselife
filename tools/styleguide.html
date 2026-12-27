@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reverse Life — Guia de estilo</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="design-system.css">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/design-system.css">
 <style>
   body{ padding:var(--sp-5) var(--sp-4) 80px; max-width:980px; margin:0 auto; }
   h1{ font-family:var(--disp); letter-spacing:.14em; text-transform:uppercase; color:var(--c-accent-hi); margin:0 0 var(--sp-1); }
@@ -166,8 +166,8 @@
 </div>
 
 <script type="module">
-  import { initEmojiIcons, ico, allMapped } from "./emoji-icons.js";
-  import { EMOJI_MAP } from "./icon-set.js";
+  import { initEmojiIcons, ico, allMapped } from "../js/ui/emoji-icons.js";
+  import { EMOJI_MAP } from "../js/ui/icon-set.js";
   const tones=["","bad","good","warn","info","gold","magic","accent"];
   document.getElementById("ico-tones").innerHTML=tones.map(t=>`<span class="ds-chip ${t?`ds-chip--${t==="gold"?"warn":t}`:""}"><span class="ei ${t?`ei-${t}`:""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg></span>${t?".ei-"+t:"neutro"}</span>`).join("");
   const byIcon={}; allMapped().forEach(e=>{ const m=EMOJI_MAP[e]; (byIcon[m.i]=byIcon[m.i]||[]).push([e,m]); });

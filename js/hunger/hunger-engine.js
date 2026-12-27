@@ -4,8 +4,8 @@
 // Convenção: 1 ponto de dano = 1% de dano na ficha ("HP" = pontos de %).
 // ============================================================
 
-import { HERBS, maxDamageOf, carryCapacity, itemsCarried, rollD20, D20_TESTS } from "./rules.js";
-import { makeFx, rollDice, effAttr, liveFx, passiveWeaponBonus } from "./percy-engine.js";
+import { HERBS, maxDamageOf, carryCapacity, itemsCarried, rollD20, D20_TESTS } from "../base/rules.js";
+import { makeFx, rollDice, effAttr, liveFx, passiveWeaponBonus } from "../percy/percy-engine.js";
 import {
   DISTRICT_BY_N, DISTRICT_MAX_TRIBUTES, CATALOG_BY_KEY, SUPPLY_BY_KEY, WEAPONS, SUPPLIES,
   INFECTION_CHANCE, INFECTION_CHANCE_ANTISEPTIC, INFECTION_CHANCE_CONTAMINATED,

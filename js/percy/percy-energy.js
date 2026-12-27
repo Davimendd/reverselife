@@ -1,6 +1,6 @@
 // Energia Divina: stamina dos semideuses. Funções puras.
-import { attrValue } from "./rules.js";
-import { medalBonus } from "./champ-medals.js";
+import { attrValue } from "../base/rules.js";
+import { medalBonus } from "../champ/champ-medals.js";
 
 export const ENERGY_BASE = 100, ENERGY_PER_CHA = 5, ENERGY_REFILL_MS = 5 * 3600000, ULT_COST = 85, ITEM_BONUS_CAP = 60;
 

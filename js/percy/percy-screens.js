@@ -7,7 +7,7 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const queue = []; let open = false, ac;
 
 const link = document.createElement("link");
-link.rel = "stylesheet"; link.href = "./percy-screens.css";
+link.rel = "stylesheet"; link.href = "./css/percy-screens.css";
 document.head.append(link);
 
 // som sintetizado (respeita o botão de efeitos do jogador)

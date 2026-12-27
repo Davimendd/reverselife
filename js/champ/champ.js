@@ -1,8 +1,8 @@
 // Campeonatos do acampamento. Escolhas secretas, reveladas juntas pelo narrador.
-import { getDb, getFirestoreFns, getAuthInstance } from "./firebase-core.js";
-import { attrValue } from "./rules.js";
-import { GOD_BY_ID } from "./olympus-data.js";
-import { showAlert, showConfirm } from "./dialogs.js";
+import { getDb, getFirestoreFns, getAuthInstance } from "../base/firebase-core.js";
+import { attrValue } from "../base/rules.js";
+import { GOD_BY_ID } from "../percy/olympus-data.js";
+import { showAlert, showConfirm } from "../base/dialogs.js";
 import { PERKS, perkText } from "./champ-perks.js";
 import { rankHtml } from "./champ-rank.js";
 import { applyDraft, canPick, canDrop, size } from "./champ-draft.js";

@@ -1,5 +1,5 @@
 // Explicação dos poderes (gerada a partir da ficha) e exemplos de narração.
-import { ATTRS } from "./rules.js";
+import { ATTRS } from "../base/rules.js";
 import { MONSTER_TEMPLATES } from "./bestiary-data.js";
 
 // mesma ordem dos ataques de cada modelo

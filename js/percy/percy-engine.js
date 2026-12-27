@@ -4,8 +4,8 @@
 // Convenção: 1 ponto de dano = 1% de dano na ficha.
 // ============================================================
 
-import { ATTRS, attrValue, activeAttrEffectBonus, D20_TESTS, rollD20, fxRollFlag, maxDamageOf, passiveOf, impPct, impDr } from "./rules.js";
-import { BLEED_CHANCE_CRIT_BONUS } from "./hunger-data.js";
+import { ATTRS, attrValue, activeAttrEffectBonus, D20_TESTS, rollD20, fxRollFlag, maxDamageOf, passiveOf, impPct, impDr } from "../base/rules.js";
+import { BLEED_CHANCE_CRIT_BONUS } from "../hunger/hunger-data.js";
 import { gainEnergy } from "./percy-energy.js";
 
 export const PUNCH = { id: "punch", l: "Soco", t: "forca", melee: true, foe: 1, dmg: "1d4" };

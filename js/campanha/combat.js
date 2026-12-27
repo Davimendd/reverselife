@@ -1,10 +1,10 @@
 // Iniciativa de combate: rodada dos jogadores × rodada das ameaças.
 // Cada ficha guarda turn = { r: "idDoCombate:rodada", atk, items, lost }.
 // Regra: no máximo 1 ataque e atk + items <= 2.
-import { medalBonusText, honorOf } from "./champ-medals.js";
-import { renderChamp } from "./champ.js";
-import * as EN from "./percy-engine.js";
-import { showAlert, showConfirm } from "./dialogs.js";
+import { medalBonusText, honorOf } from "../champ/champ-medals.js";
+import { renderChamp } from "../champ/champ.js";
+import * as EN from "../percy/percy-engine.js";
+import { showAlert, showConfirm } from "../base/dialogs.js";
 
 let ctx = null, tab = "chars", busy = false;
 const $ = (id) => document.getElementById(id);

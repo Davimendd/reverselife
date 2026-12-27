@@ -1,4 +1,4 @@
-import { useSlot } from "./combat.js";
+import { useSlot } from "../campanha/combat.js";
 // ============================================================
 // REVERSE LIFE — sistema Jogos Vorazes (interface da ficha)
 // Distrito (1–12, máx. 3 tributos cada) e passiva, localização na arena, infecção, efeitos,
@@ -6,12 +6,12 @@ import { useSlot } from "./combat.js";
 // (infecção, efeitos agendados). A Cornucópia, os presentes e os eventos ficam em hunger-arena.js.
 // ============================================================
 
-import { ATTRS, attrValue, rollD20, d20Message, maxDamageOf, passiveAttrBonus, carryCapacity, itemsCarried } from "./rules.js";
+import { ATTRS, attrValue, rollD20, d20Message, maxDamageOf, passiveAttrBonus, carryCapacity, itemsCarried } from "../base/rules.js";
 import { DISTRICTS, DISTRICT_BY_N, DISTRICT_MAX_TRIBUTES, REGIONS, CORNUCOPIA, regionLabel, EXTRA_BY_KEY, WEAPONS, SUPPLIES, INFECTION_TICK_DMG, BLACK_HERB_DMG, FIRE_MIN, CATALOG_BY_KEY } from "./hunger-data.js";
 import * as HE from "./hunger-engine.js";
-import { esc, fxChips, fmtMs, spendActionFx } from "./percy.js";
-import { icon } from "./icons.js";
-import { liveFx, makeFx, effAttr } from "./percy-engine.js";
+import { esc, fxChips, fmtMs, spendActionFx } from "../percy/percy.js";
+import { icon } from "../ui/icons.js";
+import { liveFx, makeFx, effAttr } from "../percy/percy-engine.js";
 
 let ctx = null;
 export const getCtx = () => ctx;
@@ -214,7 +214,7 @@ export function bindHungerCard(card, character){
   card.querySelectorAll("[data-hg-use]").forEach((b) => b.addEventListener("click", () => useItem(fresh(character), b.dataset.hgUse)));
   card.querySelectorAll("[data-hg-black]").forEach((b) => b.addEventListener("click", () => {
     const ch = fresh(character);
-    if (b.dataset.hgBlack === "attack") import("./percy.js").then((P) => P.openAction(ch, "item", b.dataset.hgItem, "use"));
+    if (b.dataset.hgBlack === "attack") import("../percy/percy.js").then((P) => P.openAction(ch, "item", b.dataset.hgItem, "use"));
     else coatWeapon(ch, b.dataset.hgItem);
   }));
   card.querySelectorAll("[data-hg-infect]").forEach((b) => b.addEventListener("click", () => {

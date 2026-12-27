@@ -1,5 +1,5 @@
 // Seletor de alvos: cards, abas "Ameaças" / "Fichas" e resumo dos escolhidos.
-import { maxDamageOf } from "./rules.js";
+import { maxDamageOf } from "../base/rules.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const isThreat = (c) => !!c.isMonster && !c.summon;   // invocados são aliados: ficam junto das fichas

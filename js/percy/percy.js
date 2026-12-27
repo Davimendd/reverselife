@@ -1,5 +1,5 @@
 import { ARES_HELP } from "./ares-help.js";
-import { useSlot, isHostile, costBadge } from "./combat.js";
+import { useSlot, isHostile, costBadge } from "../campanha/combat.js";
 // ============================================================
 // REVERSE LIFE — sistema Percy Jackson (interface e integração)
 // Seções da ficha, modal de uso de poderes/armas, entrega de dano e efeitos
@@ -7,24 +7,24 @@ import { useSlot, isHostile, costBadge } from "./combat.js";
 // Depende do motor em percy-engine.js e dos dados em olympus-data.js.
 // ============================================================
 
-import { showAlert, showConfirm } from "./dialogs.js";
-import { ATTRS, attrValue, D20_TESTS, d20Message, maxDamageOf, rollD20, fxRollFlag } from "./rules.js";
+import { showAlert, showConfirm } from "../base/dialogs.js";
+import { ATTRS, attrValue, D20_TESTS, d20Message, maxDamageOf, rollD20, fxRollFlag } from "../base/rules.js";
 import { GODS, GOD_BY_ID, godEntries, giftKey } from "./olympus-data.js";
 import { atenaRoost } from "./atena.js";
-import { SUMMON_TEMPLATES } from "./bestiary-data.js";
+import { SUMMON_TEMPLATES } from "../campanha/bestiary-data.js";
 import * as EN from "./percy-engine.js";
 import { migrateNarrativeItems, kitRepair, KIT_KEY, kitUsable, findKit, repairable, kitRepairRoll, spendKitCharge, refundKitCharge, applyRepair } from "./percy-items.js";
-import { resultCardHtml, repairCardHtml, fxChip } from "./result-card.js";
-import { icon } from "./icons.js";
-import { giftIcon } from "./gift-icons.js";
+import { resultCardHtml, repairCardHtml, fxChip } from "../ui/result-card.js";
+import { icon } from "../ui/icons.js";
+import { giftIcon } from "../ui/gift-icons.js";
 import { intercept } from "./bonds.js";
 import * as NRG from "./percy-energy.js";
 import { playFx, fxEnabled, setFxEnabled } from "./percy-fx.js";
-import { autoOpt, actWarnings } from "./scene.js";
-import { targetPickerHtml, wireTargetPickers } from "./target-picker.js";
-import { isHungerCampaign, coatDice, cutSanity, discardItem, isInsane } from "./hunger-engine.js";
-import { attackHeroHtml } from "./hunger-fx.js";
-import { rollOverlay } from "./dice3d.js";
+import { autoOpt, actWarnings } from "../campanha/scene.js";
+import { targetPickerHtml, wireTargetPickers } from "../ui/target-picker.js";
+import { isHungerCampaign, coatDice, cutSanity, discardItem, isInsane } from "../hunger/hunger-engine.js";
+import { attackHeroHtml } from "../hunger/hunger-fx.js";
+import { rollOverlay } from "../ui/dice3d.js";
 import { lineFor, randomLine, PUNCH_LINES, WEAPON_LINES, MAGIC_ITEM_LINES, MONSTER_LINES, FAIL_LINES, CRIT_LINES } from "./olympus-lines.js";
 
 let ctx = null;
@@ -1493,7 +1493,7 @@ export function playClaimScene(godId, giftId){
     const timers = [];
     let finished = false;
     const at = (ms, fn) => timers.push(setTimeout(fn, reduce ? Math.min(ms, 400) : ms));
-    const tick = () => { try { import("./sound.js").then((m) => m.playDiceTick()).catch(() => {}); } catch { /* sem som */ } };
+    const tick = () => { try { import("../base/sound.js").then((m) => m.playDiceTick()).catch(() => {}); } catch { /* sem som */ } };
     const on = (sel, cls = "on") => { const n = q(sel); if (n) n.classList.add(cls); };
     const showAll = () => {
       timers.forEach(clearTimeout);

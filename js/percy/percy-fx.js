@@ -6,7 +6,7 @@
 // ============================================================
 
 import { GOD_BY_ID } from "./olympus-data.js";
-import { playGodSfx, playCritSfx } from "./sound.js";
+import { playGodSfx, playCritSfx } from "../base/sound.js";
 
 const KEY = "rl_fx_off";
 export const fxEnabled = () => localStorage.getItem(KEY) !== "1";

@@ -1,6 +1,6 @@
 // Vínculos (Percy Jackson): 3 por ficha, fúria divina e luto
 import * as NRG from "./percy-energy.js";
-import { maxDamageOf } from "./rules.js";
+import { maxDamageOf } from "../base/rules.js";
 import { effAttr } from "./percy-engine.js";
 import { furyScreen } from "./percy-screens.js";
 let C, seen = new Set();

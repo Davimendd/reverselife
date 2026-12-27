@@ -5,13 +5,13 @@
 // banquete da Última Ceia. Reivindicar um item exige colar um texto de cena (mín. 10 letras).
 // ============================================================
 
-import { showConfirm } from "./dialogs.js";
-import { D20_TESTS, maxDamageOf, carryCapacity, itemsCarried } from "./rules.js";
+import { showConfirm } from "../base/dialogs.js";
+import { D20_TESTS, maxDamageOf, carryCapacity, itemsCarried } from "../base/rules.js";
 import { REGIONS, REGION_BY_ID, CORNUCOPIA, regionLabel, WEAPONS, SUPPLIES, SPONSOR_POOL, THREAT_BY_ID, DISTRICT_BY_N } from "./hunger-data.js";
 import { ARENA_EVENTS, EVENT_BY_ID, PLANTS, ZONES, buildBanquet, poisonResult, rollPoison, goodDishResult, BANQUET_BY_ID, BANQUET_BY_NAME } from "./hunger-events.js";
 import * as HE from "./hunger-engine.js";
 import { getCtx, toast, openModal, closeModal, modalBar, errMsg, hungerItemMeta, setTributeRegion } from "./hunger.js";
-import { esc, fmtMs } from "./percy.js";
+import { esc, fmtMs } from "../percy/percy.js";
 import { parachuteFx, eventFx, bombImpactFx, eventAlertFx } from "./hunger-fx.js";
 import { getMapRoot, updateMap, isMapFullscreen, mapCfg } from "./hunger-map.js";
 
@@ -97,7 +97,7 @@ async function maybeSeed(){
   const missing = cur ? Object.keys(init).filter((k) => cur[k] === undefined) : null;
   if (cur && !missing.length) return;
   seeding = true;
-  try { await ctx.api.seedCornucopia(cid(), cur ? { ...cur, ...Object.fromEntries(missing.map((k) => [k, init[k]])) } : init); } catch (e) { console.error("seed:", e); }
+  try { await ctx.api.seedCornucopia(cid(), cur ? { ...cur, ...Object.fromEntries(missing.map((k) => [k, init[k]])) } : init, true); } catch (e) { console.error("seed:", e); }
   seeding = false;
 }
 

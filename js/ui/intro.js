@@ -41,7 +41,7 @@
 
   // carrega som e dado enquanto a pessoa ainda está lendo "toque para entrar".
   // se algum falhar, a abertura segue sem ele (o roteiro não depende deles)
-  const loadS = import("./sound.js").then((m) => { S = m; }).catch(() => {});
+  const loadS = import("../base/sound.js").then((m) => { S = m; }).catch(() => {});
   const loadD = import("./dice3d.js").then((m) => { D = m; }).catch(() => {});
   const loaded = Promise.all([loadS, loadD]);
 

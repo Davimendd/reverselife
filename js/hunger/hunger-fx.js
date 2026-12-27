@@ -8,12 +8,12 @@
 // Respeita "movimento reduzido" e o botão de efeitos do Percy Jackson (rl_fx_off).
 // ============================================================
 
-import { maxDamageOf } from "./rules.js";
+import { maxDamageOf } from "../base/rules.js";
 import { DISTRICT_BY_N, regionLabel } from "./hunger-data.js";
 import { EVENT_BY_ID } from "./hunger-events.js";
-import { fxEnabled } from "./percy-fx.js";
-import { svgIconAt } from "./emoji-icons.js";
-import { playCannon, playParachute, playEventAmbient } from "./sound.js";
+import { fxEnabled } from "../percy/percy-fx.js";
+import { svgIconAt } from "../ui/emoji-icons.js";
+import { playCannon, playParachute, playEventAmbient } from "../base/sound.js";
 
 const reduced = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
