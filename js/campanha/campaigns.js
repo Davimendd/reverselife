@@ -29,7 +29,7 @@ import { GODS } from "../percy/olympus-data.js";
 import { initScene, renderScene, sceneVisual, sceneFilterMatches, sceneBadge, openSceneMenu } from "./scene.js";
 import { healCardHtml, showResultOverlay } from "../ui/result-card.js";
 import { initCombat, renderCombat, decorateCombat, resetCombatTab, useSlot } from "./combat.js";
-import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, checkActionAllowed, EN, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, drainSig as percyDrainSig, percyDecoys, percyGhosts, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "../percy/percy.js";
+import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyPurseBadge, percyPurse, percyEffects, percyFxSummary, spendActionFx, checkActionAllowed, EN, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, drainSig as percyDrainSig, percyDecoys, percyGhosts, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "../percy/percy.js";
 import { filterAndSort, sortDistrictGroups } from "./char-filters.js";
 
 // ------------------------------------------------------------
@@ -3100,11 +3100,13 @@ function renderCharacterCard(character){
           ${damageTicks()}
         </div>
       </div>
+      ${percyOn ? percyPurseBadge(character) : ""}
       <button class="expand-toggle ${isExpanded ? "open" : ""}" aria-label="Expandir ficha">▾</button>
     </div>
 
     ${waitHtml(character)}
     <div class="character-card-details" ${isExpanded ? "" : "hidden"}>
+      ${percyOn ? percyPurse(character) : ""}
       <div class="ctl-tabs sheet-tabs" role="tablist" aria-label="Seções da ficha">
         ${sheetTabList.map(([id, label]) => `<button type="button" class="ctl-tab ${id === sheetTab ? "on" : ""}" role="tab" aria-selected="${id === sheetTab}" data-sheet-tab="${id}">${label}</button>`).join("")}
       </div>

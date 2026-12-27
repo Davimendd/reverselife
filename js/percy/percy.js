@@ -447,29 +447,57 @@ export function percyPersonality(character){
   return `<div class="pz-personality"><span class="trait-chip-label">${icon("user")} personalidade</span><p>${esc(character.personality || "—")}</p></div>`;
 }
 
-// dracmas de ouro: vão na aba Resumo da ficha
-export function percyDrachmas(character){ return levelBadge(character) + drachmasHtml(character); }
+// ---------- dracmas de ouro: saldo no cabeçalho + bolsa acima das abas ----------
+const COIN = `<svg class="dr-coin" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#d4af37"/><circle cx="16" cy="16" r="12" fill="none" stroke="#6b5310" stroke-width="1.4" stroke-dasharray="1.2 2.4"/><path d="M16 8.5 23 22H9Z" fill="none" stroke="#4a3808" stroke-width="2.4" stroke-linejoin="round"/></svg>`;
+const fmtDr = (n) => Number(n || 0).toLocaleString("pt-BR");
+const drSeen = new Map();   // ficha → { n, delta, at } para mostrar o ganho/gasto recente
+const drOpen = new Map();   // ficha → formulário aberto na bolsa ("send" | "set"), sobrevive ao re-render
 
-function drachmaSendHtml(character, n){
-  if (!canWrite(character)) return "";
-  const others = ctx.characters().filter((c) => c.id !== character.id);
-  if (!others.length) return "";
-  return `<div class="pz-coin-send"><span class="pz-coin-send-label">enviar dracmas</span>
-    <select class="modal-select" data-drachma-to aria-label="enviar para">${others.map((c) => `<option value="${esc(c.id)}">${esc(c.fullName)}</option>`).join("")}</select>
-    <input type="number" class="damage-input" min="1" max="${n}" step="1" inputmode="numeric" placeholder="qtd." data-drachma-amt ${n > 0 ? "" : "disabled"}>
-    <button class="btn-mini" data-drachma-send ${n > 0 ? "" : "disabled"}>enviar 🪙</button>
-  </div>`;
+function drChange(character){
+  const n = character.drachmas || 0, now = Date.now();
+  let s = drSeen.get(character.id);
+  if (!s) s = { n, delta: 0, at: 0 };
+  else if (s.n !== n) s = { n, delta: n - s.n, at: now };
+  drSeen.set(character.id, s);
+  return now - s.at < 6000 ? s.delta : 0;
+}
+const deltaHtml = (d) => d ? `<span class="dr-delta ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : "−"}${fmtDr(Math.abs(d))}</span>` : "";
+
+// selo do cabeçalho: visível mesmo com a ficha recolhida
+export function percyPurseBadge(character){
+  const n = character.drachmas || 0, d = drChange(character);
+  return `<div class="dr-badge${d ? " changed" : ""}" title="${fmtDr(n)} dracmas de ouro" aria-label="${fmtDr(n)} dracmas de ouro">
+    ${COIN}<span class="dr-badge-txt"><b>${fmtDr(n)}</b><small>dracmas</small></span>${deltaHtml(d)}</div>`;
 }
 
-function drachmasHtml(character){
-  const n = character.drachmas || 0;
+// bolsa: fica acima das abas, à vista em qualquer uma delas
+export function percyPurse(character){
+  const n = character.drachmas || 0, d = drChange(character);
+  const others = canWrite(character) ? ctx.characters().filter((c) => c.id !== character.id) : [];
   const narrator = ctx.isNarrator();
-  return `<section class="sheet-section pz-drachmas">
-    <div class="pz-coin"><span class="pz-coin-ico">🪙</span><span class="pz-coin-label">Dracmas de Ouro</span><b class="pz-coin-n">${n}</b></div>
-    ${drachmaSendHtml(character, n)}
-    ${narrator ? `<div class="pz-coin-edit"><input type="number" class="damage-input" min="0" data-drachma-input value="${n}"><button class="btn-mini" data-drachma-set>definir</button></div>` : ""}
+  const open = drOpen.get(character.id);
+  const tab = (id, label) => `<button type="button" class="btn-mini dr-toggle${open === id ? " on" : ""}" data-dr-toggle="${id}" aria-expanded="${open === id}">${label}</button>`;
+  return `<section class="dr-purse${d ? " changed" : ""}" aria-label="bolsa de dracmas">
+    <div class="dr-main">
+      ${COIN}
+      <div class="dr-total"><b>${fmtDr(n)}</b><span>dracmas de ouro</span></div>
+      ${deltaHtml(d)}
+      <div class="dr-actions">${others.length ? tab("send", "Enviar") : ""}${narrator ? tab("set", "Ajustar") : ""}</div>
+    </div>
+    ${others.length ? `<div class="dr-form" data-dr-form="send" ${open === "send" ? "" : "hidden"}>
+      <select class="modal-select" data-drachma-to aria-label="enviar para">${others.map((c) => `<option value="${esc(c.id)}">${esc(c.fullName)}</option>`).join("")}</select>
+      <input type="number" class="damage-input" min="1" max="${n}" step="1" inputmode="numeric" placeholder="qtd." aria-label="quantidade" data-drachma-amt ${n > 0 ? "" : "disabled"}>
+      <button type="button" class="btn-mini dr-go" data-drachma-send ${n > 0 ? "" : "disabled"}>Enviar dracmas</button>
+    </div>` : ""}
+    ${narrator ? `<div class="dr-form" data-dr-form="set" ${open === "set" ? "" : "hidden"}>
+      <label class="dr-set-label">novo saldo <input type="number" class="damage-input" min="0" data-drachma-input value="${n}"></label>
+      <button type="button" class="btn-mini dr-go" data-drachma-set>Definir saldo</button>
+    </div>` : ""}
   </section>`;
 }
+
+// na aba Resumo fica só o nível
+export function percyDrachmas(character){ return levelBadge(character); }
 
 // bônus/penalidade de efeitos ao lado do atributo
 export function attrBadge(character, key){
@@ -638,6 +666,12 @@ export function bindCard(card, character){
   card.querySelectorAll("[data-pitem-reload]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
     items: (d.items || []).map((i) => i.id === b.dataset.pitemReload && i.atk ? { ...i, atk: { ...i.atk, ammo: i.atk.ammoMax ?? i.atk.ammo } } : i)
   }))));
+  card.querySelectorAll("[data-dr-toggle]").forEach((b) => b.addEventListener("click", () => {
+    const id = b.dataset.drToggle, next = drOpen.get(character.id) === id ? null : id;
+    drOpen.set(character.id, next);
+    card.querySelectorAll("[data-dr-toggle]").forEach((x) => { const on = x.dataset.drToggle === next; x.classList.toggle("on", on); x.setAttribute("aria-expanded", String(on)); });
+    card.querySelectorAll("[data-dr-form]").forEach((f) => { f.hidden = f.dataset.drForm !== next; });
+  }));
   const send = card.querySelector("[data-drachma-send]");
   if (send) send.addEventListener("click", async () => {
     const toSel = card.querySelector("[data-drachma-to]"), amtEl = card.querySelector("[data-drachma-amt]");
