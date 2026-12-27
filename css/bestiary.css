@@ -169,3 +169,14 @@
 .mon-powers b{ color:var(--off); font-size:13.5px; }
 .mon-powers p{ margin:3px 0 6px; color:var(--mute); }
 .mon-powers blockquote{ margin:0; padding:4px 10px; border-left:3px solid var(--mc); font-style:italic; color:var(--off); }
+
+/* recompensas */
+.bounty-rules{margin:0 0 12px;padding:10px 12px;border:1px solid #b8913b;border-radius:8px;overflow-x:auto}
+.bounty-rules summary{cursor:pointer;font-weight:700;color:#d9b25a}
+.bounty-rules table{width:100%;border-collapse:collapse;margin:8px 0;font-size:.85em}
+.bounty-rules th,.bounty-rules td{padding:4px 8px;text-align:left;border-bottom:1px solid #b8913b44}
+.bounty-line{margin:6px 0;color:#d9b25a;font-size:.85em}
+.bounty-box{margin:8px 0;padding:8px 10px;border:1px dashed #d9b25a;border-radius:8px}
+.bounty-box ul{margin:0;padding-left:18px}
+.bounty-take{margin:2px 4px 0 0}
+.mon-card.is-min .bounty-box,.mon-card.is-min .bounty-line{display:none}

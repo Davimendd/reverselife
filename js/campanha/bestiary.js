@@ -13,6 +13,8 @@ import { THREAT_TEMPLATES } from "../hunger/hunger-data.js";
 import { MONSTER_TEMPLATES, TEMPLATE_BY_ID, TIERS, RESIST_TYPES, DAMAGE_TYPES } from "./bestiary-data.js";
 import { explain, narration } from "./monster-lore.js";
 import * as EN from "../percy/percy-engine.js";
+import { isPercy } from "../percy/percy.js";
+import { settleBounties, takeLoot, bountyRulesHtml, lootHtml } from "../percy/bounty.js";
 
 let ctx = null;
 const openPowers = new Set();   // mantém o painel aberto quando o card é redesenhado
@@ -154,6 +156,7 @@ function cardHtml(m, narr, now){
     </div>
     ${narr ? `<div class="mon-attrs">${attrs}</div><div class="mon-stats">${stats}</div>${resistChips(m)}` : ""}
     ${outdated(m) && narr ? `<button type="button" class="mon-upgrade" data-mon-upgrade="${m.id}">⬆ há uma versão mais forte deste modelo — atualizar ficha</button>` : ""}
+    ${isPercy(ctx.campaign()) ? lootHtml(m, ctx.characters().filter((c) => ctx.isMine(c) && (c.damage || 0) < maxDamageOf(c))) : ""}
     ${fxChips(m, narr, now)}
     ${summonBar}
     ${own ? `<div class="mon-attacks">${attacks || `<em class="pz-hint">sem ataques cadastrados</em>`}</div>` : ""}
@@ -183,6 +186,7 @@ export function renderBestiary(host, monsters){
   if (!combatOn(camp) || (!narr && !list.length)) { host.hidden = true; host.innerHTML = ""; return; }
   host.hidden = false;
   const now = Date.now();
+  if (isPercy(camp)) settleBounties(ctx, monsters);
   host.innerHTML = `
     <div class="panel-label campaigns-head bestiary-head">
       <span>${hg() ? "07" : "06"}</span>
@@ -190,6 +194,7 @@ export function renderBestiary(host, monsters){
       ${narr ? `<button class="roll-btn small-btn" data-mon-new><span class="roll-btn-text">${hg() ? "+ AMEAÇA" : "+ MONSTRO"}</span></button>` : ""}
     </div>
     <p class="bestiary-note">${narr ? (hg() ? "Seu espaço reservado: NPCs inimigos e bestantes ocultos só aparecem para você. Revele-os quando entrarem em cena. Atacam e são atacados com a mesma mecânica das fichas (D20 + atributos)." : "Seu espaço reservado: monstros ocultos só aparecem para você. Revele-os quando entrarem em cena. Atacam e são atacados com a mesma mecânica das fichas.") : (hg() ? "Ameaças reveladas pelo narrador. Escolha-as como alvo ao atacar com uma arma do inventário." : "Criaturas que o narrador revelou. Você pode escolhê-las como alvo ao atacar ou usar poderes.")}</p>
+    ${isPercy(camp) ? bountyRulesHtml() : ""}
     ${list.length > 1 ? `<div class="mon-bulk"><button type="button" class="btn-mini" data-min-all="1">▸ minimizar todas</button><button type="button" class="btn-mini" data-min-all="">▾ expandir todas</button></div>` : ""}
     <div class="bestiary-grid">${list.length ? list.map((m) => cardHtml(m, narr, now)).join("") : `<p class="empty-state">${hg() ? "nenhuma ameaça ainda. Use <b>+ AMEAÇA</b> e comece por um dos modelos." : "nenhum monstro no bestiário ainda. Use <b>+ MONSTRO</b> e comece por um dos modelos."}</p>`}</div>`;
   host.querySelectorAll("article.mon-card[data-mon]").forEach((c) => {
@@ -237,10 +242,19 @@ function bind(host, monsters){
     const [id, d] = b.dataset.monDmg.split("|");
     const m = find(id); if (!m) return;
     const delta = parseInt(d, 10), max = maxDamageOf(m), before = m.damage || 0;
-    mut(id, (data) => ({ damage: Math.max(0, Math.min(max, (data.damage || 0) + delta)) }));
+    mut(id, (data) => {
+      const damage = Math.max(0, Math.min(max, (data.damage || 0) + delta));
+      return { damage, ...((data.damage || 0) < max && damage >= max ? { fellAt: Date.now(), killer: "" } : {}) };
+    });
     if (before < max && before + delta >= max) ctx.log("☠️", `<b>${esc(m.ico || "")} ${esc(m.fullName)}</b> foi derrotado!`);
   }));
-  host.querySelectorAll("[data-mon-restore]").forEach((b) => b.addEventListener("click", () => mut(b.dataset.monRestore, () => ({ damage: 0, fx: [], cds: {}, hitBy: {}, drained: false }))));
+  host.querySelectorAll("[data-mon-restore]").forEach((b) => b.addEventListener("click", () => mut(b.dataset.monRestore, () => ({ damage: 0, fx: [], cds: {}, hitBy: {}, drained: false, fellAt: 0, killer: "", lootPaid: false, loot: null, rewards: [] }))));
+  host.querySelectorAll("[data-loot-take]").forEach((b) => b.addEventListener("click", async () => {
+    const [id, chId] = b.dataset.lootTake.split("|");
+    b.disabled = true;
+    try { if (!await takeLoot(ctx, id, chId)) showAlert("Alguém pegou esse item antes."); }
+    catch (e) { console.error(e); b.disabled = false; showAlert("Não foi possível pegar o item. Confira a conexão e tente de novo."); }
+  }));
   host.querySelectorAll("[data-mon-edit]").forEach((b) => b.addEventListener("click", () => openEditor(find(b.dataset.monEdit))));
   host.querySelectorAll("[data-mon-dup]").forEach((b) => b.addEventListener("click", async () => {
     const m = find(b.dataset.monDup); if (!m) return;

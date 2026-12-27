@@ -1,4 +1,5 @@
 import { ARES_HELP } from "./ares-help.js";
+import { rewardSupport } from "./bounty.js";
 import { useSlot, isHostile, costBadge } from "../campanha/combat.js";
 // ============================================================
 // REVERSE LIFE — sistema Percy Jackson (interface e integração)
@@ -1176,7 +1177,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   for (const t of plan.targets) {
     let target = fresh(t.target);
     const packet = { dt: act.dt || "", dmg: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, stopBleed: !!t.stopBleed, fx: t.fx, src: plan.src, bleed: t.bleed || 0, pierce: !!t.pierce,
-      by: character.isMonster ? undefined : character.id,
+      by: character.isMonster ? character.summon?.ownerId : character.id,
       magic: ["mágico", "arcano", "luminoso", "radiante"].includes(act.dt),
       used: (t.resist && t.resist.opposed && t.resist.attr === "agilidade" ? EN.liveFx(target, now).filter((f) => f.dodge).map((f) => f.id) : []).concat(t.take || []) };
     target = intercept(character, target, packet);
@@ -1196,6 +1197,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
       : "";
     if (hasEffect) {
       const delivered = await deliver(target, packet, character, entry, act);
+      if (isPercy(ctx.campaign())) await rewardSupport(ctx, character, target, packet, delivered);
       status = delivered.queued ? ` <em class="pz-queued">⏳ aguardando ${ctx.isNarrator() ? "o dono da ficha" : "o narrador ou o dono da ficha"} aplicar</em>` : (delivered.steps && delivered.steps.length ? ` <em>(${delivered.steps.map(esc).join("; ")})</em>` : "");
       const moveLog = t.take ? `📮 ${esc(plan.moved)} foi arrancado de ${header} pelo arco-íris.` : "";
       const main = moveLog && !t.fx.length ? moveLog : delivered.log;

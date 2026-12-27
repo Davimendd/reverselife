@@ -464,6 +464,21 @@ async function initFirebaseBackend(){
     });
   };
 
+  // recompensas: monstro e fichas mudam na MESMA transação (não paga nem entrega duas vezes)
+  campaignsAPI.bountyTx = async (campaignId, monsterId, ids, fn) => {
+    const mref = doc(db, "campaigns", campaignId, "monsters", monsterId);
+    return runTransaction(db, async (tx) => {
+      const ms = await tx.get(mref);
+      if (!ms.exists()) return false;
+      const snaps = await Promise.all(ids.map((id) => tx.get(doc(db, "campaigns", campaignId, "characters", id))));
+      const out = fn(ms.data(), snaps.filter((s) => s.exists()).map((s) => ({ ...s.data(), id: s.id })));
+      if (!out) return false;
+      tx.update(mref, out.monster);
+      Object.entries(out.chars).forEach(([id, patch]) => tx.update(doc(db, "campaigns", campaignId, "characters", id), patch));
+      return true;
+    });
+  };
+
   // ---- bestiário (monstros do narrador) ----
   campaignsAPI.createMonster = async (campaignId, data) => {
     const ref = await addDoc(collection(db, "campaigns", campaignId, "monsters"), { ...data, damage: 0, fx: [], cds: {}, revealed: data.revealed === true, createdAt: serverTimestamp() });
@@ -877,6 +892,15 @@ function initLocalBackend(){
       else { writeCharacters(campaignId, list); notifyCharacters(campaignId); if (channel) channel.postMessage({ type: "character", campaignId }); }
     }
     return patch || null;
+  };
+  campaignsAPI.bountyTx = async (campaignId, monsterId, ids, fn) => {
+    const mon = readMonsters(campaignId).find((m) => m.id === monsterId);
+    if (!mon) return false;
+    const out = fn(mon, readCharacters(campaignId).filter((c) => ids.includes(c.id)));
+    if (!out) return false;
+    await campaignsAPI.mutateCharacter(campaignId, monsterId, () => out.monster, "monster");
+    for (const [id, patch] of Object.entries(out.chars)) await campaignsAPI.mutateCharacter(campaignId, id, () => patch);
+    return true;
   };
   // ---- bestiário (modo local) ----
   campaignsAPI.createMonster = async (campaignId, data) => {
@@ -4469,6 +4493,8 @@ initScene({
 });
 
 initBestiary({
+  characters: () => lastCharacterList,
+  isMine: (c) => isMineForNotify(c),
   campaign: () => currentCampaign,
   api: campaignsAPI,
   uid: () => getCurrentUid(),

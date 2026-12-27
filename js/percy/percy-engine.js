@@ -400,6 +400,8 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
       steps.push("🩸 o golpe abriu um sangramento");
     }
   }
+  // monstro caiu agora: marca o golpe final (libera a recompensa)
+  if (char.hpMax && before < max && damage >= max) { patch.fellAt = now; patch.killer = packet.by || ""; }
   if (packet.heal > 0) damage = Math.max(0, damage - packet.heal);
   // monstros: dano do tipo certo suspende a regeneração (ex.: fogo cauteriza a Hidra)
   if (char.regen > 0 && (char.regenStop || []).length && packet.dmg > 0 && damage > before && char.regenStop.includes(dtKey(packet.dt, packet.magic)) && !fx.some((f) => f.noRegen)) {

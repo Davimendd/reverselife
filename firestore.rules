@@ -212,6 +212,10 @@ service cloud.firestore {
           || isNarrator(campaignId)
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items'])
           || drachmaTransferOk(campaignId)
+          // Percy Jackson: recompensa de monstro (só pode aumentar o saldo, com teto).
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['drachmas'])
+              && request.resource.data.drachmas > resource.data.get('drachmas', 0)
+              && request.resource.data.drachmas - resource.data.get('drachmas', 0) <= 12000)
           // Jogos Vorazes: ataques e efeitos aplicados imediatamente.
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst', 'energy', 'hitBy', 'drained', 'omens'])
         );
@@ -246,9 +250,9 @@ service cloud.firestore {
         allow delete: if request.auth != null && (isNarrator(campaignId)
           || (resource.data.get('summon', null) != null && resource.data.summon.ownerUid == request.auth.uid));
         allow update: if request.auth != null && (isNarrator(campaignId)
-          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained'])
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained', 'fellAt', 'killer', 'lootPaid', 'loot', 'rewards'])
           || (resource.data.get('summon', null) != null && resource.data.summon.ownerUid == request.auth.uid
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained', 'cds', 'actsLeft'])));
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained', 'cds', 'actsLeft', 'fellAt', 'killer'])));
       }
       match /arena/{docId} {
         allow read: if true;
