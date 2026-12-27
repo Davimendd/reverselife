@@ -42,8 +42,10 @@ service cloud.firestore {
       let interval = after.get('intervalMinutes', 0);
       return changed.hasOnly(['divineMission'])
         && (!before.keys().hasAny(['mission']) || before.get('nextAt', 0) <= request.time.toMillis())
-        && after.keys().hasOnly(['mission', 'intervalMinutes', 'postedAt', 'nextAt', 'completed'])
-        && mission.keys().hasOnly(['id', 'godId', 'godName', 'icon', 'tier', 'title', 'task', 'guide'])
+        && after.keys().hasOnly(['mission', 'intervalMinutes', 'postedAt', 'nextAt', 'completed', 'done'])
+        && mission.keys().hasOnly(['id', 'godId', 'godName', 'icon', 'tier', 'title', 'task', 'guide', 'parts'])
+        && after.get('done', {}).size() == 0
+        && (!('parts' in mission) || (mission.parts.size() >= 2 && mission.parts.size() <= 3))
         && mission.get('id', '') is string && mission.get('id', '').size() > 0
         && mission.get('godId', '') is string && mission.get('godName', '') is string
         && mission.get('icon', '') is string
@@ -55,6 +57,42 @@ service cloud.firestore {
         && after.get('postedAt', 0) <= request.time.toMillis() + 120000
         && after.get('nextAt', 0) == after.get('postedAt', 0) + interval * 60000
         && after.get('completed', true) == false;
+    }
+
+    // Uma parte livre por jogador; a ficha recebe o valor da raridade (+ bônus se fechar o grupo).
+    function jointPartOk(before, after) {
+      let part = after.get('last', '');
+      let done = before.get('done', {});
+      return after.diff(before).affectedKeys().hasOnly(['done', 'last', 'completed'])
+        && part in ['p0', 'p1', 'p2']
+        && !(part in done)
+        && after.done.diff(done).affectedKeys().hasOnly([part])
+        && after.done.size() == done.size() + 1
+        && after.done.size() <= before.mission.parts.size()
+        && after.completed == (after.done.size() == before.mission.parts.size())
+        && after.done[part].uid == request.auth.uid
+        && done.get('p0', {}).get('uid', '') != request.auth.uid
+        && done.get('p1', {}).get('uid', '') != request.auth.uid
+        && done.get('p2', {}).get('uid', '') != request.auth.uid;
+    }
+
+    function claimJointPart(campaignId) {
+      let before = resource.data.get('divineMission', {});
+      let after = request.resource.data.get('divineMission', {});
+      return request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['divineMission'])
+        && before.get('nextAt', 0) > request.time.toMillis()
+        && jointPartOk(before, after)
+        && jointPaid(campaignId, before.mission, after.done, after.done[after.last].characterId);
+    }
+
+    function jointPaid(campaignId, mission, done, characterId) {
+      let path = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId);
+      let reward = mission.tier == 'comum' ? 10 : mission.tier == 'rara' ? 30 : 50;
+      let bonus = done.size() < mission.parts.size() ? 0 : mission.tier == 'comum' ? 5 : mission.tier == 'rara' ? 15 : 25;
+      return get(path).data.creatorUid == request.auth.uid
+        && getAfter(path).data.diff(get(path).data).affectedKeys().hasOnly(['drachmas'])
+        && getAfter(path).data.drachmas == get(path).data.get('drachmas', 0) + reward + bonus;
     }
 
     // A nova leva do Empório só pode ser criada no início ou depois de vencer o relógio, com a duração (hermesInterval, em minutos; padrão 300) definida pelo narrador.
@@ -125,6 +163,7 @@ service cloud.firestore {
       return request.auth != null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['divineMission'])
         && before.get('completed', false) == false
+        && !('parts' in mission)
         && after.get('completed', false) == true
         && after.diff(before).affectedKeys().hasOnly(['completed', 'completedAt', 'completedByCharacter', 'completedByName', 'reward'])
         && after.get('mission', {}).get('id', '') == mission.get('id', '')
@@ -198,6 +237,7 @@ service cloud.firestore {
         || onlyTick(campaignId, 'hgNeeds') || onlyTick(campaignId, 'hgAuto')
         || rotateDivineMission()
         || claimDivineMission(campaignId)
+        || claimJointPart(campaignId)
         || rotateHermesShop()
         || buyHermesItem(campaignId)
       );

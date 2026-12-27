@@ -24,6 +24,8 @@ import { DISTRICT_BY_N } from "../hunger/hunger-data.js";
 import { specialIcon, lookOf, upgradeText } from "../percy/upgrades.js";
 import { sellValue, itemEffects, percyPresetOptions, percyItemInfo, buildPercyItem, addPercyItem, PERCY_BY_KEY, PERCY_CATALOG, TIER_LABEL } from "../percy/percy-items.js";
 import { DIVINE_MISSIONS, MISSION_TIERS } from "../percy/divine-missions.js";
+import { JOINT_MISSIONS } from "../percy/joint-missions.js";
+import { jointCardHtml, openJointPart, planJointPart, jointEvents } from "../percy/joint-board.js";
 import { deathScreen } from "../percy/percy-screens.js";
 import { GODS } from "../percy/olympus-data.js";
 import { initScene, renderScene, sceneVisual, sceneFilterMatches, sceneBadge, openSceneMenu } from "./scene.js";
@@ -226,7 +228,8 @@ const campaignsAPI = {
   ensureHermesStock: null,
   buyHermesItem: null,
   ensureDivineMission: null,
-  claimDivineMission: null
+  claimDivineMission: null,
+  claimJointPart: null
 };
 
 // ------------------------------------------------------------
@@ -422,7 +425,7 @@ async function initFirebaseBackend(){
     const ref=doc(db,"campaigns",campaignId), snap=await tx.get(ref); if(!snap.exists()) return null;
     const old=snap.data().divineMission; if(old?.mission && old.nextAt>now) return old;
     const intervalMinutes=Math.min(43200,Math.max(1,Number(old?.intervalMinutes)||(Number(old?.intervalHours)||0)*60||Number(candidate.intervalMinutes)||(Number(candidate.intervalHours)||0)*60||360));
-    const next={mission:candidate.mission,intervalMinutes,postedAt:now,nextAt:now+intervalMinutes*60000,completed:false};
+    const next={mission:candidate.mission,intervalMinutes,postedAt:now,nextAt:now+intervalMinutes*60000,completed:false,...(candidate.mission.parts?{done:{}}:{})};
     tx.update(ref,{divineMission:next}); return next;
   });
   campaignsAPI.claimDivineMission = async (campaignId, characterId, missionId, actionText) => runTransaction(db, async (tx) => {
@@ -441,6 +444,20 @@ async function initFirebaseBackend(){
     tx.update(cr,{divineMission:{...state,completed:true,completedAt:Date.now(),completedByCharacter:characterId,completedByName:ch.fullName||"semideus",reward}});
     tx.set(ev,{icon:mission.icon||"✨",text:eventText,createdAt:serverTimestamp()});
     return {reward,mission:mission.title};
+  });
+  campaignsAPI.claimJointPart = async (campaignId, characterId, missionId, part, text) => runTransaction(db, async (tx) => {
+    const cr=doc(db,"campaigns",campaignId), charRef=(id)=>doc(db,"campaigns",campaignId,"characters",id);
+    const cs=await tx.get(cr), hs=await tx.get(charRef(characterId));
+    if(!cs.exists()||!hs.exists()) throw new Error("MISSION_GONE");
+    const ch=hs.data(), uid=getCurrentUid();
+    if(!uid||(ch.creatorUid&&uid!==ch.creatorUid)) throw new Error("NOT_OWNER");
+    const plan=planJointPart(cs.data().divineMission,{missionId,part,characterId,character:ch,uid,text});
+    const partners=[]; for(const id of plan.partners) partners.push(await tx.get(charRef(id)));
+    tx.update(hs.ref,{drachmas:(Number(ch.drachmas)||0)+plan.pay});
+    partners.filter((p)=>p.exists()).forEach((p)=>tx.update(p.ref,{drachmas:(Number(p.data().drachmas)||0)+plan.bonus}));
+    tx.update(cr,{divineMission:plan.state});
+    jointEvents(plan,part,text,getCurrentHandle()||ch.creator||"jogador",escapeHtml).forEach((e)=>tx.set(doc(collection(db,"campaigns",campaignId,"events")),{...e,createdAt:serverTimestamp()}));
+    return {pay:plan.pay,bonus:plan.bonus};
   });
   // procura um usuário pelo @nome (coleção usernames, leitura pública)
   campaignsAPI.findUserByHandle = async (handle) => {
@@ -962,8 +979,22 @@ function initLocalBackend(){
   campaignsAPI.ensureHermesStock = async (cid, now, stock) => { const c = readCampaigns().find(x => x.id === cid); if (c?.hermesShop?.nextAt > now) return c.hermesShop; const ms = Math.min(43200, Math.max(1, Math.floor(+c?.hermesInterval) || 300)) * 60000; const next = { ...stock, nextAt: now + ms }; await campaignsAPI.patchCampaign(cid, { hermesShop: next }); return next; };
   campaignsAPI.buyHermesItem = async (cid, characterId, key, price) => { const c = readCampaigns().find(x => x.id === cid), shop = c?.hermesShop, offer = shop?.items?.find(x => x.key === key); if (!offer || offer.sold || offer.price !== price) throw new Error("SOLD_OUT"); const chars = readCharacters(cid), i = chars.findIndex(x => x.id === characterId); if (i < 0) throw new Error("SOLD_OUT"); const ch = chars[i]; if ((+ch.drachmas || 0) < price) throw new Error("NO_DRACHMAS"); const item = buildPercyItem(key); if (item.unique && (ch.items||[]).some(x=>x.key===key)) throw new Error("UNIQUE_ITEM"); chars[i] = {...ch, drachmas:(+ch.drachmas||0)-price, items:addPercyItem(ch.items||[],item)}; writeCharacters(cid,chars); notifyCharacters(cid); await campaignsAPI.patchCampaign(cid,{hermesShop:{...shop,items:shop.items.map(x=>x.key===key?{...x,sold:true,soldTo:characterId}:x)}}); return item.name; };
   campaignsAPI.sellHermesItem = async (cid, characterId, itemId, qty) => { const chars = readCharacters(cid), k = chars.findIndex(x => x.id === characterId); if (k < 0) throw new Error("ITEM_GONE"); const ch = chars[k], items = ch.items || [], i = items.findIndex(x => x.id === itemId); if (i < 0) throw new Error("ITEM_GONE"); const it = items[i], unit = sellValue(it); if (!unit) throw new Error("NOT_SELLABLE"); if (it.def?.equipped || it.equipped) throw new Error("EQUIPPED"); const have = Math.max(1, Number(it.quantity) || 1), n = Math.min(have, Math.max(1, Math.floor(+qty) || 1)), next = n >= have ? items.filter((_, j) => j !== i) : items.map((x, j) => j === i ? { ...x, quantity: have - n } : x), gain = unit * n; chars[k] = { ...ch, drachmas: (+ch.drachmas || 0) + gain, items: next }; writeCharacters(cid, chars); notifyCharacters(cid); return { name: it.name, gain, n }; };
-  campaignsAPI.ensureDivineMission = async (campaignId, now, candidate) => { const c=readCampaigns().find(x=>x.id===campaignId); if(!c) return null; const old=c.divineMission; if(old?.mission&&old.nextAt>now) return old; const intervalMinutes=Math.min(43200,Math.max(1,Number(old?.intervalMinutes)||(Number(old?.intervalHours)||0)*60||Number(candidate.intervalMinutes)||(Number(candidate.intervalHours)||0)*60||360)); const next={mission:candidate.mission,intervalMinutes,postedAt:now,nextAt:now+intervalMinutes*60000,completed:false}; await campaignsAPI.patchCampaign(campaignId,{divineMission:next}); return next; };
-  campaignsAPI.claimDivineMission = async (campaignId, characterId, missionId, actionText) => { const campaigns=readCampaigns(),ci=campaigns.findIndex(x=>x.id===campaignId), chars=readCharacters(campaignId),hi=chars.findIndex(x=>x.id===characterId); if(ci<0||hi<0) throw new Error("MISSION_GONE"); const state=campaigns[ci].divineMission,mission=state?.mission,tier=mission&&MISSION_TIERS[mission.tier],letters=(String(actionText||"").match(/\p{L}+/gu)||[]).length; if(!state||state.completed||!mission||mission.id!==missionId) throw new Error("MISSION_GONE"); if(!tier||letters<tier.minLetters) throw new Error("MISSION_TOO_SHORT"); const ch=chars[hi],uid=getCurrentUid(),handle=getCurrentHandle(); if((uid&&ch.creatorUid&&uid!==ch.creatorUid)||(!uid&&ch.creator&&handle&&ch.creator.toLowerCase()!==handle.toLowerCase())) throw new Error("NOT_OWNER"); const reward=tier.reward,who=escapeHtml(handle||ch.creator||"jogador"),charName=escapeHtml(ch.fullName||"semideus"),txt=`<b>${who}</b> concluiu a missão divina <b>${escapeHtml(mission.title)}</b> de ${escapeHtml(mission.godName)} (${tier.label}) com <b>${charName}</b> e recebeu <b>+${reward} dracmas</b>.<br><details><summary>missão, orientação e relato</summary><p><b>Missão:</b> ${escapeHtml(mission.task)}</p><p><b>Orientação:</b> ${escapeHtml(mission.guide)}</p><blockquote>${escapeHtml(String(actionText).slice(0,5000))}</blockquote></details>`; chars[hi]={...ch,drachmas:(Number(ch.drachmas)||0)+reward}; writeCharacters(campaignId,chars); notifyCharacters(campaignId); await campaignsAPI.patchCampaign(campaignId,{divineMission:{...state,completed:true,completedAt:Date.now(),completedByCharacter:characterId,completedByName:ch.fullName||"semideus",reward}}); await campaignsAPI.logEvent(campaignId,{icon:mission.icon||"✨",text:txt}); return {reward,mission:mission.title}; };  campaignsAPI.patchCampaign = async (campaignId, patch) => {
+  campaignsAPI.ensureDivineMission = async (campaignId, now, candidate) => { const c=readCampaigns().find(x=>x.id===campaignId); if(!c) return null; const old=c.divineMission; if(old?.mission&&old.nextAt>now) return old; const intervalMinutes=Math.min(43200,Math.max(1,Number(old?.intervalMinutes)||(Number(old?.intervalHours)||0)*60||Number(candidate.intervalMinutes)||(Number(candidate.intervalHours)||0)*60||360)); const next={mission:candidate.mission,intervalMinutes,postedAt:now,nextAt:now+intervalMinutes*60000,completed:false,...(candidate.mission.parts?{done:{}}:{})}; await campaignsAPI.patchCampaign(campaignId,{divineMission:next}); return next; };
+  campaignsAPI.claimDivineMission = async (campaignId, characterId, missionId, actionText) => { const campaigns=readCampaigns(),ci=campaigns.findIndex(x=>x.id===campaignId), chars=readCharacters(campaignId),hi=chars.findIndex(x=>x.id===characterId); if(ci<0||hi<0) throw new Error("MISSION_GONE"); const state=campaigns[ci].divineMission,mission=state?.mission,tier=mission&&MISSION_TIERS[mission.tier],letters=(String(actionText||"").match(/\p{L}+/gu)||[]).length; if(!state||state.completed||!mission||mission.id!==missionId) throw new Error("MISSION_GONE"); if(!tier||letters<tier.minLetters) throw new Error("MISSION_TOO_SHORT"); const ch=chars[hi],uid=getCurrentUid(),handle=getCurrentHandle(); if((uid&&ch.creatorUid&&uid!==ch.creatorUid)||(!uid&&ch.creator&&handle&&ch.creator.toLowerCase()!==handle.toLowerCase())) throw new Error("NOT_OWNER"); const reward=tier.reward,who=escapeHtml(handle||ch.creator||"jogador"),charName=escapeHtml(ch.fullName||"semideus"),txt=`<b>${who}</b> concluiu a missão divina <b>${escapeHtml(mission.title)}</b> de ${escapeHtml(mission.godName)} (${tier.label}) com <b>${charName}</b> e recebeu <b>+${reward} dracmas</b>.<br><details><summary>missão, orientação e relato</summary><p><b>Missão:</b> ${escapeHtml(mission.task)}</p><p><b>Orientação:</b> ${escapeHtml(mission.guide)}</p><blockquote>${escapeHtml(String(actionText).slice(0,5000))}</blockquote></details>`; chars[hi]={...ch,drachmas:(Number(ch.drachmas)||0)+reward}; writeCharacters(campaignId,chars); notifyCharacters(campaignId); await campaignsAPI.patchCampaign(campaignId,{divineMission:{...state,completed:true,completedAt:Date.now(),completedByCharacter:characterId,completedByName:ch.fullName||"semideus",reward}}); await campaignsAPI.logEvent(campaignId,{icon:mission.icon||"✨",text:txt}); return {reward,mission:mission.title}; };  campaignsAPI.claimJointPart = async (cid, characterId, missionId, part, text) => {
+    const c = readCampaigns().find(x => x.id === cid), chars = readCharacters(cid), ch = chars.find(x => x.id === characterId);
+    if (!c || !ch) throw new Error("MISSION_GONE");
+    const handle = getCurrentHandle(), uid = getCurrentUid() || handle || "local";
+    const plan = planJointPart(c.divineMission, { missionId, part, characterId, character: ch, uid, text });
+    writeCharacters(cid, chars.map(x => {
+      const add = x.id === characterId ? plan.pay : plan.partners.includes(x.id) ? plan.bonus : 0;
+      return add ? { ...x, drachmas: (Number(x.drachmas) || 0) + add } : x;
+    }));
+    notifyCharacters(cid);
+    await campaignsAPI.patchCampaign(cid, { divineMission: plan.state });
+    for (const e of jointEvents(plan, part, text, handle || ch.creator || "jogador", escapeHtml)) await campaignsAPI.logEvent(cid, e);
+    return { pay: plan.pay, bonus: plan.bonus };
+  };
+  campaignsAPI.patchCampaign = async (campaignId, patch) => {
     const list = readCampaigns();
     const idx = list.findIndex((c) => c.id === campaignId);
     if (idx === -1) return;
@@ -1752,9 +1783,11 @@ function renderHermesShop(){
   if(hermesTimer) clearInterval(hermesTimer); hermesTimer=setInterval(()=>{if(!currentCampaign?.hermesShop)return;const remain=Math.max(0,currentCampaign.hermesShop.nextAt-Date.now());if(!remain){renderHermesShop();return;}const h=String(Math.floor(remain/3600000)).padStart(2,'0'),m=String(Math.floor(remain%3600000/60000)).padStart(2,'0'),s=String(Math.floor(remain%60000/1000)).padStart(2,'0');const clock=hermesHost.querySelector('#hermesCountdown');if(clock)clock.textContent=`${h}:${m}:${s}`;},1000);
 }
 let divineMissionTimer=null;
+// Sorteio único: cada missão, individual ou em conjunto, tem a mesma chance de sair.
+const MISSION_POOL=[...Object.entries(DIVINE_MISSIONS).flatMap(([godId,list])=>list.map(pick=>({godId,...pick}))),...JOINT_MISSIONS];
 function nextDivineMissionCandidate(intervalMinutes=360){
-  const god=GODS[Math.floor(Math.random()*GODS.length)], list=DIVINE_MISSIONS[god.id], pick=list[Math.floor(Math.random()*list.length)];
-  return {intervalMinutes,mission:{id:`dm_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,godId:god.id,godName:god.n,icon:god.ico,tier:pick.tier,title:pick.title,task:pick.task,guide:pick.guide}};
+  const pick=MISSION_POOL[Math.floor(Math.random()*MISSION_POOL.length)], god=GODS.find(g=>g.id===pick.godId);
+  return {intervalMinutes,mission:{id:`dm_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,godId:god.id,godName:god.n,icon:god.ico,tier:pick.tier,title:pick.title,task:pick.task,...(pick.parts?{parts:pick.parts}:{guide:pick.guide})}};
 }
 function missionWordCount(value){return (String(value||"").match(/\p{L}+/gu)||[]).length;}
 function godColor(id){return GODS.find(g=>g.id===id)?.color||'#d9b365';}
@@ -1785,7 +1818,18 @@ function renderDivineMissions(){
   }
   const mission=state.mission,tier=MISSION_TIERS[mission.tier],left=Math.max(0,state.nextAt-Date.now()),hh=String(Math.floor(left/3600000)).padStart(2,'0'),mm=String(Math.floor(left%3600000/60000)).padStart(2,'0'),ss=String(Math.floor(left%60000/1000)).padStart(2,'0');
   const span=Math.max(1,state.nextAt-(state.postedAt||state.nextAt-intervalMinutes*60000)),pct=()=>Math.min(100,Math.max(0,(state.nextAt-Date.now())/span*100));
-  divineMissionHost.innerHTML=`${header}<div class="divine-board-content" ${minimized?'hidden':''}><article class="divine-mission ${mission.tier} motif-${GOD_MOTIF[mission.godId]||'spark'} ${state.completed?'is-done':''}" style="--god:${godColor(mission.godId)}"><span class="divine-sigil" aria-hidden="true">${mission.icon}</span><div class="divine-reward-seal"><b>+${tier.reward}</b><small>dracmas</small></div><p class="divine-god">${escapeHtml(mission.godName)} convoca os semideuses</p><h3>${escapeHtml(mission.title)}</h3><span class="divine-tier ${mission.tier}">${tier.label}</span><p class="divine-task">${escapeHtml(mission.task)}</p>${state.completed?`<p class="divine-completed">Realizada por <b>${escapeHtml(state.completedByName||'um semideus')}</b>. A recompensa já foi entregue.</p>`:`<button type="button" class="divine-open-mission" id="divineOpenMission">realizar missão</button>`}<footer class="divine-footer"><span>${state.completed?'próxima missão em':'renova em'}</span><b id="divineCountdown">${hh}:${mm}:${ss}</b><div class="divine-timebar"><i id="divineTimebar" style="width:${pct()}%"></i></div></footer></article></div>`;
+  const uid=getCurrentUid()||getCurrentHandle()||'local';
+  if(mission.parts){
+    divineMissionHost.innerHTML=`${header}<div class="divine-board-content" ${minimized?'hidden':''}>${jointCardHtml(state,{uid,color:godColor(mission.godId),esc:escapeHtml})}</div>`;
+    const campaignId=currentCampaign.id;
+    divineMissionHost.querySelectorAll('[data-joint-part]').forEach(b=>b.addEventListener('click',()=>openJointPart({
+      esc:escapeHtml,godColor,describeError,notice:showNotice,
+      ownCharacters:()=>lastCharacterList.filter(ch=>isMineForNotify(ch)),
+      claim:(...args)=>campaignsAPI.claimJointPart(campaignId,...args),
+    },mission,Number(b.dataset.jointPart))));
+    const clock=divineMissionHost.querySelector('#divineCountdown');
+    clock.textContent=`${hh}:${mm}:${ss}`;divineMissionHost.querySelector('#divineTimebar').style.width=`${pct()}%`;
+  } else divineMissionHost.innerHTML=`${header}<div class="divine-board-content" ${minimized?'hidden':''}><article class="divine-mission ${mission.tier} motif-${GOD_MOTIF[mission.godId]||'spark'} ${state.completed?'is-done':''}" style="--god:${godColor(mission.godId)}"><span class="divine-sigil" aria-hidden="true">${mission.icon}</span><div class="divine-reward-seal"><b>+${tier.reward}</b><small>dracmas</small></div><p class="divine-god">${escapeHtml(mission.godName)} convoca os semideuses</p><h3>${escapeHtml(mission.title)}</h3><span class="divine-tier ${mission.tier}">${tier.label}</span><p class="divine-task">${escapeHtml(mission.task)}</p>${state.completed?`<p class="divine-completed">Realizada por <b>${escapeHtml(state.completedByName||'um semideus')}</b>. A recompensa já foi entregue.</p>`:`<button type="button" class="divine-open-mission" id="divineOpenMission">realizar missão</button>`}<footer class="divine-footer"><span>${state.completed?'próxima missão em':'renova em'}</span><b id="divineCountdown">${hh}:${mm}:${ss}</b><div class="divine-timebar"><i id="divineTimebar" style="width:${pct()}%"></i></div></footer></article></div>`;
   bindHeader();
   divineMissionHost.querySelector('#divineOpenMission')?.addEventListener('click',()=>openDivineMissionModal(mission,tier));
   divineMissionTimer=setInterval(()=>{if(!currentCampaign?.divineMission)return;const remain=Math.max(0,currentCampaign.divineMission.nextAt-Date.now());if(!remain){renderDivineMissions();return;}const h=String(Math.floor(remain/3600000)).padStart(2,'0'),m=String(Math.floor(remain%3600000/60000)).padStart(2,'0'),s=String(Math.floor(remain%60000/1000)).padStart(2,'0'),clock=divineMissionHost.querySelector('#divineCountdown');if(clock)clock.textContent=`${h}:${m}:${s}`;const bar=divineMissionHost.querySelector('#divineTimebar');if(bar)bar.style.width=`${pct()}%`;},1000);

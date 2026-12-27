@@ -202,3 +202,14 @@
 .item-row.mag-taken{border-style:dashed;border-color:#b08d57;background-image:repeating-radial-gradient(circle at 100% 0,transparent 0 7px,#b08d5733 7px 8px)}
 .mag-seal{display:inline-block;padding:2px 8px;border:1px solid #b08d57;border-radius:3px;font-size:.75rem;transform:rotate(-2deg)}
 @media (prefers-reduced-motion:reduce){.hef-strike,.hef-cracks.deep,.item-row.welded::after{animation:none}.hef-strike{display:none}.hef .pz-act.cooling{animation-timing-function:steps(4)}}
+
+/* Missões em conjunto */
+.joint-pay{margin:14px 0 0;font-size:13px;line-height:1.7}
+.joint-pay b{color:#f0ce83}
+.joint-parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:16px 0 0;padding:0;list-style:none}
+.joint-part{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid color-mix(in srgb,var(--god) 45%,transparent);border-radius:8px;text-align:left}
+.joint-part p{margin:0;flex:1;font-size:13px;line-height:1.55;color:#eee8dc}
+.joint-part span{font-size:12px;color:#b9ad94}
+.joint-part.is-done{background:rgba(54,101,54,.18);border-color:rgba(114,171,109,.55)}
+.joint-part.is-done span{color:#c5d9bd}
+.joint-part .divine-open-mission{margin:0;max-width:none}
