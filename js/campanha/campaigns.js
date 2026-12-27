@@ -29,6 +29,7 @@ import { initScene, renderScene, sceneVisual, sceneFilterMatches, sceneBadge, op
 import { healCardHtml, showResultOverlay } from "../ui/result-card.js";
 import { initCombat, renderCombat, decorateCombat, resetCombatTab, useSlot } from "./combat.js";
 import { initPercy, isPercy, isHunger, combatOn, percySections, percyPersonality, percyDrachmas, percyEffects, percyFxSummary, spendActionFx, checkActionAllowed, EN, itemMeta, itemActions, attrBadge, attrBonusOf, narratorControls as percyControls, bindCard as bindPercyCard, onHits as percyOnHits, drainSig as percyDrainSig, percyDecoys, percyGhosts, mountCharBlock, mountItemFields, takenGifts as percyTakenGifts, godOf } from "../percy/percy.js";
+import { filterAndSort, sortDistrictGroups } from "./char-filters.js";
 
 // ------------------------------------------------------------
 // categorias de item de inventário
@@ -87,6 +88,12 @@ const sanityPickNone = document.getElementById("sanityPickNone");
 const characterGrid = document.getElementById("characterGrid");
 const characterEmpty = document.getElementById("characterEmpty");
 const characterSearch = document.getElementById("characterSearch");
+const charSort = document.getElementById("charSort");
+const charMine = document.getElementById("charMine");
+const charInjured = document.getElementById("charInjured");
+const charDistrict = document.getElementById("charDistrict");
+const charCount = document.getElementById("charCount");
+const charClear = document.getElementById("charClear");
 const eventList = document.getElementById("eventList");
 const eventLogEmpty = document.getElementById("eventLogEmpty");
 const eventCount = document.getElementById("eventCount");
@@ -2222,7 +2229,7 @@ function openCampaign(campaign){
 
   if (unsubscribeCharacters) unsubscribeCharacters();
   characterGrid.innerHTML = "";
-  characterSearch.value = "";
+  resetCharacterFilters();
   lastCharacterList = [];
   expandedCharacterIds.clear();
   previousCharacterStates = new Map();
@@ -2830,23 +2837,71 @@ transferSubmit.addEventListener("click", async () => {
 // ------------------------------------------------------------
 let lastCharacterList = [];
 
+const charFilters = { mine: false, injured: false, district: null };
+
+// mesma conta de % que a ficha mostra
+function damagePct(character){
+  const max = maxDamageOf(character);
+  return Math.floor((clampDamage(character.damage || 0, max) / max) * 100);
+}
+
+function resetCharacterFilters(){
+  characterSearch.value = "";
+  Object.assign(charFilters, { mine: false, injured: false, district: null });
+}
+
+function renderDistrictOptions(hunger){
+  charDistrict.hidden = !hunger;
+  if (!hunger) { charFilters.district = null; return; }
+  const count = (n) => lastCharacterList.filter((c) => (Number(c.district) || 0) === n).length;
+  const nums = [...Array.from({ length: 12 }, (_, i) => i + 1), 0];
+  const html = `<option value="">todos os distritos</option>` + nums
+    .map((n) => `<option value="${n}">${n ? `distrito ${n}` : "sem distrito"} (${count(n)})</option>`).join("");
+  // só reescreve quando muda, para não fechar a lista aberta a cada atualização em tempo real
+  if (charDistrict.dataset.html !== html) { charDistrict.innerHTML = html; charDistrict.dataset.html = html; }
+  charDistrict.value = charFilters.district === null ? "" : String(charFilters.district);
+}
+
 function applyCharacterFilter(){
-  const term = characterSearch.value.trim().toLowerCase();
+  const hunger = !!(currentCampaign && isHunger(currentCampaign));
+  renderDistrictOptions(hunger);
+  const term = characterSearch.value.trim();
   const byScene = currentCampaign && isPercy(currentCampaign)
     ? lastCharacterList.filter((c) => sceneFilterMatches(currentCampaign, c.id))
     : lastCharacterList;
-  const filtered = term
-    ? byScene.filter((c) => (c.fullName || "").toLowerCase().includes(term))
-    : byScene;
+  const filtered = filterAndSort(byScene, {
+    term, ...charFilters, sort: charSort.value, isMine: isMineForNotify, pct: damagePct
+  });
 
-  characterEmpty.textContent = term
-    ? "nenhum personagem encontrado com esse nome."
+  const active = !!(term || charFilters.mine || charFilters.injured || charFilters.district !== null);
+  charMine.setAttribute("aria-pressed", charFilters.mine);
+  charInjured.setAttribute("aria-pressed", charFilters.injured);
+  charClear.hidden = !active;
+  charCount.textContent = active ? `${filtered.length} de ${byScene.length}` : "";
+
+  characterEmpty.textContent = active && byScene.length
+    ? "nenhuma ficha com esses filtros. toque em limpar para ver todas."
     : (byScene.length !== lastCharacterList.length ? "nenhuma ficha nesta cena." : "nenhum personagem criado nessa campanha ainda.");
 
   renderCharacters(filtered);
 }
 
 characterSearch.addEventListener("input", applyCharacterFilter);
+charSort.addEventListener("change", applyCharacterFilter);
+charMine.addEventListener("click", () => { charFilters.mine = !charFilters.mine; applyCharacterFilter(); });
+charInjured.addEventListener("click", () => { charFilters.injured = !charFilters.injured; applyCharacterFilter(); });
+charDistrict.addEventListener("change", () => {
+  charFilters.district = charDistrict.value === "" ? null : Number(charDistrict.value);
+  applyCharacterFilter();
+});
+charClear.addEventListener("click", () => { resetCharacterFilters(); applyCharacterFilter(); });
+
+// no computador as abas da campanha também ficam presas no topo: a busca encosta logo abaixo delas
+const campTabs = document.getElementById("cbTabs");
+new ResizeObserver(() => {
+  const h = getComputedStyle(campTabs).position === "sticky" ? campTabs.offsetHeight : 0;
+  document.getElementById("charToolbar").style.setProperty("--tabs-h", `${h}px`);
+}).observe(campTabs);
 
 function renderCharacters(list){
   queueMicrotask(renderCombat);
@@ -2867,7 +2922,7 @@ function renderCharacters(list){
 
   if (isHunger(currentCampaign)) {
     // fichas separadas por distrito (no máximo 3 tributos em cada)
-    HE.groupByDistrict(list).forEach(([n, arr]) => {
+    sortDistrictGroups(HE.groupByDistrict(list), { sort: charSort.value, isMine: isMineForNotify, pct: damagePct }).forEach(([n, arr]) => {
       const total = HE.districtCount(lastCharacterList, n);
       const sec = document.createElement("section");
       sec.className = "hg-district-group";
@@ -2993,6 +3048,7 @@ function renderCharacterCard(character){
     card.classList.add("has-dist");
   }
   card.dataset.charId = character.id;
+  card.classList.toggle("is-mine", isCharCreator);
   if (hgOn) card.dataset.bodystate = dead ? "morto" : bodySt.key;
   const pGod = percyOn ? godOf(character) : null;
   if (pGod) card.style.setProperty("--god", pGod.color);
@@ -3034,6 +3090,7 @@ function renderCharacterCard(character){
           ${(percyOn && !dead && fxSum.n) ? `<span class="state-pill secondary state-fx ${fxSum.bad ? "bad" : ""}" title="efeitos ativos">${icon("activity")} <span class="pill-text">${fxSum.n} ${fxSum.n === 1 ? "efeito" : "efeitos"}</span></span>` : ""}
           ${disadv && !dead ? `<span class="state-pill secondary state-disadv" title="testes com desvantagem até se curar">${icon("alert")} <span class="pill-text">desvantagem</span></span>` : ""}
           ${percyOn && !dead ? sceneBadge(currentCampaign, character.id, isCampaignCreator) : ""}
+          ${isCharCreator ? `<span class="mine-pill">sua</span>` : ""}
           <span class="character-gender">${escapeHtml(character.gender || "não informado")}</span>
         </div>
         ${hgOn ? hungerQuickRow({ character, damage, status, sanity, sanityOn, insane, hunger, thirst, bleedNow, disadv, dead }) : ""}

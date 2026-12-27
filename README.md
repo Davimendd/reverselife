@@ -39,6 +39,16 @@ Site de apoio a mesas de RPG de terror: campanhas com fichas de personagem, inve
 - `pwa.js` — registra o service worker
 - `icons/` — ícones do app em vários tamanhos (gerados no mesmo estilo visual do dado do site)
 
+## Ordenar e filtrar fichas
+
+A busca e os filtros ficam presos no topo da lista de personagens. As suas fichas aparecem sempre primeiro, em qualquer ordem.
+
+- Ordem: padrão, nome (A–Z), mais feridos ou menos feridos.
+- Filtros: minhas fichas, feridos (25% de dano ou mais, sem contar mortos) e distrito (só com Jogos Vorazes ativo).
+- No Jogos Vorazes o seu distrito vem primeiro.
+
+A lógica fica em `js/campanha/char-filters.js`.
+
 ## Notificações
 
 Um ícone de sino (🔔/🔕) no topo da página liga ou desliga notificações do navegador para quem estiver com uma campanha aberta. Quando ativadas, a pessoa é avisada automaticamente quando:

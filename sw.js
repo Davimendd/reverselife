@@ -11,7 +11,7 @@
 // a buscarem os arquivos atualizados em vez de usar o cache antigo.
 // ============================================================
 
-const CACHE_NAME = "reverse-life-v122";
+const CACHE_NAME = "reverse-life-v123";
 const FONT_CACHE = "reverse-life-fonts";      // fontes do Google: ficam guardadas para o app abrir bonito offline
 
 const APP_SHELL = [
@@ -53,6 +53,8 @@ const APP_SHELL = [
   "./css/percy-screens.css",
   "./js/ui/target-picker.js",
   "./js/campanha/combat.js",
+  "./js/campanha/char-filters.js",
+  "./css/char-toolbar.css",
   "./js/champ/champ.js",
   "./js/champ/champ-medals.js",
   "./js/champ/champ-honors.js",

@@ -246,7 +246,7 @@ export function decorateCombat(card, ch){
 }
 
 // Trava geral: na vez das ameaças o jogador só navega.
-const FREE = "#cbTabs,#backToCampaigns,.modal-close,[data-sheet-tab],[data-ctl-tab],[data-rules-toggle],#characterSearch,#eventMoreBtn,[class*='event-filter'],summary,#champPane *,[class*='dialog']";
+const FREE = "#cbTabs,#backToCampaigns,.modal-close,[data-sheet-tab],[data-ctl-tab],[data-rules-toggle],#charToolbar *,#eventMoreBtn,[class*='event-filter'],summary,#champPane *,[class*='dialog']";
 function guard(e){
   if (!ctx?.campaign() || !threats() || ctx.isNarrator()) return;
   const el = e.target.closest?.("button,input,select,textarea,label,[role=button]");
