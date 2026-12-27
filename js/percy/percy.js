@@ -448,9 +448,12 @@ export function percyPersonality(character){
 }
 
 // ---------- dracmas de ouro: saldo no cabeçalho + bolsa acima das abas ----------
-const COIN = `<svg class="dr-coin" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#d4af37"/><circle cx="16" cy="16" r="12" fill="none" stroke="#6b5310" stroke-width="1.4" stroke-dasharray="1.2 2.4"/><path d="M16 8.5 23 22H9Z" fill="none" stroke="#4a3808" stroke-width="2.4" stroke-linejoin="round"/></svg>`;
+// moeda cunhada: aro serrilhado, coroa de louros e o delta. Só cores chapadas (ids de gradiente repetidos quebram em SVG oculto)
+const LEAVES = [35, 60, 85, 110, 135].flatMap((a) => [a, -a]).map((a) => `<ellipse cx="32" cy="51" rx="4.6" ry="1.9" transform="rotate(${a} 32 32) rotate(${a > 0 ? 28 : -28} 32 51)"/>`).join("");
+const COIN = `<svg class="dr-coin" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#8a6a14"/><circle cx="32" cy="32" r="29" fill="none" stroke="#f3da85" stroke-width="3" stroke-dasharray="2 2.04"/><circle cx="32" cy="32" r="26" fill="#d4af37"/><path d="M10 27A23 23 0 0 1 45 13" fill="none" stroke="#fbeeb4" stroke-width="3" stroke-linecap="round"/><path d="M54 37A23 23 0 0 1 19 51" fill="none" stroke="#9a7a1c" stroke-width="3" stroke-linecap="round"/><g fill="#6b5010">${LEAVES}</g><path d="M32 19 43.5 40h-23Z" fill="none" stroke="#4a3808" stroke-width="4" stroke-linejoin="round"/></svg>`;
 const fmtDr = (n) => Number(n || 0).toLocaleString("pt-BR");
 const drSeen = new Map();   // ficha → { n, delta, at } para mostrar o ganho/gasto recente
+const drDraft = new Map();  // ficha → { to, amt } digitado, para um re-render não apagar
 const drOpen = new Map();   // ficha → formulário aberto na bolsa ("send" | "set"), sobrevive ao re-render
 
 function drChange(character){
@@ -476,22 +479,30 @@ export function percyPurse(character){
   const others = canWrite(character) ? ctx.characters().filter((c) => c.id !== character.id) : [];
   const narrator = ctx.isNarrator();
   const open = drOpen.get(character.id);
-  const tab = (id, label) => `<button type="button" class="btn-mini dr-toggle${open === id ? " on" : ""}" data-dr-toggle="${id}" aria-expanded="${open === id}">${label}</button>`;
+  const tab = (id, label) => `<button type="button" class="dr-btn dr-toggle${open === id ? " on" : ""}" data-dr-toggle="${id}" aria-expanded="${open === id}">${label}</button>`;
+  const draft = drDraft.get(character.id) || {};
+  const amt = draft.amt || "";
+  const off = n > 0 ? "" : "disabled";
   return `<section class="dr-purse${d ? " changed" : ""}" aria-label="bolsa de dracmas">
     <div class="dr-main">
       ${COIN}
-      <div class="dr-total"><b>${fmtDr(n)}</b><span>dracmas de ouro</span></div>
-      ${deltaHtml(d)}
+      <div class="dr-total"><b>${fmtDr(n)}</b><span>dracmas de ouro ${deltaHtml(d)}</span></div>
       <div class="dr-actions">${others.length ? tab("send", "Enviar") : ""}${narrator ? tab("set", "Ajustar") : ""}</div>
     </div>
     ${others.length ? `<div class="dr-form" data-dr-form="send" ${open === "send" ? "" : "hidden"}>
-      <select class="modal-select" data-drachma-to aria-label="enviar para">${others.map((c) => `<option value="${esc(c.id)}">${esc(c.fullName)}</option>`).join("")}</select>
-      <input type="number" class="damage-input" min="1" max="${n}" step="1" inputmode="numeric" placeholder="qtd." aria-label="quantidade" data-drachma-amt ${n > 0 ? "" : "disabled"}>
-      <button type="button" class="btn-mini dr-go" data-drachma-send ${n > 0 ? "" : "disabled"}>Enviar dracmas</button>
+      <label class="dr-field">Para<select class="modal-select" data-drachma-to>${others.map((c) => `<option value="${esc(c.id)}" ${c.id === draft.to ? "selected" : ""}>${esc(c.fullName)}</option>`).join("")}</select></label>
+      <div class="dr-qty">
+        <button type="button" class="dr-btn" data-dr-step="-1" aria-label="uma a menos" ${off}>−</button>
+        <input type="number" class="dr-input" min="1" max="${n}" step="1" inputmode="numeric" placeholder="0" aria-label="quantidade" value="${esc(String(amt))}" data-drachma-amt ${off}>
+        <button type="button" class="dr-btn" data-dr-step="1" aria-label="uma a mais" ${off}>+</button>
+      </div>
+      <div class="dr-chips">${[10, 50, 100].map((v) => `<button type="button" class="dr-btn" data-dr-quick="${v}" ${n >= v ? "" : "disabled"}>${v}</button>`).join("")}<button type="button" class="dr-btn" data-dr-quick="${n}" ${off}>Tudo</button></div>
+      <p class="dr-left" data-dr-left aria-live="polite"></p>
+      <button type="button" class="dr-btn dr-go" data-drachma-send ${off}>Enviar dracmas</button>
     </div>` : ""}
     ${narrator ? `<div class="dr-form" data-dr-form="set" ${open === "set" ? "" : "hidden"}>
-      <label class="dr-set-label">novo saldo <input type="number" class="damage-input" min="0" data-drachma-input value="${n}"></label>
-      <button type="button" class="btn-mini dr-go" data-drachma-set>Definir saldo</button>
+      <label class="dr-field">Novo saldo<input type="number" class="dr-input" min="0" inputmode="numeric" data-drachma-input value="${n}"></label>
+      <button type="button" class="dr-btn dr-go" data-drachma-set>Definir saldo</button>
     </div>` : ""}
   </section>`;
 }
@@ -672,6 +683,22 @@ export function bindCard(card, character){
     card.querySelectorAll("[data-dr-toggle]").forEach((x) => { const on = x.dataset.drToggle === next; x.classList.toggle("on", on); x.setAttribute("aria-expanded", String(on)); });
     card.querySelectorAll("[data-dr-form]").forEach((f) => { f.hidden = f.dataset.drForm !== next; });
   }));
+  const qty = card.querySelector("[data-drachma-amt]");
+  if (qty) {
+    const to = card.querySelector("[data-drachma-to]"), left = card.querySelector("[data-dr-left]"), have = character.drachmas || 0;
+    const sync = () => {
+      const v = parseInt(qty.value, 10);
+      drDraft.set(character.id, { to: to.value, amt: qty.value });
+      left.textContent = !(v > 0) ? "Escolha a quantidade." : v > have ? `Você só tem ${fmtDr(have)}.` : `Vão sobrar ${fmtDr(have - v)} na bolsa.`;
+      left.classList.toggle("bad", v > have);
+    };
+    const put = (v) => { qty.value = Math.max(0, Math.min(have, v)) || ""; sync(); };
+    qty.addEventListener("input", sync);
+    to.addEventListener("change", sync);
+    card.querySelectorAll("[data-dr-step]").forEach((b) => b.addEventListener("click", () => put((parseInt(qty.value, 10) || 0) + Number(b.dataset.drStep))));
+    card.querySelectorAll("[data-dr-quick]").forEach((b) => b.addEventListener("click", () => put(Number(b.dataset.drQuick))));
+    sync();
+  }
   const send = card.querySelector("[data-drachma-send]");
   if (send) send.addEventListener("click", async () => {
     const toSel = card.querySelector("[data-drachma-to]"), amtEl = card.querySelector("[data-drachma-amt]");
@@ -687,6 +714,7 @@ export function bindCard(card, character){
       await ctx.api.transferDrachmas(ctx.campaign().id, character.id, target.id, amt);
       ctx.log("🪙", `<b>${esc(character.fullName)}</b> enviou <b>${amt}</b> dracma${amt > 1 ? "s" : ""} de ouro para <b>${esc(target.fullName)}</b>.`);
       amtEl.value = "";
+      drDraft.delete(character.id);
     } catch (e) {
       console.error(e);
       showAlert(e && e.message === "NO_DRACHMAS" ? "Dracmas insuficientes para enviar." : ctx.describeError(e, "não foi possível enviar as dracmas."));

@@ -7,21 +7,35 @@
 .dr-badge-txt b{ font:600 20px var(--font-title); color:#f3da85; font-variant-numeric:tabular-nums; }
 .dr-badge-txt small{ font-size:10px; color:#b9a46a; }
 
-.dr-purse{ margin:0 0 10px; border:1px solid rgba(212,175,55,.5); background:radial-gradient(ellipse at 0 50%,rgba(212,175,55,.2),transparent 60%),#100d06; }
-.dr-main{ position:relative; display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:10px 12px; }
-.dr-main .dr-coin{ width:42px; height:42px; }
-.dr-total{ display:flex; align-items:baseline; flex-wrap:wrap; column-gap:8px; }
-.dr-total b{ font:600 32px/1 var(--font-title); color:#f3da85; font-variant-numeric:tabular-nums; }
-.dr-total span{ font-size:12px; color:#b9a46a; }
-.dr-actions{ display:flex; gap:6px; margin-left:auto; }
-.dr-purse .btn-mini{ border-color:rgba(212,175,55,.55); color:#f3da85; }
-.dr-purse .dr-toggle.on, .dr-purse .dr-go{ background:#d4af37; border-color:#d4af37; color:#1a1200; }
-.dr-purse .btn-mini:disabled{ opacity:.4; }
-.dr-form{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; border-top:1px solid rgba(212,175,55,.25); }
+.dr-purse{ margin:0 0 12px; border:1px solid #8a6a14; outline:1px solid rgba(212,175,55,.3); outline-offset:3px;
+  background:radial-gradient(ellipse at 12% 0,rgba(243,218,133,.24),transparent 55%),linear-gradient(160deg,#1c1608,#0b0904); }
+/* friso de meandro grego no topo */
+.dr-purse::before{ content:""; display:block; height:8px; opacity:.55;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M0 7H6V1H14V5H10V3M14 7H16' fill='none' stroke='%23d4af37' stroke-width='1.4'/%3E%3C/svg%3E") repeat-x; }
+.dr-main{ display:flex; align-items:center; gap:14px; padding:10px 14px 14px; }
+.dr-main .dr-coin{ width:68px; height:68px; }
+.dr-total{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.dr-total b{ font:700 44px/1 var(--font-title); font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+  background:linear-gradient(180deg,#fff3c4 15%,#e6c455 55%,#a8821f); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.dr-total span{ font-size:12px; color:#c4ae70; }
+.dr-actions{ display:flex; flex-direction:column; gap:6px; }
+
+.dr-btn{ min-height:36px; min-width:40px; padding:0 14px; cursor:pointer; font:600 13px var(--font-read); color:#f3da85; background:rgba(212,175,55,.08); border:1px solid rgba(212,175,55,.5); }
+.dr-btn:hover:not(:disabled){ background:rgba(212,175,55,.22); }
+.dr-btn:disabled{ opacity:.35; cursor:default; }
+.dr-toggle.on, .dr-go, .dr-go:hover:not(:disabled){ color:#1a1200; border-color:#f3da85; background:linear-gradient(180deg,#f0d477,#c9a22e); }
+
+.dr-form{ display:flex; flex-direction:column; gap:10px; padding:12px 14px 14px; border-top:1px solid rgba(212,175,55,.28); }
 .dr-form[hidden]{ display:none; }
-.dr-form .modal-select{ flex:1 1 150px; min-width:0; width:auto; margin:0; }
-.dr-form .damage-input{ width:92px; }
-.dr-set-label{ display:flex; align-items:center; gap:8px; font-size:12px; color:#b9a46a; }
+.dr-field{ display:flex; flex-direction:column; gap:4px; font-size:12px; color:#c4ae70; }
+.dr-field .modal-select{ width:100%; margin:0; }
+.dr-input{ width:100%; min-width:0; min-height:44px; box-sizing:border-box; text-align:center; font:600 24px var(--font-title); color:#f3da85; background:#050402; border:1px solid rgba(212,175,55,.45); appearance:textfield; -moz-appearance:textfield; }
+.dr-input::-webkit-inner-spin-button{ -webkit-appearance:none; }
+.dr-qty{ display:grid; grid-template-columns:48px minmax(0,1fr) 48px; gap:6px; }
+.dr-qty .dr-btn{ font-size:22px; }
+.dr-chips{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+.dr-left{ margin:0; font-size:12px; color:#c4ae70; text-align:center; }
+.dr-left.bad{ color:var(--red-bright); }
 
 .dr-delta{ font:600 14px var(--font-title); }
 .dr-delta.up{ color:var(--ok); }
@@ -32,6 +46,9 @@
 @media (prefers-reduced-motion:reduce){ .dr-coin{ animation:none !important; } }
 
 @media (max-width:600px){
+  .dr-main{ gap:10px; padding:10px; }
+  .dr-main .dr-coin{ width:52px; height:52px; }
+  .dr-total b{ font-size:36px; }
   .dr-badge{ flex-direction:column; gap:2px; padding:6px 8px; border-radius:14px; }
   .dr-badge .dr-coin{ width:22px; height:22px; }
   .dr-badge-txt{ align-items:center; }
