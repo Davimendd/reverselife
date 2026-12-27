@@ -21,7 +21,7 @@ import { initArena, setArenaData, resetArenaData, renderArena, refreshMap } from
 import { renderCounter, fallenTributeFx, popDamages } from "../hunger/hunger-fx.js";
 import * as HE from "../hunger/hunger-engine.js";
 import { DISTRICT_BY_N } from "../hunger/hunger-data.js";
-import { specialIcon, lookOf } from "../percy/upgrades.js";
+import { specialIcon, lookOf, upgradeText } from "../percy/upgrades.js";
 import { sellValue, itemEffects, percyPresetOptions, percyItemInfo, buildPercyItem, addPercyItem, PERCY_BY_KEY, PERCY_CATALOG, TIER_LABEL } from "../percy/percy-items.js";
 import { DIVINE_MISSIONS, MISSION_TIERS } from "../percy/divine-missions.js";
 import { deathScreen } from "../percy/percy-screens.js";
@@ -3285,7 +3285,7 @@ function renderCharacterCard(character){
                 ${(hungerThirstOn && canTransferItems && !item.key && (item.category === "alimento" || item.category === "bebida"))
                   ? `<button class="btn-mini" data-action="item-consume" data-item-id="${item.id}">consumir</button>`
                   : ""}
-                ${(percyOn && item.upgrade && canTransferItems) ? `<button class="btn-mini pz-use" data-pitem-upgrade="${item.id}">💠 consumir</button>` : ""}`;
+                ${(percyOn && item.upgrade && canTransferItems) ? `<button class="btn-mini pz-use" data-pitem-upgrade="${item.id}">Consumir e subir de nível</button>` : ""}`;
             const manage = `${canManageItems ? `<button class="btn-mini" data-action="item-dec" data-item-id="${item.id}" title="tirar 1">−</button>` : ""}
                 ${canManageItems ? `<button class="btn-mini" data-action="item-inc" data-item-id="${item.id}" title="adicionar 1">+</button>` : ""}
                 ${canTransferItems ? `<button class="btn-mini" data-action="item-transfer" data-item-id="${item.id}" title="enviar para outra ficha">↗</button>` : ""}
@@ -3294,7 +3294,7 @@ function renderCharacterCard(character){
             <article class="item-row cat-${catCls}${item.upgrade ? " is-special" : ""}"${item.upgrade ? ` style="--c:${lookOf(item.upgrade)[0]}"` : ""} data-item-id="${item.id}">
               <header class="item-head">
                 <span class="item-icon">${item.upgrade ? specialIcon(item.upgrade) : categoryIcon(item.category)}</span>
-                <span class="item-name">${escapeHtml(item.name)}</span>
+                <span class="item-name">${escapeHtml(item.name)}${item.upgrade ? `<small>Especial: ${escapeHtml(upgradeText(item.upgrade))}</small>` : ""}</span>
                 <span class="item-qty" title="quantidade">×${item.quantity}</span>
               </header>
               ${tags ? `<div class="item-tags">${tags}</div>` : ""}

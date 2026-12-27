@@ -441,3 +441,39 @@
 @keyframes upOut{to{transform:translateY(-100%)}}
 @keyframes upIn{to{transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){.up-veil.play,.up-show *{animation:none!important}.up-charge,.up-flash,.up-ring,.up-in,.up-out,.up-num span:first-child{display:none}.up-reveal{opacity:1}.up-num span+span{transform:none}}
+
+/* card do inventário: o medalhão tem coluna própria, sem cobrir o nome */
+.item-row.is-special{padding:14px 12px;border-radius:14px}
+.item-row.is-special .item-head{gap:14px;align-items:center}
+.item-row.is-special .item-icon{width:58px;height:58px;display:grid;place-items:center}
+.item-row.is-special .up-gem{width:58px;height:58px}
+.item-row.is-special .item-name{font:700 16px/1.25 var(--font-title);text-shadow:0 0 12px color-mix(in srgb,var(--c) 70%,transparent)}
+.item-row.is-special .item-name small{display:block;margin-top:4px;font:600 12px/1.35 system-ui,sans-serif;color:#f4eefc;text-shadow:none}
+.item-row.is-special .item-qty{padding:2px 8px;border:1px solid var(--c);border-radius:99px}
+.item-row.is-special .item-desc{font-style:italic;opacity:.75}
+.item-row.is-special [data-pitem-upgrade]{flex:1 0 100%;min-height:40px;font-weight:700;color:#fff;border:1px solid var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,#120a1c),color-mix(in srgb,var(--c) 20%,#120a1c))}
+/* janela de confirmação e escolha */
+.up-box{width:min(420px,100%);max-height:calc(100dvh - 40px);overflow-y:auto;border:2px solid var(--c);border-radius:18px;padding:22px 18px;background:radial-gradient(120% 45% at 50% 0,color-mix(in srgb,var(--c) 35%,transparent),transparent),#120a1c}
+.up-head h3{margin:10px 0 4px;font:700 21px var(--font-title);color:var(--c)}
+.up-list{border:0;padding:0;margin:14px 0;text-align:left}
+.up-list legend{margin-bottom:8px;font-weight:700}
+.up-opt{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:12px;border:1px solid #ffffff2b;border-radius:12px;cursor:pointer}
+.up-opt input{accent-color:var(--c);flex:none}
+.up-opt span{flex:1;min-width:0}
+.up-opt small{display:block;opacity:.7}
+.up-opt em{font-style:normal;font-weight:700;color:var(--c);text-align:right}
+.up-opt:has(:checked){border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);box-shadow:0 0 14px color-mix(in srgb,var(--c) 45%,transparent)}
+.up-next{margin:14px 0}
+.up-next b{font-size:20px;color:var(--c)}
+.up-btns button{flex:1;min-height:44px;border-radius:10px;border:1px solid #ffffff40;background:none;color:#fff;font-weight:700;cursor:pointer}
+.up-btns .up-go{border-color:var(--c);background:color-mix(in srgb,var(--c) 50%,#120a1c);box-shadow:0 0 16px color-mix(in srgb,var(--c) 45%,transparent)}
+/* selo de nível */
+.up-level{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;margin:10px 0;padding:12px;border:1px solid #c58cff55;border-radius:14px;background:linear-gradient(100deg,#2a1442,#10081a);color:#f4eefc;font-weight:400;text-align:left}
+.up-level.on{border-color:#ffd25e;box-shadow:0 0 16px #ffd25e40}
+.up-hex{display:grid;place-items:center;flex:none;width:64px;height:72px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#e6ccff,#7c3fc4)}
+.up-level.on .up-hex{background:linear-gradient(160deg,#fff1b8,#c98a1c)}
+.up-hex b{display:grid;place-items:center;width:56px;height:63px;clip-path:inherit;background:#160d22;font:700 30px var(--font-title)}
+.up-level strong{font:700 18px var(--font-title)}
+.up-level small{display:block;opacity:.7}
+.up-level ul{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 0;padding:0;list-style:none}
+.up-level li{padding:2px 9px;border-radius:99px;background:#ffffff17;font-size:12px}

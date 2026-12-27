@@ -13,7 +13,7 @@ import { GODS, GOD_BY_ID, godEntries, giftKey } from "./olympus-data.js";
 import { atenaRoost } from "./atena.js";
 import { SUMMON_TEMPLATES } from "../campanha/bestiary-data.js";
 import * as EN from "./percy-engine.js";
-import { openUpgrade, boostAct, canBoost, applyUpgrade as EU } from "./upgrades.js";
+import { openUpgrade, boostAct, canBoost, applyUpgrade as EU, levelBadge } from "./upgrades.js";
 import { migrateNarrativeItems, kitRepair, KIT_KEY, kitUsable, findKit, repairable, kitRepairRoll, spendKitCharge, refundKitCharge, applyRepair } from "./percy-items.js";
 import { resultCardHtml, repairCardHtml, fxChip } from "../ui/result-card.js";
 import { icon } from "../ui/icons.js";
@@ -448,7 +448,7 @@ export function percyPersonality(character){
 }
 
 // dracmas de ouro: vão na aba Resumo da ficha
-export function percyDrachmas(character){ return `<span class="up-level">Nível ${character.upgrades?.level || 0}</span>` + drachmasHtml(character); }
+export function percyDrachmas(character){ return levelBadge(character) + drachmasHtml(character); }
 
 function drachmaSendHtml(character, n){
   if (!canWrite(character)) return "";

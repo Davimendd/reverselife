@@ -65,25 +65,30 @@ export function openUpgrade({ character, itemId, powers, save }){
   const it = (character.items || []).find((i) => i.id === itemId);
   if (!it || document.querySelector(".up-veil")) return;
   const kind = it.upgrade.kind, needs = kind === "weapon" || kind === "power";
+  const lv = (n) => `nível ${n} → ${n + 1}`;
   const options = kind === "weapon"
-    ? (character.items || []).filter((i) => i.atk && /d\d/i.test(i.atk.dmg)).map((i) => [i.id, `${i.name} (nv ${i.upLvl || 0}: ${i.atk.dmg} → ${addDie(i.atk.dmg)})`])
-    : kind === "power" ? powers.map((p) => [p.id, `${p.n} (nv ${(character.upgrades?.powers || {})[p.id] || 0})`]) : [];
+    ? (character.items || []).filter((i) => i.atk && /d\d/i.test(i.atk.dmg)).map((i) => ({ v: i.id, n: i.name, l: lv(i.upLvl || 0), x: `${i.atk.dmg} → ${addDie(i.atk.dmg)}` }))
+    : kind === "power" ? powers.map((p) => { const n = (character.upgrades?.powers || {})[p.id] || 0; return { v: p.id, n: p.n, l: lv(n), x: p.acts.some((a) => /d\d/i.test(a.dmg || a.heal || a.healS || "")) ? "+1 dado" : "efeito reforçado" }; }) : [];
   const empty = needs && !options.length;
   const veil = document.createElement("div");
   veil.className = "up-veil";
   veil.style.setProperty("--c", lookOf(it.upgrade)[0]);
-  veil.innerHTML = `<div class="up-box" role="dialog" aria-modal="true" aria-label="${h(it.name)}">${specialIcon(it.upgrade)}<h3>${h(it.name)}</h3><p>${h(upgradeText(it.upgrade))}</p>
-    ${empty ? `<p>Esta ficha não tem ${kind === "weapon" ? "arma" : "poder"} que possa melhorar.</p>` : needs ? `<select aria-label="O que melhorar">${options.map(([v, l]) => `<option value="${h(v)}">${h(l)}</option>`).join("")}</select>` : ""}
-    <div class="up-btns"><button type="button" class="btn-mini" data-no>cancelar</button>${empty ? "" : `<button type="button" class="btn-mini" data-yes>consumir</button>`}</div></div>`;
+  const what = kind === "weapon" ? "Escolha a arma" : "Escolha o poder";
+  const list = options.map((o, i) => `<label class="up-opt"><input type="radio" name="up-target" value="${h(o.v)}" data-name="${h(o.n)}" ${i ? "" : "checked"}><span><b>${h(o.n)}</b><small>${o.l}</small></span><em>${h(o.x)}</em></label>`).join("");
+  veil.innerHTML = `<div class="up-box" role="dialog" aria-modal="true" aria-label="${h(it.name)}">
+    <div class="up-head">${specialIcon(it.upgrade)}<h3>${h(it.name)}</h3><p>${h(upgradeText(it.upgrade))}</p></div>
+    ${empty ? `<p>Esta ficha não tem ${kind === "weapon" ? "arma" : "poder"} que possa melhorar.</p>` : needs ? `<fieldset class="up-list"><legend>${what}</legend>${list}</fieldset>` : ""}
+    <p class="up-next">Nível da ficha <b>${character.upgrades?.level || 0}</b> → <b>${(character.upgrades?.level || 0) + 1}</b><br><small>O item é gasto e a melhoria é permanente.</small></p>
+    <div class="up-btns"><button type="button" data-no>Cancelar</button>${empty ? "" : `<button type="button" class="up-go" data-yes>Consumir item</button>`}</div></div>`;
   document.body.appendChild(veil);
   veil.querySelector("[data-no]").onclick = () => veil.remove();
   const yes = veil.querySelector("[data-yes]");
   if (yes) yes.onclick = async () => {
     yes.disabled = true;
-    const select = veil.querySelector("select");
-    const label = select ? select.selectedOptions[0].textContent.replace(/ \(nv.*$/, "") : "";
+    const pick = veil.querySelector('input[name="up-target"]:checked');
+    const label = pick ? pick.dataset.name : "";
     try {
-      const done = await save(select ? select.value : null, label);
+      const done = await save(pick ? pick.value : null, label);
       if (!done) { veil.remove(); return; }
       veil.classList.add("play");
       // 1) o medalhão carrega  2) explode  3) o nível vira e o bônus aparece
@@ -112,4 +117,16 @@ export const lookOf = (u) => LOOK[u.kind === "attr" ? u.attr : u.kind] || LOOK.p
 export function specialIcon(u){
   const [c, d] = lookOf(u);
   return `<span class="up-gem" style="--c:${c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span>`;
+}
+
+// selo de nível da ficha, com o resumo do que já foi ganho
+export function levelBadge(ch){
+  const u = ch.upgrades || {}, lv = u.level || 0;
+  const got = Object.entries(u.attrs || {}).map(([k, n]) => `+${n} ${ATR[k]}`);
+  if (u.hp) got.push(`+${u.hp} de vida`);
+  const pw = Object.values(u.powers || {}).reduce((a, b) => a + b, 0);
+  const wp = (ch.items || []).reduce((a, i) => a + (i.upLvl || 0), 0);
+  if (wp) got.push(`Armas +${wp}`);
+  if (pw) got.push(`Poderes +${pw}`);
+  return `<div class="up-level${lv ? " on" : ""}"><span class="up-hex"><b>${lv}</b></span><div><strong>Nível ${lv}</strong>${got.length ? `<ul>${got.map((g) => `<li>${g}</li>`).join("")}</ul>` : "<small>Consuma um item especial para subir de nível.</small>"}</div></div>`;
 }
