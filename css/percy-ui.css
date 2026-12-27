@@ -393,13 +393,24 @@
 .up-gem svg{width:52%;height:52%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px var(--c))}
 .hermes-card.tier-4,.item-row.is-special{border:2px solid var(--c);background:radial-gradient(120% 70% at 50% 0,color-mix(in srgb,var(--c) 28%,transparent),transparent 70%),#120a1c;box-shadow:0 0 18px color-mix(in srgb,var(--c) 40%,transparent);animation:none}
 .hermes-card.tier-4{position:relative;text-align:center}
-.hermes-card.tier-4 .hermes-card-top{justify-content:center}
-.hermes-card.tier-4 .hermes-icon{width:96px;height:96px;margin:6px auto;background:none;border:0;box-shadow:none}
-.hermes-card.tier-4 .up-gem{width:96px;height:96px;animation:upFloat 3.2s ease-in-out infinite}
-.hermes-card.tier-4 h3{color:var(--c)}
-.hermes-card.tier-4 .hermes-effects{list-style:none;padding:0}
+.hermes-card.tier-4 .hermes-card-top{justify-content:center;flex-wrap:wrap;gap:6px 12px}
+/* o losango girado ultrapassa a caixa do ícone: as margens reservam esse espaço */
+.hermes-card.tier-4 .hermes-icon{width:72px;height:72px;margin:20px auto 22px;background:none;border:0;box-shadow:none}
+.hermes-card.tier-4 .up-gem{width:72px;height:72px;animation:upFloat 3.2s ease-in-out infinite}
+.hermes-card.tier-4 h3{color:var(--c);margin-bottom:6px}
+.hermes-card.tier-4 .hermes-effects{margin:6px 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:8px;background:color-mix(in srgb,var(--c) 10%,transparent);text-align:center;font-size:12px;line-height:1.45}
+.hermes-card.tier-4 .hermes-effects li+li{margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--c) 25%,transparent);font-size:11px;color:#c9bfd6}
+.hermes-card.tier-4 p{margin:8px 0 14px;font-style:italic}
+.hermes-card .hermes-sale.is-super{padding:3px 8px;border-radius:99px;background:#a4d3a0;color:#10240f;font-weight:700}
+@media(max-width:640px){
+  .hermes-card.tier-4 .hermes-icon,.hermes-card.tier-4 .up-gem{width:58px;height:58px}
+  .hermes-card.tier-4 .hermes-icon{margin:16px auto 18px}
+  .hermes-card.tier-4 .hermes-effects{padding:8px 6px;font-size:10px}
+  .hermes-card.tier-4 .hermes-effects li+li{font-size:9px}
+  .hermes-card .hermes-sale.is-super{padding:3px 6px}
+}
 .hermes-card.tier-4::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.14) 50%,transparent 58%) 200% 0/250% 100%;animation:upShine 4.5s linear infinite}
-.hermes-card.tier-4.is-sold{animation:none;box-shadow:none;background:none}
+.hermes-card.tier-4.is-sold{animation:none;box-shadow:none;background:none;border:1px dashed color-mix(in srgb,var(--c) 45%,transparent)}
 .hermes-card.tier-4.is-sold::before{display:none}
 .item-row.is-special .item-name{color:var(--c);font-weight:700}
 .item-row.is-special .item-icon{background:none;border:0}
