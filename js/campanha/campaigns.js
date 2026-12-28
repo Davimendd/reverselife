@@ -470,13 +470,19 @@ async function initFirebaseBackend(){
 
   // ---- sistema Percy Jackson: leitura-e-escrita atômica da ficha + fila de ataques (hits) ----
   const collOf = (kind) => (kind === "monster" ? "monsters" : "characters");
+  // compara ignorando a ordem das chaves (o Firestore não preserva a ordem dos mapas)
+  const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys)
+    : v && v.constructor === Object ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
+  const sameValue = (a, b) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));
   campaignsAPI.mutateCharacter = async (campaignId, characterId, fn, kind) => {
     const ref = doc(db, "campaigns", campaignId, collOf(kind), characterId);
     return runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists()) return null;
-      const patch = fn(snap.data());
-      if (patch) tx.update(ref, patch);
+      const data = snap.data();
+      const patch = fn(data);
+      // trava de segurança: não gasta gravação se o patch não muda nada
+      if (patch && Object.keys(patch).some((k) => !sameValue(patch[k], data[k]))) tx.update(ref, patch);
       return patch || null;
     });
   };

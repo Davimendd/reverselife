@@ -366,7 +366,10 @@ export function itemEffects(it){
 // ───────────── itens narrativos que ganharam função ─────────────
 // Fichas com cópias antigas desses itens recebem a função nova (ou a versão atualizada), mantendo quantidade, id e cargas restantes.
 const NARRATIVE_KEYS = ["corda_seda", "colar_contas", "ferramentas_hefesto", "pergaminho_mapa"];
-const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// compara ignorando a ordem das chaves: o Firestore devolve os mapas em outra ordem
+const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys)
+  : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
+const sameJson = (a, b) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));
 export function migrateNarrativeItems(items){
   let changed = false;
   const out = (items || []).map((it) => {
