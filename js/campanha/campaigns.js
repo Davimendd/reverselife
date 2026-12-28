@@ -217,9 +217,8 @@ const campaignsAPI = {
   claimAutoDrop: null,
   bulkPatchCharacters: null,
   applyBleeding: null,
-  // lista viva (cartões): presença online + contagem de fichas/jogadores
+  // lista viva (cartões): contagem de fichas/jogadores
   listenLive: null,
-  heartbeat: null,
   syncStats: null,
   // editar / excluir
   updateCampaignInfo: null,
@@ -628,36 +627,13 @@ async function initFirebaseBackend(){
     });
   };
 
-  // ---- lista viva dos cartões: presença (quem está online) + contagem de fichas/jogadores ----
-  // presence/{uid}: um documento por usuário, só ele escreve. campaignStats/{campaignId}: contagem mantida por quem abre a campanha.
-  campaignsAPI.listenLive = (callback) => {
-    let presence = [];
-    let stats = {};
-    const emit = () => callback({ presence, stats });
-    const offP = onSnapshot(collection(db, "presence"), (snap) => {
-      presence = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
-      emit();
-    }, (err) => console.warn("Presença indisponível (publique as regras novas do README):", err && err.code));
-    const offS = onSnapshot(collection(db, "campaignStats"), (snap) => {
-      stats = {};
-      snap.docs.forEach((d) => { stats[d.id] = d.data(); });
-      emit();
-    }, (err) => console.warn("Estatísticas indisponíveis (publique as regras novas do README):", err && err.code));
-    return () => { offP(); offS(); };
-  };
-
-  // campaignId = campanha aberta agora (ou null ao voltar pra lista / sair da aba)
-  let lastPresenceCampaign = null;
-  campaignsAPI.heartbeat = async (campaignId) => {
-    const uid = getCurrentUid();
-    if (!uid) return;
-    const now = Date.now();
-    const data = { uid, handle: getCurrentHandle() || "", campaignId: campaignId || null, lastSeen: now };
-    if (campaignId) { data.lastCampaignId = campaignId; data.lastCampaignAt = now; }
-    else if (lastPresenceCampaign) { data.lastCampaignId = lastPresenceCampaign; data.lastCampaignAt = now; }
-    lastPresenceCampaign = campaignId || lastPresenceCampaign;
-    await setDoc(doc(db, "presence", uid), data, { merge: true });
-  };
+  // ---- lista viva dos cartões: contagem de fichas/jogadores ----
+  // campaignStats/{campaignId}: contagem mantida por quem abre a campanha.
+  campaignsAPI.listenLive = (callback) => onSnapshot(collection(db, "campaignStats"), (snap) => {
+    const stats = {};
+    snap.docs.forEach((d) => { stats[d.id] = d.data(); });
+    callback({ stats });
+  }, (err) => console.warn("Estatísticas indisponíveis (publique as regras novas do README):", err && err.code));
 
   // mantém campaignStats em dia a partir da lista de fichas (idempotente: se nada mudou, não escreve)
   const lastStatsSig = new Map();
@@ -1100,12 +1076,9 @@ function initLocalBackend(){
     return true;
   };
 
-  // ---- lista viva (local): presença por localStorage, contagem calculada direto das fichas ----
-  const PRESENCE_KEY = "rl_local_presence";
-  const readPresence = () => { try { return JSON.parse(localStorage.getItem(PRESENCE_KEY) || "{}"); } catch { return {}; } };
+  // ---- lista viva (local): contagem calculada direto das fichas ----
   let liveListeners = [];
   function emitLive(){
-    const pres = Object.values(readPresence());
     const stats = {};
     readCampaigns().forEach((c) => {
       const chars = readCharacters(c.id);
@@ -1113,27 +1086,14 @@ function initLocalBackend(){
       chars.forEach((ch) => { const k = ch.creatorUid || `h:${(ch.creator || "?").toLowerCase()}`; players[k] = (players[k] || 0) + 1; });
       stats[c.id] = { chars: chars.length, players };
     });
-    liveListeners.forEach((cb) => cb({ presence: pres, stats }));
+    liveListeners.forEach((cb) => cb({ stats }));
   }
   campaignsAPI.listenLive = (callback) => {
     liveListeners.push(callback);
     emitLive();
-    const onStorage = (ev) => { if (!ev.key || ev.key === PRESENCE_KEY || ev.key.startsWith("rl_local_characters_") || ev.key === CAMPAIGNS_KEY) emitLive(); };
+    const onStorage = (ev) => { if (!ev.key || ev.key.startsWith("rl_local_characters_") || ev.key === CAMPAIGNS_KEY) emitLive(); };
     window.addEventListener("storage", onStorage);
     return () => { liveListeners = liveListeners.filter((cb) => cb !== callback); window.removeEventListener("storage", onStorage); };
-  };
-  let lastLocalPresenceCampaign = null;
-  campaignsAPI.heartbeat = async (campaignId) => {
-    const uid = getCurrentUid() || getCurrentHandle() || "local";
-    const now = Date.now();
-    const all = readPresence();
-    const cur = { uid, handle: getCurrentHandle() || "", campaignId: campaignId || null, lastSeen: now, ...(all[uid] ? { lastCampaignId: all[uid].lastCampaignId, lastCampaignAt: all[uid].lastCampaignAt } : {}) };
-    if (campaignId) { cur.lastCampaignId = campaignId; cur.lastCampaignAt = now; }
-    else if (lastLocalPresenceCampaign) { cur.lastCampaignId = lastLocalPresenceCampaign; cur.lastCampaignAt = now; }
-    lastLocalPresenceCampaign = campaignId || lastLocalPresenceCampaign;
-    all[uid] = cur;
-    localStorage.setItem(PRESENCE_KEY, JSON.stringify(all));
-    emitLive();
   };
   campaignsAPI.syncStats = async () => {};
 
@@ -1524,11 +1484,9 @@ function showNotice(text){
 }
 
 // ------------------------------------------------------------
-// cartões da lista: sistema, jogadores/fichas, atividade e quem está online
+// cartões da lista: sistema e jogadores/fichas
 // ------------------------------------------------------------
-const ONLINE_WINDOW_MS = 420000;        // heartbeat a cada 3 min → "online" por até 7 min sem sinal
-const HEARTBEAT_MS = 180000;
-let liveData = { presence: [], stats: {} };
+let liveData = { stats: {} };
 let lastCampaignList = [];
 const cardRefs = new Map();             // campaignId -> elemento do cartão
 
@@ -1539,37 +1497,10 @@ function systemOf(campaign){
   return { key: "d6", label: "D6" };
 }
 
-function campaignCreatedMs(campaign){
-  const c = campaign.createdAt;
-  if (!c) return 0;
-  if (typeof c.toMillis === "function") return c.toMillis();
-  return Number(c) || 0;
-}
-
-function relTime(ms){
-  const diff = Math.max(0, Date.now() - ms);
-  const min = Math.floor(diff / 60000);
-  if (min < 1) return "menos de 1 min";
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `${h} h`;
-  const d = Math.floor(h / 24);
-  return `${d} ${d === 1 ? "dia" : "dias"}`;
-}
-
-// presença + estatísticas de uma campanha, já calculadas pro cartão
+// estatísticas de uma campanha, já calculadas pro cartão
 function liveInfo(campaign){
-  const now = Date.now();
-  const online = liveData.presence.filter((p) => p.campaignId === campaign.id && p.lastSeen && now - p.lastSeen < ONLINE_WINDOW_MS);
-  let lastMs = 0;
-  liveData.presence.forEach((p) => {
-    if (p.campaignId === campaign.id && p.lastSeen) lastMs = Math.max(lastMs, p.lastSeen);
-    else if (p.lastCampaignId === campaign.id && p.lastCampaignAt) lastMs = Math.max(lastMs, p.lastCampaignAt);
-  });
   const st = liveData.stats[campaign.id];
   return {
-    online,
-    lastMs,
     chars: st ? st.chars : null,
     players: st && st.players ? Object.keys(st.players).length : null
   };
@@ -1577,22 +1508,8 @@ function liveInfo(campaign){
 
 function updateCardLive(card, campaign){
   const info = liveInfo(campaign);
-  const dot = card.querySelector(".live-dot");
-  const onlineEl = card.querySelector("[data-live-online]");
-  const actEl = card.querySelector("[data-live-activity]");
   const nPlayers = card.querySelector("[data-live-players]");
   const nChars = card.querySelector("[data-live-chars]");
-
-  const isOn = info.online.length > 0;
-  dot.classList.toggle("on", isOn);
-  onlineEl.textContent = isOn ? `${info.online.length} online` : "ninguém online";
-  onlineEl.classList.toggle("on", isOn);
-  card.title = isOn ? `online agora: ${info.online.map((p) => p.handle || "?").join(", ")}` : "";
-
-  if (isOn) actEl.textContent = "ativa agora";
-  else if (info.lastMs) actEl.textContent = `última atividade há ${relTime(info.lastMs)}`;
-  else if (campaignCreatedMs(campaign)) actEl.textContent = `criada há ${relTime(campaignCreatedMs(campaign))}`;
-  else actEl.textContent = "sem atividade registrada";
 
   nPlayers.textContent = info.players === null ? "–" : info.players;
   nChars.textContent = info.chars === null ? "–" : info.chars;
@@ -1613,7 +1530,6 @@ function renderCampaignCard(campaign){
         : `<div class="campaign-card-img campaign-card-noimg">📖</div>`
       }
       <span class="sys-badge sys-${sys.key}">${sys.label}</span>
-      <span class="live-dot" aria-hidden="true"></span>
     </div>
     <div class="campaign-card-body">
       <span class="campaign-card-name">${escapeHtml(campaign.name)}</span>
@@ -1621,9 +1537,7 @@ function renderCampaignCard(campaign){
       <div class="campaign-card-stats">
         <span><b data-live-players>–</b> jogadores</span>
         <span><b data-live-chars>–</b> fichas</span>
-        <span class="live-online" data-live-online>ninguém online</span>
       </div>
-      <span class="campaign-card-activity" data-live-activity></span>
       <span class="campaign-card-meta">narrador: ${escapeHtml(campaign.creator)}</span>
     </div>
   `;
@@ -1690,33 +1604,6 @@ function stopLive(){
   if (unsubscribeLive) { unsubscribeLive(); unsubscribeLive = null; }
 }
 startLive();
-setInterval(() => { if (!campaignListView.hidden) refreshAllCardsLive(); }, 30000);   // atualiza "há X min"
-
-// "estou nesta campanha": avisa o servidor a cada 45 s enquanto a aba está visível
-let presenceTimer = null;
-let lastBeatAt = 0;
-function beatPresence(){
-  if (!campaignsAPI.heartbeat) return;
-  const away = document.visibilityState === "hidden";
-  const target = (!away && currentCampaign) ? currentCampaign.id : null;
-  if (target) lastBeatAt = Date.now();
-  campaignsAPI.heartbeat(target).catch(() => {});
-}
-function startPresence(){
-  stopPresence(false);
-  beatPresence();
-  presenceTimer = setInterval(() => { if (document.visibilityState !== "hidden") beatPresence(); }, HEARTBEAT_MS);
-}
-function stopPresence(sendOffline = true){
-  if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
-  if (sendOffline && campaignsAPI.heartbeat) campaignsAPI.heartbeat(null).catch(() => {});
-}
-// voltar pra aba só manda sinal se o último já venceu (alternar de janela não gera gravações)
-document.addEventListener("visibilitychange", () => {
-  if (currentCampaign && document.visibilityState !== "hidden" && Date.now() - lastBeatAt >= HEARTBEAT_MS) beatPresence();
-});
-window.addEventListener("pagehide", () => { if (currentCampaign) stopPresence(true); });
-
 let hermesTimer = null;
 function drawHermesStock(){
   const pool = PERCY_CATALOG.filter(x => x.price > 0), used = new Set(), items = [];
@@ -2325,7 +2212,6 @@ function openCampaign(campaign){
   renderScene(sceneHost, campaign); renderHermesShop(); renderDivineMissions();
   refreshSanityTestBtn(campaign);
   startBleedTimer();
-  startPresence();
   campaignListView.hidden = true;
   campaignDetailView.hidden = false;
   stopLive();
@@ -2411,7 +2297,6 @@ function openCampaign(campaign){
 }
 
 function leaveCampaignView(){
-  stopPresence(true);
   stopImpostor();
   if (unsubscribeCharacters) { unsubscribeCharacters(); unsubscribeCharacters = null; }
   if (unsubscribeEvents) { unsubscribeEvents(); unsubscribeEvents = null; }
