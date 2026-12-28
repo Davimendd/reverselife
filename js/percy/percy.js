@@ -235,7 +235,12 @@ export function fxChips(character, writable, now, opts = {}){
     if (f.vuln > 1) bits.push(`<em title="o dano que chega ao corpo é multiplicado">💔 dano ×${String(f.vuln).replace(".", ",")}</em>`);
     if (f.burn) bits.push(`<em title="dano do próximo tique (cresce a cada ${f.burn.every}s)">🔥 próximo -${EN.burnNext(f)}</em>`);
     if (f.burn && f.tried) bits.push(`<em title="só dá para tentar uma vez">já tentou apagar</em>`);
-    return `<span class="pz-fxchip ${f.bad ? "bad" : "good"}${f.look ? ` afro afro-${esc(f.look)}` : ""}" title="${esc(f.src || "")}">
+    const atn = !f.bad && /^(Análise Absoluta|Arsenal da Deusa|Coruja de Atena|Campo de Batalha Perfeito|Égide de Atena|Elmo da Coruja)$/.test(f.src || "");
+    if (f.vs?.ids?.length) {
+      const names = allTargets().filter((c) => f.vs.ids.includes(c.id)).map((c) => esc(c.fullName));
+      if (names.length) bits.push(`<em class="atn-marks">🎯 contra ${names.join(", ")}</em>`);
+    }
+    return `<span class="pz-fxchip ${atn ? "atn " : ""}${f.bad ? "bad" : "good"}${f.look ? ` afro afro-${esc(f.look)}` : ""}" title="${esc(f.src || "")}">
       <span class="pz-fxl">${esc(f.l)}</span>${bits.join("")}
       ${writable && f.burn && !f.tried ? `<button class="btn-mini" data-fx-douse="${f.id}" title="uma única tentativa: teste de Agilidade (Normal, 10+) para apagar o fogo">🧯 apagar</button>` : ""}
       ${writable && f.acts != null ? `<button class="btn-mini" data-fx-act="${f.id}" title="gastar 1 ação">-1</button>` : ""}
@@ -810,7 +815,7 @@ export async function openAction(character, kind, entryId, actId){
   const now = Date.now();
   const insane = !!ctx.campaign().sanityEnabled && isInsane(character);
   const bonus = act.t ? (insane ? 0 : EN.effAttr(character, act.t, now)) + (act.tb || 0) + (act.dmg || act.melee || act.ranged ? EN.fxMod(character, "ataque", now) : 0) : 0;
-  const autoDodge = isPercy(ctx.campaign()) && !!act.foe;
+  const autoDodge = isPercy(ctx.campaign()) && !!act.foe && !act.mark;
   const attackAttr = (act.rs && act.rs.vs === "c" && act.rs.ca) || act.t || act.attr || (act.ranged ? "agilidade" : act.melee ? "forca" : "intelecto");
   const attackBonus = (insane ? 0 : EN.effAttr(character, attackAttr, now)) + (act.tb || 0) + EN.fxMod(character, "ataque", now);
   const defenseAttr = act.def || (act.rs && act.rs.a) || "agilidade";
@@ -900,6 +905,7 @@ export async function openAction(character, kind, entryId, actId){
     const selfOnly = act.healS && !act.heal && !act.ally;
     const allies = selfOnly ? [fresh(character)] : ids("ally").map((id) => chars.find((c) => c.id === id)).filter(Boolean);
     if (act.needFx && foes.some((f) => !EN.liveFx(fresh(f), Date.now()).some((x) => String(x.l).startsWith(act.needFx)))) { errEl.textContent = "o alvo precisa estar marcado pelo Selo do Trovão."; return; }
+    if (act.mark && !act.ally && !foes.length) { errEl.textContent = "escolha pelo menos um inimigo para marcar."; return; }
     if (autoDodge && !foes.length) { errEl.textContent = "escolha pelo menos um alvo para resolver a defesa automática."; return; }
     if (act.dmg && !foes.length) { errEl.textContent = "escolha pelo menos um alvo para o ataque."; return; }
     if ((act.heal || act.healS) && !allies.length) { errEl.textContent = "escolha quem vai receber a cura."; return; }
@@ -1192,6 +1198,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     const header = `<b>${target.isMonster ? `${esc(target.ico || "👹")} ` : ""}${esc(target.fullName)}</b>`;
     let status = "";
     let delivered_ = null;
+    const guard = EN.liveFx(fresh(target), now).filter((f) => f.retaliate);
     const defenseLog = t.resist && t.resist.opposed
       ? `🛡️ ${header} rolou 1d20 (${t.resist.die}) + ${attrLabel(t.resist.attr)} (${t.resist.bonus}) = ${t.resist.total} contra ataque ${t.resist.need}: <b>${t.hit ? "atingido" : "esquivou"}</b>.`
       : "";
@@ -1206,7 +1213,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     } else if (defenseLog) logs.push(defenseLog);
     rows.push(`<div class="pz-line">${header}: ${bits.join(" · ") || "sem efeito"}${status}</div>`);
     // Égide Tempestuosa: quem acerta corpo a corpo leva o rebote
-    const shield = packet.dmg > 0 && target.id !== character.id && EN.liveFx(target, now).find((f) => f.retaliate && (act.melee ? !f.reflect : (f.reflect && packet.magic)));
+    const shield = packet.dmg > 0 && target.id !== character.id && guard.find((f) => (act.melee ? !f.reflect : (f.reflect && packet.magic)));
     if (shield) {
       const zap = EN.rollDice(shield.retaliate, Math.random).total;
       const back = await deliver(fresh(character), { dmg: zap, heal: 0, stopBleed: false, fx: [], used: [], magic: true, dt: shield.rdt || "elétrico", src: shield.src, bleed: 0, pierce: false }, target, { n: shield.src }, { l: "rebate" });
@@ -1278,9 +1285,10 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     // efeitos com "ações" que esta ação usa são gastos antes de entrarem os efeitos novos (os novos não são gastos na mesma ação)
     spendRes = EN.spendFx(data, spendUsage, t0);
     let kept = foes.length && (act.dmg || act.ap) ? spendRes.fx.filter((f) => !f.breakOnAttack) : spendRes.fx;
+    if (!plan.failed && plan.usedFx.length) kept = kept.filter((f) => !plan.usedFx.includes(f.id));
     if (act.needGroup) kept = kept.filter((f) => f.group !== act.needGroup);   // a face é estilhaçada
     const fx = EN.stackFx(kept, plan.failed ? [] : selfFx);
-    if ((selfFx.length && !plan.failed) || spendRes.spent.length || kept.length !== spendRes.fx.length) patch.fx = fx;
+    if ((selfFx.length && !plan.failed) || plan.usedFx.length || spendRes.spent.length || kept.length !== spendRes.fx.length) patch.fx = fx;
     if (cost) {
       const max = maxDamageOf(data), nd = (data.damage || 0) + cost;
       if (nd >= max) { patch.damage = Math.max(0, max - 1); patch.fx = (patch.fx || fx).concat([EN.makeFx({ l: "Inconsciente (custo do poder)", blockAction: true, bad: 1 }, entry.n, t0)]); selfMsg = ` — ficou <b>inconsciente</b> pelo custo`; }

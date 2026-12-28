@@ -21,16 +21,18 @@ function state(ch){
   const blockers = EN.actionBlockers(ch);
   const lost = t.lost || (!t.atk && !t.items && blockers.length > 0);
   const used = t.atk + t.items;
+  const max = 2 + (EN.liveFx(ch).some((f) => f.extra) ? 1 : 0);
   const s = { atk: t.atk, items: t.items, lost, why: blockers.map((f) => f.l).join("; "), dead: ctx.isDead(ch) };
-  s.canAtk = !s.dead && !lost && !blockers.length && !t.atk && used < 2;
-  s.canItem = !s.dead && !lost && !blockers.length && used < 2;
+  s.canAtk = !s.dead && !lost && !blockers.length && !t.atk && used < max;
+  s.canItem = !s.dead && !lost && !blockers.length && used < max;
+  s.max = max;
   s.tag = s.dead ? ["off", "caído"] : lost ? ["lock", "ação bloqueada"] : (!s.canAtk && !s.canItem) ? ["done", "ações esgotadas"]
     : !used ? ["wait", "ainda não agiu"] : t.atk ? ["part", "atacou · resta 1 item"] : ["part", "usou item · falta atacar ou outro item"];
   return s;
 }
 
 // Só é ataque o que mira ou causa algo em inimigos; reforço e cura gastam uma ação de item.
-export const isHostile = (act, foes) => !!(act.foe || act.dmg || act.melee || act.ranged || act.rs || act.summon || foes?.length);
+export const isHostile = (act, foes) => !(act.mark && act.ally) && !!(act.foe || act.dmg || act.melee || act.ranged || act.rs || act.summon || foes?.length);
 export function costBadge(entry){
   if (!on()) return "";
   const n = (entry.acts || []).filter((a) => isHostile(a)).length;
@@ -109,7 +111,7 @@ function card({ ch, s, out: o }, narr, t){
   const name = String(ch.fullName || "?");
   const max = ctx.maxHp(ch), hurt = Math.min(100, Math.round(((ch.damage || 0) / max) * 100));
   const frozen = t && !s.dead && !s.lost;
-  const items = s.atk ? [s.items >= 1] : [s.items >= 1, s.items >= 2];
+  const items = Array.from({ length: Math.max(s.items, s.max - (s.atk ? 1 : 0)) }, (_, i) => s.items > i);
   return `<article class="cb-card ${o ? "off" : frozen ? "frozen" : s.tag[0]}">
     <div class="cb-face">${ch.photoUrl ? `<img src="${esc(ch.photoUrl)}" alt="">` : esc(name[0])}</div>
     <div class="cb-info"><strong>${esc(name)}</strong>

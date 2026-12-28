@@ -4,8 +4,8 @@ const owlSvg = `<svg viewBox="0 0 80 88" aria-hidden="true"><path class="wing l"
 export function atenaRoost(character, owl){
   let info = `<b>O poleiro está vazio</b><small>Use “Chamar a coruja” para liberar as utilidades.</small>`;
   if (owl) {
-    const max = owl.hpMax || 45, hp = Math.max(0, max - (owl.damage || 0)), min = Math.max(1, Math.ceil((owl.summon.expiresAt - Date.now()) / 60000));
-    info = `<b>Coruja em campo</b><div class="owl-hp" role="meter" aria-label="vida da coruja" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}"><i style="width:${hp / max * 100}%"></i></div><small>${hp}/${max} de vida, ${owl.actsLeft ?? 5} ataques, ${min} min</small>`;
+    const max = owl.hpMax || 45, hp = Math.max(0, max - (owl.damage || 0)), min = Math.max(1, Math.ceil((owl.summon.expiresAt - Date.now()) / 60000)), left = owl.actsLeft ?? 5;
+    info = `<b>Coruja em campo</b><div class="owl-hp" role="meter" aria-label="vida da coruja" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}"><i style="width:${hp / max * 100}%"></i></div><small>${hp}/${max} de vida, some em ${min} min</small><div class="owl-acts" role="img" aria-label="${left} de 5 ataques restantes">${Array.from({ length: 5 }, (_, i) => `<i class="${i < left ? "" : "spent"}"></i>`).join("")}</div>`;
   }
   return `<section class="sheet-section pz-section"><div class="owl-roost ${owl ? "awake" : ""}">${owlSvg}<div>${info}</div></div></section>`;
 }

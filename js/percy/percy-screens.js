@@ -92,7 +92,7 @@ export function deathScreen(c){
 
 export function furyScreen(c, f){
   const g = GOD_BY_ID[c.percy?.god], fallen = String(f.id).replace("fury-", "");
-  const gains = [...Object.entries(f.m || {}).map(([k, v]) => `+${v} ${k === "forca" ? "Força" : k[0].toUpperCase() + k.slice(1)}`),
+  const gains = [...Object.entries(f.m || {}).map(([k, v]) => `+${v} ${k === "forca" ? "Força" : k === "defesa" ? "na defesa" : k[0].toUpperCase() + k.slice(1)}`),
     f.dmgBonus && `+${f.dmgBonus.all} de dano`, f.dr && `Redução de ${f.dr}`, f.dbl && "Próximo poder em dobro", f.freeUlt && "Ultimate sem custo", f.borrowGod && "Legado do mentor"].filter(Boolean);
   queue.push({ kind: "fury", sigil: g?.ico || "⚡", color: g?.color || "#ff4a2e", label: f.l, button: "Lutar",
     sound(){ tone(70, 0, 2.2, "sawtooth", .22, 30); [.4, .95].forEach((t) => tone(55, t, .45, "triangle", .3, 35)); tone(110, 1.5, 2, "sawtooth", .12, 440); },

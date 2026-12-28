@@ -79,7 +79,7 @@ export function usageOf(act){
   return { attrs, attack: !!(act && act.t && (act.dmg || act.melee || act.ranged)) };
 }
 
-const spendKeys = (f) => [...new Set([...Object.keys(f.m || {}).filter((k) => f.m[k]), ...(f.adv || []), ...(f.dis || [])])].filter((k) => k !== "defesa");
+const spendKeys = (f) => [...new Set([...Object.keys(f.m || {}).filter((k) => f.m[k]), ...(f.adv || []), ...(f.dis || []), ...(f.vs ? ["ataque"] : [])])].filter((k) => k !== "defesa");
 const autoSpendable = (f) => f.acts != null && !f.dodge && !f.tag && !(f.sched && f.sched.length);
 
 // Compatibilidade: fichas com o efeito já ativo antes deste campo existir.
@@ -150,6 +150,9 @@ export function makeFx(def, src, now = Date.now()){
   if (def.burn) { f.burn = { d: def.burn.d || 1, g: def.burn.g || 0, every: def.burn.every || 30 }; f.burnStart = now; f.burnTicks = 0; }
   if (def.blockAction) f.blockAction = true;
   for (const k of ["adv", "dis", "retaliate", "rdt", "reflect", "only", "dodge", "breakOnAttack"]) if (def[k]) f[k] = def[k];
+  if (def.vs) f.vs = { ...def.vs };            // bônus só contra alvos marcados (f.vs.ids)
+  if (def.once) f.once = true;                 // gasto no primeiro golpe que usar o bônus
+  if (def.extra) f.extra = def.extra;          // ações de item extras na iniciativa
   if (def.bad) f.bad = 1;
   if (def.group) f.group = def.group;            // só um efeito por grupo (ex.: faces do Frasco)
   if (def.look) f.look = def.look;
@@ -463,7 +466,11 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
 
   // Em Percy Jackson, um alvo hostil troca a dificuldade escolhida por uma disputa automática.
   // Poderes sem atributo explícito usam Intelecto; armas usam o atributo definido pela arma.
-  const opposed = autoDefense && foes.length > 0;
+  const opposed = autoDefense && foes.length > 0 && !act.mark;
+  // efeitos do conjurador que só valem contra alvos marcados (Análise, Ponto de ruptura)
+  const marksOn = (foe) => liveFx(caster, now).filter((f) => f.vs && (f.vs.ids || []).includes(foe.id));
+  const advMarked = foes.length > 0 && foes.every((foe) => marksOn(foe).some((f) => f.vs.adv));
+  out.usedFx = [];
   const attackAttr = (act.rs && act.rs.vs === "c" && act.rs.ca) || act.t || act.attr || (act.ranged ? "agilidade" : act.melee ? "forca" : "intelecto");
 
   // teste do conjurador: contra dificuldade em ações sem alvo; ataque em ações hostis
@@ -471,7 +478,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     const atkBonus = (act.dmg || act.melee || act.ranged || opposed) ? fxMod(caster, "ataque", now) : 0;
     const r = rollD20(opposed ? attackAttr : act.t, testAttr(caster, opposed ? attackAttr : act.t) + (act.tb || 0) + atkBonus, opposed ? null : dcKey, rng,
       disadv || fxRollFlag(caster, "dis", opposed ? ["ataque", attackAttr] : [act.t], now),
-      fxRollFlag(caster, "adv", opposed ? ["ataque", attackAttr] : [act.t], now));
+      (opposed && advMarked) || fxRollFlag(caster, "adv", opposed ? ["ataque", attackAttr] : [act.t], now));
     out.test = r;
     out.attackAttr = opposed ? attackAttr : null;
     out.failed = !opposed && r.success === false;
@@ -502,12 +509,13 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     const t = { target: foe, kind: "foe", dmg: null, heal: 0, fx: [], resist: null, resisted: false, lines: [] };
     if (opposed) {
       const defenseAttr = act.def || (act.rs && act.rs.a) || "agilidade";
-      const defenseBonus = testAttr(foe, defenseAttr) + rsPen;
+      const defenseBonus = testAttr(foe, defenseAttr) + rsPen + fxMod(foe, "defesa", now);
+      const edge = marksOn(foe).reduce((n, f) => n + (f.vs.atk || 0), 0);
       const r = rollD20(defenseAttr, defenseBonus, null, rng,
         fxRollFlag(foe, "dis", ["defesa", defenseAttr], now), fxRollFlag(foe, "adv", ["defesa", defenseAttr], now));
-      t.hit = out.crit || r.total < out.test.total;
+      t.hit = out.crit || r.total < out.test.total + edge;
       t.resisted = !t.hit;
-      t.resist = { total: r.total, die: r.die, bonus: r.bonus, need: out.test.total, attr: defenseAttr, contest: true, opposed: true };
+      t.resist = { total: r.total, die: r.die, bonus: r.bonus, need: out.test.total + edge, attr: defenseAttr, contest: true, opposed: true };
     } else if (act.rs) {
       const r = rollD20(act.rs.a, testAttr(foe, act.rs.a) + rsPen, null, rng, false);
       const need = act.rs.vs === "c" ? casterContest + 1 : dcMin;
@@ -517,7 +525,9 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     const dealDmg = (!opposed || t.hit) && dmgDice && (!act.dmgFail || !t.resisted);
     if (dealDmg) {
       const marked = (caster.impostor?.marks || []).includes(foe.id) ? ["2d8"] : [];
-      const base = rollDice([dmgDice, ...extra, ...marked].join("+") + (forcaBonus ? `+${forcaBonus}` : "") + (passiveFlat ? `+${passiveFlat}` : ""), rng);
+      const breach = marksOn(foe).filter((f) => f.vs.dmg && !out.usedFx.includes(f.id));
+      breach.forEach((f) => { if (f.once) out.usedFx.push(f.id); });
+      const base = rollDice([dmgDice, ...extra, ...marked, ...breach.map((f) => f.vs.dmg)].join("+") + (forcaBonus ? `+${forcaBonus}` : "") + (passiveFlat ? `+${passiveFlat}` : ""), rng);
       const total = Math.max(0, Math.round(base.total * mult * out.mult * pw));
       t.dmg = { total, text: base.text, mult: mult * out.mult };
       // traição: o primeiro golpe em alguém com vínculo sai dobrado
@@ -556,7 +566,11 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
   }
 
   // efeitos e custo no próprio conjurador
-  (act.apSelf || []).forEach((d) => out.selfFx.push(makeFx(d, src, now)));
+  (act.apSelf || []).forEach((d) => {
+    const f = makeFx(d, src, now);
+    if (f.vs) { if (!foes.length) return; f.vs.ids = foes.map((x) => x.id); }
+    out.selfFx.push(f);
+  });
   out.cost = act.cost || 0;
   return out;
 }

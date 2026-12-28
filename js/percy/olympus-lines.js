@@ -159,6 +159,7 @@ export const LINES = {
   "dionisio:calice:b": "O vinho derramado vira névoa e a realidade se turva.",
   // ---- ATENA
   "atena:analise:b": "Um ponto de luz prateada marca a falha na guarda do inimigo.",
+  "atena:analise:a": "Os olhos cinzentos medem cada inimigo, e as falhas aparecem.",
   "atena:arsenal:b": "Os pés se firmam: quem atacar vai se arrepender.",
   "atena:arsenal:c": "A lâmina procura exatamente a fresta da armadura.",
   "atena:arsenal:d": "Um giro de pulso e a arma inimiga perde o rumo.",
