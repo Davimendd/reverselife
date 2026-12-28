@@ -1,0 +1,21 @@
+/* Zeus: céu de tempestade, ouro e azul elétrico */
+.pzfx svg.zfx{fill:none;stroke:#dff0ff;stroke-width:1;stroke-linejoin:round;filter:drop-shadow(0 0 6px #6db8ff) drop-shadow(0 0 14px #f5d34f);animation:zfxIn var(--dur) ease-out both}
+.zfx polyline,.zfx path,.zfx circle{stroke-dasharray:100;animation:zfxDraw .5s var(--d,0s) ease-out both}
+.zfx .fill{fill:#f5d34f}
+.zfx .cloud{fill:#141b2e;stroke:#2c3a5c}
+.pzfx svg.zfx-correntes{animation:zfxSpin var(--dur) ease-out both}
+.pzfx svg.zfx-selo_trovao{animation:zfxLock var(--dur) ease-out both}
+.pzfx svg.zfx-asas_eolo{animation:zfxRise var(--dur) ease-out both}
+@keyframes zfxDraw{from{stroke-dashoffset:100}}
+@keyframes zfxIn{0%{opacity:0;transform:scale(.6)}15%,70%{opacity:1}100%{opacity:0;transform:scale(1.08)}}
+@keyframes zfxSpin{0%{opacity:0;transform:rotate(-200deg) scale(.3)}30%,70%{opacity:1}100%{opacity:0;transform:rotate(120deg) scale(1.3)}}
+@keyframes zfxLock{0%{opacity:0;transform:rotate(90deg) scale(2)}40%,80%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes zfxRise{0%{opacity:0;transform:translateY(30%) scaleX(.3)}30%,70%{opacity:1}100%{opacity:0;transform:translateY(-25%)}}
+
+.pz-card.zeus{position:relative;border-color:#f5d34f66;background:radial-gradient(120% 70% at 85% 0,#24407a99,transparent 60%),linear-gradient(165deg,#0d1220,#050608 70%);box-shadow:inset 0 1px 0 #f5d34f55}
+.pz-card.zeus.is-ready::after{content:"";position:absolute;inset:0 0 auto;height:2px;pointer-events:none;background:linear-gradient(90deg,transparent,#9fd0ff,#fff,#f5d34f,transparent) 0/40% 100% no-repeat;animation:zArc 3.2s linear infinite}
+.pz-card.zeus.kind-ultimate{border-color:#f5d34f;box-shadow:0 0 22px #3d6fd155,inset 0 0 40px #24407a66}
+.pz-card.zeus .pz-relic svg{filter:drop-shadow(0 0 5px #6db8ff);color:#f5d34f}
+.pz-card.zeus .pz-act:not(:disabled):hover{box-shadow:0 0 0 1px #9fd0ff,0 0 14px #6db8ff99}
+@keyframes zArc{from{background-position:-70% 0}to{background-position:170% 0}}
+@media (prefers-reduced-motion:reduce){.pz-card.zeus.is-ready::after,.zfx *{animation:none}}

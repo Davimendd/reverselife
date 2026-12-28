@@ -5,6 +5,10 @@
 
 export const LINES = {
   // ---- ZEUS
+  "zeus:descarga:b": "O primeiro arco encontra a carga e salta, faminto, de um corpo ao outro.",
+  "zeus:correntes:c": "O vento gira em muralha e, no centro, tudo fica em silêncio.",
+  "zeus:egide_t:b": "A Égide se parte em luz e a trovoada presa escapa de uma vez.",
+  "zeus:asas_eolo:b": "As asas se fecham. Por um instante, o céu inteiro cai junto.",
   "zeus:descarga:a": "Faíscas azuis dançam entre os dedos e, num estalo, a descarga rasga o ar.",
   "zeus:correntes:a": "Uma rajada nasce do nada e empurra os inimigos como folhas ao vento.",
   "zeus:correntes:b": "O vento se curva sob os pés e o chão parece ficar para trás.",

@@ -199,7 +199,7 @@ function entryCard(character, kind, entry, writable, now, god){
     pool = `<span class="pz-pool" aria-label="${left} de ${entry.pool.n} cargas"><b aria-hidden="true">${"●".repeat(left)}${"○".repeat(entry.pool.n - left)}</b> recarrega em ${entry.pool.rec} min</span>`;
   }
   const relic = kind === "presente" ? `<div class="pz-relic" aria-hidden="true">${giftIcon(entry.id)}<i></i></div>` : "";
-  return `<article class="pz-card kind-${kind} ${help ? `circe circe-${entry.id}` : ""} ${god.id === "atena" ? `atena atena-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
+  return `<article class="pz-card kind-${kind} ${god.id === "zeus" ? `zeus zeus-${entry.id}` : ""} ${help ? `circe circe-${entry.id}` : ""} ${god.id === "atena" ? `atena atena-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
     ${entry.corrupt ? cracksSvg() : ""}
     <span class="pz-mark" aria-hidden="true">${god.ico}</span>
     ${relic}
@@ -904,7 +904,8 @@ export async function openAction(character, kind, entryId, actId){
     if (act.needDefeated && !corpse) { errEl.textContent = "escolha a criatura derrotada."; return; }
     const selfOnly = act.healS && !act.heal && !act.ally;
     const allies = selfOnly ? [fresh(character)] : ids("ally").map((id) => chars.find((c) => c.id === id)).filter(Boolean);
-    if (act.needFx && foes.some((f) => !EN.liveFx(fresh(f), Date.now()).some((x) => String(x.l).startsWith(act.needFx)))) { errEl.textContent = "o alvo precisa estar marcado pelo Selo do Trovão."; return; }
+    if (act.needFx && foes.some((f) => !EN.liveFx(fresh(f), Date.now()).some((x) => String(x.l).startsWith(act.needFx)))) { errEl.textContent = `todos os alvos precisam ter "${act.needFx}".`; return; }
+    if (act.needSelf && !EN.liveFx(fresh(character), Date.now()).some((x) => String(x.l).startsWith(act.needSelf))) { errEl.textContent = `ative antes: ${act.needSelf}.`; return; }
     if (act.mark && !act.ally && !foes.length) { errEl.textContent = "escolha pelo menos um inimigo para marcar."; return; }
     if (autoDodge && !foes.length) { errEl.textContent = "escolha pelo menos um alvo para resolver a defesa automática."; return; }
     if (act.dmg && !foes.length) { errEl.textContent = "escolha pelo menos um alvo para o ataque."; return; }
@@ -1185,7 +1186,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     const packet = { dt: act.dt || "", dmg: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, stopBleed: !!t.stopBleed, fx: t.fx, src: plan.src, bleed: t.bleed || 0, pierce: !!t.pierce,
       by: character.isMonster ? character.summon?.ownerId : character.id,
       magic: ["mágico", "arcano", "luminoso", "radiante"].includes(act.dt),
-      used: (t.resist && t.resist.opposed && t.resist.attr === "agilidade" ? EN.liveFx(target, now).filter((f) => f.dodge).map((f) => f.id) : []).concat(t.take || []) };
+      used: (t.resist && t.resist.opposed && t.resist.attr === "agilidade" ? EN.liveFx(target, now).filter((f) => f.dodge).map((f) => f.id) : []).concat(t.take || [], act.eatFx && !plan.failed && t.hit !== false ? EN.liveFx(target, now).filter((f) => String(f.l).startsWith(act.eatFx)).map((f) => f.id) : []) };
     target = intercept(character, target, packet);
     const hasEffect = packet.energy > 0 || packet.used.length || packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length;
     const bits = [];
@@ -1198,7 +1199,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     const header = `<b>${target.isMonster ? `${esc(target.ico || "👹")} ` : ""}${esc(target.fullName)}</b>`;
     let status = "";
     let delivered_ = null;
-    const guard = EN.liveFx(fresh(target), now).filter((f) => f.retaliate);
+    const guard = EN.liveFx(fresh(target), now).filter((f) => f.retaliate).sort((a, b) => String(b.retaliate).localeCompare(String(a.retaliate)));
     const defenseLog = t.resist && t.resist.opposed
       ? `🛡️ ${header} rolou 1d20 (${t.resist.die}) + ${attrLabel(t.resist.attr)} (${t.resist.bonus}) = ${t.resist.total} contra ataque ${t.resist.need}: <b>${t.hit ? "atingido" : "esquivou"}</b>.`
       : "";
@@ -1242,6 +1243,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
 
   // 2) o próprio conjurador: recarga, efeitos próprios e custo (atômico)
   const selfFx = plan.selfFx;
+  if (act.eatSelf && !plan.failed) plan.usedFx.push(...EN.liveFx(fresh(character), now).filter((f) => String(f.l).startsWith(act.needSelf)).map((f) => f.id));
   const cost = plan.failed ? 0 : plan.cost;
   let selfMsg = "";
   let frustration = null;

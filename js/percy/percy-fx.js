@@ -108,6 +108,21 @@ function runeCircle(){
   return `<svg class="pzfx-rune" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="36"/><polygon points="${tri(-Math.PI / 2)}"/><polygon points="${tri(Math.PI / 2)}"/>${txt}</svg>`;
 }
 
+// cena própria de cada poder e presente de Zeus
+function zeusScene(id){
+  const many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
+  const svg = (body) => `<svg class="zfx zfx-${id}" viewBox="-50 -50 100 100" aria-hidden="true">${body}</svg>`;
+  const zig = (a, len) => `<polyline pathLength="100" transform="rotate(${a})" points="0,0 ${len * .25},-4 ${len * .4},3 ${len * .65},-5 ${len * .75},2 ${len},0"/>`;
+  const hex = (r) => `<polygon points="${many(6, (i) => `${r * Math.sin(i * Math.PI / 3)},${-r * Math.cos(i * Math.PI / 3)} `)}"/>`;
+  const bolt = `<path class="fill" d="M4-24L-11 4h9l-6 20L13-6H3z"/>`;
+  if (id === "descarga") return svg(many(9, (i) => zig(i * 40, 30 + (i % 3) * 8)));
+  if (id === "correntes") return svg(many(5, (i) => `<circle pathLength="100" r="${10 + i * 8}" style="stroke-dasharray:60 40;--d:${i * .07}s"/>`));
+  if (id === "ira") return svg(many(7, (i) => `<ellipse class="cloud" cx="${i * 17 - 51}" cy="${-42 + (i % 2) * 6}" rx="16" ry="9"/>`) + [60, 90, 120].map((a) => `<g transform="translate(0 -40)">${zig(a, 80)}</g>`).join(""));
+  if (id === "egide_t") return svg(hex(34) + hex(27) + `<circle r="17"/>` + bolt);
+  if (id === "asas_eolo") return svg([1, -1].map((s) => `<g transform="scale(${s} 1)">${many(5, (i) => `<path pathLength="100" d="M3 ${i * 5}Q${24 - i * 2} ${-26 + i * 8} ${46 - i * 6} ${-20 + i * 9}"/>`)}</g>`).join(""));
+  return svg(`<circle pathLength="100" r="30"/><circle r="22" style="stroke-dasharray:4 5"/>` + many(4, (i) => `<path d="M0-44v16" transform="rotate(${i * 90})"/>`) + bolt);
+}
+
 // relâmpagos em zigue-zague (Zeus)
 function bolts(big){
   const make = () => {
@@ -132,7 +147,7 @@ export function playFx({ god = null, kind = "power", crit = false, title = "", m
   // visual
   const dur = g && g.id === "ares" ? (big ? 2200 : 1500) : big || (crit && !g) ? 1400 : (crit ? 1100 : 950);
   const el = document.createElement("div");
-  const fxKey = g && (FX_VARIANTS[g.id] || {})[fxId] ? ` fx-${fxId}` : "";     // variação por poder (Circe, Hades)
+  const fxKey = g && ((FX_VARIANTS[g.id] || {})[fxId] || g.id === "zeus" && fxId) ? ` fx-${fxId}` : "";     // variação por poder (Circe, Hades)
   el.className = `pzfx kind-${big ? "ultimate" : "power"}${g ? ` pzfx-${g.id}` : ""}${fxKey}${crit ? " is-crit" : ""}`;
   el.style.setProperty("--god", g ? g.color : "#ffd24a");
   el.style.setProperty("--dur", `${dur}ms`);
@@ -144,7 +159,7 @@ export function playFx({ god = null, kind = "power", crit = false, title = "", m
   el.innerHTML = `
     <i class="l1"></i><i class="l2"></i><i class="l3"></i>
     ${crit ? `<i class="lc"></i>` : ""}
-    ${g && g.id === "zeus" ? bolts(big) : ""}
+    ${g && g.id === "zeus" ? (fxKey ? zeusScene(fxId) : "") + (!fxKey || big ? bolts(big) : "") : ""}
     ${fxKey && g.id === "circe" && fxId === "grande_feitico" ? runeCircle() : ""}
     ${g && g.id === "circe" ? `<span class="circe-sigil">${({ metamorfose_f: "🐖", encantamento: "🌀", grande_feitico: "🍷", cajado_m: "🐍", frasco: "🎭", grimorio_e: "📜" })[fxId] || "🧪"}</span>` : ""}
     ${fxKey && g.id === "ares" ? aresScene(fxId) : ""}
