@@ -114,7 +114,7 @@ async function command(caster, targetId, move, moves, victimId){
   const pick = move === "guard" ? null : moves[+move];
   const victim = pick && H.all().find((c) => c.id === victimId);
   if (pick && (!victim || isDown(victim))) return `<div class="pz-line fail">Esse alvo já não está de pé.</div>`;
-  if (!useSlot(me, pick ? "atk" : "item")) return "";
+  if (!useSlot(me, "item")) return "";   // o transe já custou o ataque; a ordem gasta uma ação de item
 
   // gasta a ordem numa transação; sem ordens, os fios somem
   let spent = false;

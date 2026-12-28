@@ -30,6 +30,7 @@ const chip = (tone, html, title) => `<span class="rc-chip ${tone}"${title ? ` ti
 export function fxChip(f, now = Date.now()){
   const bad = !!f.bad;
   const bits = [];
+  if (f.rounds != null) bits.push(`${f.rounds} rodadas`);
   if (f.until) { const m = Math.max(1, Math.round((f.until - now) / 60000)); bits.push(m >= 60 ? `${Math.round(m / 6) / 10} h` : `${m} min`); }
   if (f.acts) bits.push(`${f.acts} ${f.acts > 1 ? "ações" : "ação"}`);
   if (f.hits) bits.push(`${f.hits} ${f.hits > 1 ? "golpes" : "golpe"}`);

@@ -4468,6 +4468,7 @@ initBestiary({
 
 
 initCombat({
+  monsters: () => visibleMonsters(),
   campaign: () => currentCampaign,
   characters: () => lastCharacterList,
   api: campaignsAPI,

@@ -66,17 +66,38 @@ export function useSlot(ch, type){
 
 const patchCombat = (combat) => ctx.api.patchCampaign(ctx.campaign().id, { combat });
 
+// converte/desconta as durações de fichas e monstros
+async function syncFx(change){
+  const cid = ctx.campaign().id;
+  for (const [list, kind] of [[ctx.characters(), undefined], [ctx.monsters(), "monster"]]) {
+    for (const x of list) {
+      if (!x.fx?.length && !(kind && x.summon)) continue;
+      await ctx.api.mutateCharacter(cid, x.id, (d) => change(d, kind), kind);
+    }
+  }
+}
+// invocações não vencem pelo relógio durante o combate (o limite de ataques continua)
+const turnFx = (tick, since) => syncFx((d) => {
+  const patch = { fx: EN.combatFx(d.fx, tick) };
+  if (d.summon?.expiresAt && since) patch.summon = { ...d.summon, expiresAt: d.summon.expiresAt + (Date.now() - since) };
+  return patch;
+});
+
 async function command(cmd, id){
   if (busy || !ctx.isNarrator()) return;
   busy = true;
   const camp = ctx.campaign(), c = cfg();
   try {
     if (cmd === "start") {
-      await patchCombat({ on: true, id: Date.now(), round: 1, turn: "players", out: [] });
+      await patchCombat({ on: true, id: Date.now(), at: Date.now(), round: 1, turn: "players", out: [] });
+      EN.setCombat(true);
+      await turnFx(false);
       ctx.log("⚔️", "A <b>iniciativa de combate</b> começou: rodada dos jogadores.");
     } else if (cmd === "stop") {
       if (!await showConfirm("Encerrar o combate e liberar todas as fichas?")) return;
       await patchCombat({ on: false });
+      EN.setCombat(false);
+      await syncFx((d) => ({ fx: EN.clockFx(d.fx) }));
       ctx.log("🏳️", "O combate terminou.");
     } else if (cmd === "out") {
       const list = c.out || [];
@@ -86,14 +107,16 @@ async function command(cmd, id){
       for (const ch of ctx.characters()) {
         if (!out(ch) && state(ch).lost) await ctx.api.patchCharacter(camp.id, ch.id, { turn: { r: keyOf(c), atk: 0, items: 0, lost: true } });
       }
-      await patchCombat({ ...c, turn: "threats" });
+      await turnFx(false, c.at);
+      await patchCombat({ ...c, turn: "threats", at: Date.now() });
       ctx.log("👹", `Rodada ${c.round}: vez das <b>ameaças</b>.`);
     } else {
       // só agora o efeito gasta a ação perdida
       for (const ch of ctx.characters()) {
         if (ch.turn?.r === keyOf(c) && ch.turn.lost) await ctx.api.patchCharacter(camp.id, ch.id, { fx: EN.consumeBlockedAction(ch).fx });
       }
-      await patchCombat({ ...c, turn: "players", round: c.round + 1 });
+      await turnFx(true, c.at);
+      await patchCombat({ ...c, turn: "players", round: c.round + 1, at: Date.now() });
       ctx.log("🛡️", `Rodada ${c.round + 1}: vez dos <b>jogadores</b>.`);
     }
   } catch (e) { console.error(e); showAlert("Não foi possível atualizar o combate. Confira a conexão e tente de novo."); }
@@ -145,6 +168,7 @@ let rulesOpen = false;
 export function renderCombat(){
   const champ = $("champPane"), camp = ctx?.campaign();
   if (champ) { champ.hidden = !camp || ctx.classic() || ctx.threatsLabel(); if (!champ.hidden) renderChamp(champ, camp, ctx).catch((e) => console.error(e)); }
+  EN.setCombat(on());
   const view = $("campaignDetailView"), pane = $("cbPane");
   if (!ctx?.campaign() || !pane) return;
   const narr = ctx.isNarrator(), c = cfg(), t = threats();
