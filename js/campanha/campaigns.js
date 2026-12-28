@@ -2257,12 +2257,34 @@ eventMoreBtn.addEventListener("click", () => {
 
 // Registra um evento no histórico da campanha atual. Não interrompe a
 // ação principal caso falhe (o histórico é um extra, não crítico).
+// eventos iguais (mesma campanha, ícone e categoria) disparados juntos viram um só: 1 gravação em vez de várias
+const LOG_WAIT = 1000, LOG_MAX_LINES = 20;
+const logQueue = new Map();
 function logEvent(icon, text){
   if (!currentCampaign || !campaignsAPI.logEvent) return;
-  campaignsAPI.logEvent(currentCampaign.id, { icon, text }).catch((err) => {
+  const campaignId = currentCampaign.id;
+  const key = `${campaignId}|${icon}|${classifyEvent({ icon, text })}`;
+  let group = logQueue.get(key);
+  if (!group) {
+    group = { campaignId, icon, lines: [], timer: setTimeout(() => flushLog(key), LOG_WAIT) };
+    logQueue.set(key, group);
+  }
+  group.lines.push(text);
+  if (group.lines.length >= LOG_MAX_LINES) flushLog(key);
+}
+function flushLog(key){
+  const group = logQueue.get(key);
+  if (!group) return;
+  logQueue.delete(key);
+  clearTimeout(group.timer);
+  campaignsAPI.logEvent(group.campaignId, { icon: group.icon, text: group.lines.join("<br>") }).catch((err) => {
     console.error("Falha ao registrar evento no histórico:", err);
   });
 }
+// ao esconder ou fechar a aba, grava o que ainda está na fila
+const flushAllLogs = () => [...logQueue.keys()].forEach(flushLog);
+window.addEventListener("pagehide", flushAllLogs);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAllLogs(); });
 
 function logDamageEvent(oldDamage, newDamage, fullName, max = 100){
   if (newDamage === oldDamage) return;
