@@ -46,7 +46,7 @@ const IRIS_GLYPHS = {
   espelho_c: ["◇", "◈", "✧"],
   pingente: ["✦", "✧", "◆"],
 };
-const AFRO_GLYPHS = { encanto: ["💘","✨"], coracao: ["💔","🥀"], euforia: ["💗","🌸","✨"], adaga_eros: ["🏹","💘"], rosa: ["🌹","🌸"], espelho_n: ["🪞","✨"] };
+const AFRO_GLYPHS = { encanto: ["💘","✨"], coracao: ["💔","🥀"], fios: ["🩷","➰","✨"], euforia: ["💗","🌸","✨"], adaga_eros: ["🏹","💘"], rosa: ["🌹","🌸"], espelho_n: ["🪞","✨"] };
 const ARES_GLYPHS = { furia: { g: "▲", n: 16 }, resist_g: { g: "⬢", n: 10 }, carnificina: { g: "✖", n: 24 }, lanca_d: { g: "➤", n: 9 }, elmo_c: { g: "⚔", n: 10 }, bracadeiras: { g: "✸", n: 14 } };
 // Ares: uma cena desenhada para cada poder e presente
 function aresScene(id){

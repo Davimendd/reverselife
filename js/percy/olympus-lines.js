@@ -128,6 +128,9 @@ export const LINES = {
   "hefesto:automato:b": "O autômato solta uma faísca elétrica contra o inimigo mais próximo.",
   "hefesto:manoplas:a": "As manoplas brilham, quase brancas, e liberam um jato de calor concentrado.",
   // ---- AFRODITE
+  "afrodite:fios:a": "Os fios se apertam, os olhos do alvo ficam cor-de-rosa e ele espera a sua ordem.",
+  "afrodite:rosa:d": "Os espinhos estalam como um chicote, perfumados e cruéis.",
+  "afrodite:espelho_n:c": "O reflexo é tão bonito que dói desviar o olhar.",
   "afrodite:encanto:b": "As palavras morrem na garganta: só resta olhar.",
   "afrodite:coracao:b": "Um nome sussurrado, e o ciúme cega a mira.",
   "afrodite:coracao:c": "Cada certeza do alvo racha como vidro fino.",

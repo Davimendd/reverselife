@@ -488,3 +488,36 @@
 .up-level small{display:block;opacity:.7}
 .up-level ul{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 0;padding:0;list-style:none}
 .up-level li{padding:2px 9px;border-radius:99px;background:#ffffff17;font-size:12px}
+
+/* AFRODITE: cards perolados, fios e marionetes */
+.pz-card.afrodite{ border-color:#f08aa8; background:radial-gradient(130% 80% at 100% 0,rgba(255,170,205,.28),transparent 60%),radial-gradient(90% 60% at 0 100%,rgba(150,20,90,.35),transparent 70%),#1a0a12; }
+.pz-card.afrodite .pz-name{ font-style:italic; color:#ffd6e6; }
+.pz-card.afrodite .pz-desc{ color:#f2cbd9; }
+.pz-card.afrodite .pz-act:not(:disabled){ border-color:#f08aa8; border-radius:999px; background:linear-gradient(100deg,#7a1747,#b93672 55%,#7a1747); color:#fff; }
+.pz-card.afrodite-fios{ border-width:2px; }
+.pz-card.afrodite-fios::after{ content:""; position:absolute; inset:0 0 auto; height:70px; pointer-events:none; background:repeating-linear-gradient(90deg,transparent 0 33px,rgba(255,150,200,.4) 33px 34px); -webkit-mask:linear-gradient(#000,transparent); mask:linear-gradient(#000,transparent); }
+.pz-fxchip.afro-marionete{ border-color:#ff5ca8; background:repeating-linear-gradient(90deg,rgba(255,92,168,.45) 0 1px,transparent 1px 12px),rgba(110,10,65,.5); animation:afroPulso 1.4s ease-in-out infinite; }
+.mar-empty{ font-size:.82rem; color:#d9a5ba; margin:10px 0 0; }
+.mar-stage{ display:grid; gap:8px; margin-top:12px; }
+.mar-doll{ display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:10px; border:1px solid #ff5ca8; border-radius:14px; background:rgba(255,92,168,.12); }
+.mar-doll div{ flex:1; min-width:110px; display:grid; }
+.mar-doll small{ color:#ff9cc8; }
+.mar-face{ display:grid; place-items:center; width:40px; height:40px; flex:none; border-radius:50%; background:#4d0c2c; color:#fff; box-shadow:0 0 0 2px #ff5ca8,0 0 16px rgba(255,92,168,.8); }
+.mar-face.big{ width:60px; height:60px; font-size:1.7rem; }
+.mar-open{ padding:8px 14px; border:0; border-radius:999px; background:#c2326f; color:#fff; font:inherit; cursor:pointer; }
+.mar-open:disabled{ opacity:.45; cursor:default; }
+.mar-modal{ border-color:#ff5ca8; box-shadow:0 0 50px rgba(255,60,150,.35); }
+.mar-sheet{ display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:12px; }
+.mar-sheet h3,.mar-sheet p{ margin:0; }
+.mar-sheet ul{ display:grid; grid-template-columns:repeat(5,1fr); gap:4px; width:100%; margin:0; padding:0; list-style:none; }
+.mar-sheet li{ display:grid; justify-items:center; min-width:0; padding:6px 2px; border-radius:8px; background:rgba(255,92,168,.14); }
+.mar-sheet li small{ font-size:.62rem; }
+.mar-modal fieldset{ display:grid; gap:6px; margin:0 0 12px; padding:0; border:0; }
+.mar-modal fieldset[hidden]{ display:none; }
+.mar-modal legend{ margin-bottom:6px; color:#ff9cc8; }
+.mar-choice{ display:flex; align-items:center; gap:10px; padding:9px 12px; border:1px solid rgba(255,92,168,.3); border-radius:12px; cursor:pointer; }
+.mar-choice:has(input:checked){ border-color:#ff5ca8; background:rgba(255,92,168,.18); }
+.mar-choice:focus-within{ outline:2px solid #ff9cc8; }
+.mar-choice input{ accent-color:#ff5ca8; }
+.mar-choice span{ display:grid; }
+.mar-choice small{ opacity:.7; }

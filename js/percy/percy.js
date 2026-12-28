@@ -20,6 +20,7 @@ import { resultCardHtml, repairCardHtml, fxChip } from "../ui/result-card.js";
 import { icon } from "../ui/icons.js";
 import { giftIcon } from "../ui/gift-icons.js";
 import { intercept } from "./bonds.js";
+import { initMarionete, puppetPanel, openPuppet, puppetSig } from "./marionete.js";
 import * as NRG from "./percy-energy.js";
 import { playFx, fxEnabled, setFxEnabled } from "./percy-fx.js";
 import { autoOpt, actWarnings } from "../campanha/scene.js";
@@ -64,6 +65,8 @@ const isDead = (c) => (c.damage || 0) >= maxDamageOf(c);
 
 export function initPercy(c){
   ctx = c;
+  initMarionete({ all: allTargets, fresh, mutate: mutateT, deliver, monsterAct, ensureModal, closeModal,
+    log: (...a) => ctx.log(...a), describeError: (e, m) => ctx.describeError(e, m) });
   setInterval(tick, 1000);
 }
 
@@ -199,7 +202,7 @@ function entryCard(character, kind, entry, writable, now, god){
     pool = `<span class="pz-pool" aria-label="${left} de ${entry.pool.n} cargas"><b aria-hidden="true">${"●".repeat(left)}${"○".repeat(entry.pool.n - left)}</b> recarrega em ${entry.pool.rec} min</span>`;
   }
   const relic = kind === "presente" ? `<div class="pz-relic" aria-hidden="true">${giftIcon(entry.id)}<i></i></div>` : "";
-  return `<article class="pz-card kind-${kind} ${god.id === "zeus" ? `zeus zeus-${entry.id}` : ""} ${help ? `circe circe-${entry.id}` : ""} ${god.id === "atena" ? `atena atena-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
+  return `<article class="pz-card kind-${kind} ${god.id === "zeus" ? `zeus zeus-${entry.id}` : ""} ${help ? `circe circe-${entry.id}` : ""} ${god.id === "atena" ? `atena atena-${entry.id}` : ""} ${god.id === "afrodite" ? `afrodite afrodite-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
     ${entry.corrupt ? cracksSvg() : ""}
     <span class="pz-mark" aria-hidden="true">${god.ico}</span>
     ${relic}
@@ -213,6 +216,7 @@ function entryCard(character, kind, entry, writable, now, god){
     <details class="pz-fx"><summary>${ARES_HELP[entry.id] ? "Regras completas" : "ver efeitos"}</summary><ul>${entry.fx.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>
     ${pool}
     <div class="pz-acts">${acts}</div>
+    ${entry.id === "fios" ? puppetPanel(character, writable) : ""}
   </article>`;
 }
 
@@ -628,6 +632,7 @@ function forgeCard(card, c){
 
 export function bindCard(card, character){
   forgeCard(card, fresh(character));
+  card.querySelectorAll("[data-mar]").forEach((b) => b.addEventListener("click", () => openPuppet(fresh(character), b.dataset.mar)));
   card.querySelectorAll("[data-ctab]").forEach((b) => b.addEventListener("click", () => {
     const [chId, id] = b.dataset.ctab.split("|");
     circeTab.set(chId, id);
@@ -1112,6 +1117,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   if (Object.keys(used).length && !plan.failed) setTimeout(() => mutateT(character, (d) => ({ fx: (d.fx || []).map((f) => { const g = { ...f }; Object.keys(used).forEach((k) => delete g[k]); return g; }) })), 1500);
 
   plan.targets.forEach((t) => (t.fx || []).forEach((f) => {
+    if (f.cmd) { f.puppetBy = character.id; if (plan.crit) f.cmd += 1; f.l = `🩷 Hipnotizado por ${character.fullName}`; }
     if (!f.noHarm) return;
     f.charm = character.id;
     f.l = `💘 Fascinado por ${character.fullName} (não pode atacar)`;
@@ -1426,7 +1432,7 @@ export function percyGhosts(character){
   return Array.from({ length: n }, (_, i) => `<img class="pz-ghost g${i + 1}" src="${esc(character.photoUrl)}" alt="" aria-hidden="true">`).join("");
 }
 const owlOf = (c) => monstersNow().find((m) => m.summon && m.summon.ownerId === c.id && m.summon.src === "coruja" && !isDead(m) && m.actsLeft !== 0 && m.summon.expiresAt > Date.now());
-export const drainSig = () => monstersNow().filter((m) => m.summon?.src === "coruja").map((m) => `${m.id}:${m.damage || 0}:${m.actsLeft}`).join() + allTargets().filter((c) => isDead(c) && c.hitBy && !c.drained && !c.summon).map((c) => c.id).sort().join(",");
+export const drainSig = () => puppetSig() + monstersNow().filter((m) => m.summon?.src === "coruja").map((m) => `${m.id}:${m.damage || 0}:${m.actsLeft}`).join() + allTargets().filter((c) => isDead(c) && c.hitBy && !c.drained && !c.summon).map((c) => c.id).sort().join(",");
 
 function describeApplied(tname, packet0, res, via, mon){
   const packet = res.decoy ? { ...packet0, dmg: 0, fx: (packet0.fx || []).filter((f) => !f.bad) } : packet0;

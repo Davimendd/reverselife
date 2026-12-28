@@ -5060,3 +5060,6 @@ html[data-system] :is(
 @keyframes corrSpin{ to{ transform:rotate(360deg); } }
 @keyframes corrBreak{ 0%{ opacity:0; transform:scale(1.15); } 15%,70%{ opacity:1; transform:scale(1); } 100%{ opacity:0; } }
 @media (prefers-reduced-motion:reduce){ .pz-card.corrupted *, .pzfx-iris.fx-correio .corr-cracks{ animation:none !important; } .corr-cracks .run{ display:none; } }
+
+.pzfx-afrodite.fx-fios .l1{ background:radial-gradient(circle,transparent 30%,rgba(190,20,100,.65)); }
+.pzfx-afrodite.fx-fios .l2{ background:repeating-linear-gradient(90deg,transparent 0 46px,rgba(255,140,200,.55) 46px 48px); }

@@ -157,6 +157,7 @@ export function makeFx(def, src, now = Date.now()){
   if (def.group) f.group = def.group;            // só um efeito por grupo (ex.: faces do Frasco)
   if (def.look) f.look = def.look;
   if (def.noHarm) f.noHarm = true;              // não ataca quem encantou
+  if (def.puppet) f.cmd = def.puppet;          // ordens que quem hipnotizou ainda pode dar
   if (def.noAttack) f.noAttack = true;          // não ataca ninguém              // aparência própria do efeito na ficha
   return f;
 }
@@ -201,7 +202,7 @@ export const burnNext = (f) => (f.burn.d || 1) + (f.burn.g || 0) * (f.burnTicks 
 // Ficam de fora os presos à própria ficha (fase de monstro, faces, vínculos, encantos, custo de poder).
 export function movableFx(char, kind, now = Date.now()){
   return liveFx(char, now).filter((f) => !!f.bad === (kind === "bad") &&
-    !(f.tag || (f.sched && f.sched.length) || f.phase || f.group || f.noRegen || f.noHarm || f.charm || f.dbl || f.freeUlt || f.borrowGod || /^inconsciente\b/i.test(String(f.l || ""))));
+    !(f.tag || (f.sched && f.sched.length) || f.phase || f.group || f.noRegen || f.noHarm || f.puppetBy || f.charm || f.dbl || f.freeUlt || f.borrowGod || /^inconsciente\b/i.test(String(f.l || ""))));
 }
 
 // reaplicar o mesmo efeito renova em vez de acumular
