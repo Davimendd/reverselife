@@ -352,6 +352,10 @@ export function resolveIncoming(char, amount, now = Date.now(), rng = Math.rando
     steps.push(`couraça: -${cut}`);
   }
   if (char.impostor && left > 0) { const cut = Math.min(left, impDr(char)); left -= cut; steps.push(`impostor: -${cut}`); }
+  if (left > 0 && !magic && worn(char, "pele_leao")) {
+    const cut = Math.floor(left * 0.25);
+    if (cut > 0) { left -= cut; steps.push(`pele de Nemeia: -${cut}`); }
+  }
   // 1) redução por golpe (dr)
   fx.forEach((f) => {
     if (!live(f) || f.dr == null || left <= 0 || (f.only === "magico" && !magic)) return;
@@ -563,7 +567,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     const t = { target: foe, kind: "foe", dmg: null, heal: 0, fx: [], resist: null, resisted: false, lines: [] };
     if (opposed) {
       const defenseAttr = act.def || (act.rs && act.rs.a) || "agilidade";
-      const aegis = caster.isMonster && caster.tier === "comum" && worn(foe, "egide") ? 4 : 0;
+      const aegis = caster.isMonster && worn(foe, "egide") ? (caster.tier === "comum" ? 6 : 3) : 0;
       const defenseBonus = testAttr(foe, defenseAttr) + rsPen + fxMod(foe, "defesa", now) + aegis;
       const edge = marksOn(foe).reduce((n, f) => n + (f.vs.atk || 0), 0);
       const r = rollD20(defenseAttr, defenseBonus, null, rng,
@@ -593,6 +597,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     }
     if ((!opposed || t.hit) && (!act.rs || !t.resisted)) (act.ap || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
     else if ((opposed && t.resisted || !opposed && act.rs && t.resisted)) (act.apOk || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
+    if (out.crit && t.hit) (act.apCrit || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
     if (!opposed || t.hit) (act.apAlways || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
     if (worn(foe, "escudo_espelhado")) t.fx = t.fx.filter((f) => !/petrific/i.test(f.l));
     out.targets.push(t);

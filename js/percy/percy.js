@@ -565,7 +565,7 @@ function itemTags(item, character){
       const extra = item.mg.dmg && !raw.includes(item.mg.dmg) ? ` · ${item.mg.dmg}` : "";
       chip("magic wide", `<span class="eff-ico" aria-hidden="true">✨</span><span class="eff-txt">${head ? `<b>${esc(head)}</b>` : ""}${esc(body + extra)}</span>`);
     }
-    if (item.broken || (item.mg.charges != null && item.mg.charges <= 0)) chip("bad", item.mg.repair ? "🪫 esgotado" : "💥 quebrado", "os usos acabaram");
+    if (item.broken || (item.mg.charges != null && item.mg.charges <= 0)) chip("bad", item.mg.recharge ? "⏳ recarregando" : item.mg.repair ? "🪫 esgotado" : "💥 quebrado", item.mg.recharge ? "volta 5 h após o primeiro uso" : "os usos acabaram");
     else if (item.mg.charges != null) chip("", `🔋 ${item.mg.charges}/${item.mg.chargesMax ?? item.mg.charges} usos`, "usos restantes");
     if (item.mg.repair && !(item.broken || (item.mg.charges != null && item.mg.charges <= 0))) chip("good", "🔧 conserta armadura e escudo", "1d6 + 2 + 2×Intelecto de durabilidade");
     else if (item.mg.consume) chip("mute", "uso único", "consome 1 unidade ao usar");
@@ -584,7 +584,7 @@ export function itemActions(item, character){
     const out0 = item.broken || (item.mg.charges != null && item.mg.charges <= 0);
     out.push(out0 ? `<button class="btn-mini pz-use" disabled title="o kit se esgotou">🔧 esgotado</button>`
       : `<button class="btn-mini pz-use" data-kit-open="${item.id}" title="consertar uma armadura ou escudo (sua ou de um aliado)">🔧 consertar</button><button class="btn-mini" data-pitem-use="${item.id}" title="improvisar uma engenhoca: +3 Intelecto por 10 min (gasta 1 uso)">⚙ engenhoca</button>`);
-  } else if (item.mg) out.push(item.broken || (item.mg.charges != null && item.mg.charges <= 0) ? `<button class="btn-mini pz-use" disabled title="item quebrado">💥 quebrado</button>` : `<button class="btn-mini pz-use" data-pitem-use="${item.id}">✨ usar</button>`);
+  } else if (item.mg) out.push(item.broken || (item.mg.charges != null && item.mg.charges <= 0) ? `<button class="btn-mini pz-use" disabled title="sem cargas">${item.mg.recharge ? "⏳ recarregando" : "💥 quebrado"}</button>` : `<button class="btn-mini pz-use" data-pitem-use="${item.id}">✨ usar</button>`);
   if (item.atk && item.atk.ammo != null && ctx.isNarrator() && item.atk.ammo < (item.atk.ammoMax ?? item.atk.ammo)) out.push(`<button class="btn-mini" data-pitem-reload="${item.id}" title="repõe a munição desta arma">↻ repor munição</button>`);
   if (item.def && !item.def.broken) out.push(`<button class="btn-mini" data-pitem-equip="${item.id}" title="uma armadura e um escudo; equipar outra peça do mesmo tipo substitui a atual">${EN.isDefenseEquipped(item, character.items || []) ? "tirar" : "equipar"}</button>`);
   if (item.def && ctx.isNarrator() && repairable(item)) out.push(`<button class="btn-mini" data-pitem-repair="${item.id}" title="narrador: restaura toda a durabilidade, sem gastar o kit">reparar tudo</button>`);
@@ -794,7 +794,8 @@ function resolveAction(character, kind, entryId, actId){
     const entry = { id: `item:${it.id}`, n: it.name, tags: "Item", d: it.description || "", fx: [], acts: [] };
     let act;
     if (isHunger(ctx.campaign()) && it.key === "erva_preta") act = { id: "use", l: "Ministrar Erva Preta (10 de dano)", t: "agilidade", foe: 1, dmg: "10", pierce: true, consumeItem: true, hg: true };
-    else if (it.atk) act = { id: "use", l: `Atacar com ${it.name}`, t: it.atk.attr, [it.atk.range === "ranged" ? "ranged" : "melee"]: true, foe: 1, dmg: it.atk.coated ? coatDice(it.atk.dmg) : it.atk.dmg, ...(isHunger(ctx.campaign()) ? { hg: true, tags: it.atk.tags || [], bleed: it.atk.bleed || 0, coated: !!it.atk.coated, ammo: it.atk.ammo != null } : {}), ...(it.atk.dt ? { dt: it.atk.dt } : {}) };
+    else if (it.atk) act = { id: "use", l: `Atacar com ${it.name}`, t: it.atk.attr, [it.atk.range === "ranged" ? "ranged" : "melee"]: true, foe: 1, dmg: it.atk.coated ? coatDice(it.atk.dmg) : it.atk.dmg, ...(isHunger(ctx.campaign()) ? { hg: true, tags: it.atk.tags || [], coated: !!it.atk.coated, ammo: it.atk.ammo != null } : {}), ...(it.atk.dt ? { dt: it.atk.dt } : {}), bleed: it.atk.bleed || 0,
+      ...(it.atk.fx ? { ap: [{ ...it.atk.fx, bad: 1 }] } : {}), ...(it.atk.crit ? { apCrit: [{ ...it.atk.crit, bad: 1 }] } : {}), ...(it.atk.selfFx ? { apSelf: [it.atk.selfFx] } : {}) };
     else if (it.category === "cura" && isPercy(ctx.campaign())) act = EN.cureAct(it, ctx.campaign().curePercent ?? 30);
     else act = EN.magicAct(it);
     entry.acts = [act];
@@ -815,7 +816,7 @@ export async function openAction(character, kind, entryId, actId){
   if (act.pull) { openMagnet(character, kind, entry, act); return; }
   if (r.item && r.item.broken) { showAlert("Este item quebrou e não pode mais ser usado."); return; }
   if (r.item && r.item.atk && r.item.atk.ammo != null && r.item.atk.ammo <= 0) { showAlert("Sem munição: peça ao narrador para repor."); return; }
-  if (r.item && r.item.mg && r.item.mg.charges != null && r.item.mg.charges <= 0) { showAlert("As cargas acabaram e o item quebrou."); return; }
+  if (r.item && r.item.mg && r.item.mg.charges != null && r.item.mg.charges <= 0) { showAlert(r.item.mg.recharge ? "Sem cargas: o item recarrega 5 h após o primeiro uso." : "As cargas acabaram e o item quebrou."); return; }
   if (act.needOwl && !owlOf(character)) { showAlert("Sua coruja não está em campo. Chame-a primeiro."); return; }
   if (!await checkActionAllowed(character, false, { kind, entry, act })) return;
   const chars = ctx.characters();
@@ -1254,7 +1255,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   }
 
   if (kind === "item" && (character.items || []).some((i) => `item:${i.id}` === entry.id && i.key === "lamina_estigia")) {
-    const drained = Math.ceil(cardT.reduce((n, x) => n + (x.role === "foe" ? x.applied || 0 : 0), 0) / 4);
+    const drained = Math.ceil(cardT.reduce((n, x) => n + (x.role === "foe" ? x.applied || 0 : 0), 0) / 2);
     if (drained > 0) {
       const back = await deliver(fresh(character), { dmg: 0, heal: drained, stopBleed: false, fx: [], used: [], src: entry.n, bleed: 0, pierce: false }, character, entry, act);
       logs.push(back.log);
@@ -1293,8 +1294,8 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
         if (act.consumeItem) return it.quantity > 1 ? [{ ...it, quantity: it.quantity - 1 }] : [];
         if (it.mg && it.mg.charges != null) {
           const charges = Math.max(0, it.mg.charges - 1);
-          if (charges === 0 && it.quantity > 1) return [{ ...it, quantity: it.quantity - 1, mg: { ...it.mg, charges: it.mg.chargesMax ?? it.mg.charges } }];
-          return [{ ...it, mg: { ...it.mg, charges }, ...(charges === 0 ? { broken: true } : {}) }];
+          if (charges === 0 && it.quantity > 1 && !it.mg.recharge) return [{ ...it, quantity: it.quantity - 1, mg: { ...it.mg, charges: it.mg.chargesMax ?? it.mg.charges } }];
+          return [{ ...it, mg: { ...it.mg, charges, ...(it.mg.recharge ? { usedAt: it.mg.usedAt || Date.now() } : {}) }, ...(charges === 0 ? { broken: true } : {}) }];
         }
         if (!it.atk) return [it];
         const atk = { ...it.atk };
