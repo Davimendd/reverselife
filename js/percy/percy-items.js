@@ -63,12 +63,12 @@ export const PERCY_CATALOG = [
   { key: "tridente_guerra", group: "corpo", tier: 2, price: 34, name: "Tridente de Guerra", category: "arma",
     atk: { attr: "forca", dmg: "4d6", range: "melee", bleed: 25 },
     desc: "Três pontas de bronze celestial. Letal e difícil de manejar." },
-  { key: "espada_caneta", group: "corpo", tier: 3, price: 120, name: "Espada-Caneta de Bronze Celestial", category: "arma",
+  { key: "espada_caneta", group: "corpo", tier: 3, price: 120, name: "Espada-Caneta de Bronze Celestial", category: "arma", noSlot: true,
     atk: { attr: "forca", dmg: "3d10", range: "melee", bleed: 30 },
-    desc: "Parece uma caneta esferográfica; ao destampar vira espada. Sempre volta ao bolso de quem a possui." },
+    passive: "Volta ao bolso: não ocupa espaço e o Magnetismo não a arranca", desc: "Parece uma caneta esferográfica; ao destampar vira espada. Sempre volta ao bolso de quem a possui." },
   { key: "lamina_estigia", group: "corpo", tier: 3, price: 150, name: "Lâmina de Ferro Estígio", category: "arma",
     atk: { attr: "forca", dmg: "4d8", range: "melee", bleed: 35 },
-    desc: "Forjada no Mundo Inferior. Fere deuses menores e tudo que respira; só um semideus a empunha sem sofrer." },
+    passive: "Sede estígia: você recupera 1/4 do dano que ela causar", desc: "Forjada no Mundo Inferior. Fere deuses menores e tudo que respira; só um semideus a empunha sem sofrer." },
 
   // ───────────── armas à distância ─────────────
   { key: "arco_composto", group: "distancia", tier: 2, price: 20, name: "Arco Composto (10 flechas)", category: "arma",
@@ -102,9 +102,9 @@ export const PERCY_CATALOG = [
   { key: "couraca_bc", group: "armadura", tier: 2, price: 60, name: "Couraça de Bronze Celestial", category: "armadura",
     def: { absorb: 8, hp: 45 }, desc: "Leve para o que protege. Absorve 8 por golpe (durabilidade 45)." },
   { key: "escamas_drakon", group: "armadura", tier: 2, price: 75, name: "Armadura de Escamas de Drakon", category: "armadura",
-    def: { absorb: 9, hp: 55 }, desc: "Feita da pele de um drakon. Absorve 9 por golpe (durabilidade 55)." },
+    def: { absorb: 9, hp: 55 }, passive: "Equipada: dano de fogo pela metade", desc: "Feita da pele de um drakon. Absorve 9 por golpe (durabilidade 55)." },
   { key: "pele_leao", group: "armadura", tier: 3, price: 200, name: "Pele do Leão de Nemeia", category: "armadura",
-    def: { absorb: 11, hp: 70 }, desc: "Nenhuma lâmina comum a perfura. Absorve 11 por golpe (durabilidade 70)." },
+    def: { absorb: 11, hp: 70 }, passive: "Equipada: você nunca começa a sangrar", desc: "Nenhuma lâmina comum a perfura. Absorve 11 por golpe (durabilidade 70)." },
 
   // ───────────── escudos ─────────────
   { key: "escudo_madeira", group: "escudo", tier: 1, price: 5, name: "Escudo de Madeira", category: "escudo",
@@ -113,25 +113,25 @@ export const PERCY_CATALOG = [
     def: { absorb: 6, hp: 36 }, desc: "Escudo redondo hoplita. Absorve 6 por golpe (durabilidade 36)." },
   { key: "escudo_bc", group: "escudo", tier: 2, price: 40, name: "Escudo de Bronze Celestial", category: "escudo",
     def: { absorb: 7, hp: 44 }, desc: "Polido como espelho, resiste a garras e presas. Absorve 7 por golpe (durabilidade 44)." },
-  { key: "escudo_pulso", group: "escudo", tier: 2, price: 55, name: "Escudo de Pulso (engenhoca de Hefesto)", category: "escudo",
-    def: { absorb: 6, hp: 40 }, desc: "Dobra-se num relógio de pulso e abre num toque. Absorve 6 por golpe (durabilidade 40)." },
+  { key: "escudo_pulso", group: "escudo", tier: 2, price: 55, name: "Escudo de Pulso (engenhoca de Hefesto)", category: "escudo", noSlot: true,
+    def: { absorb: 6, hp: 40 }, passive: "Relógio de pulso: não ocupa espaço na mochila", desc: "Dobra-se num relógio de pulso e abre num toque. Absorve 6 por golpe (durabilidade 40)." },
   { key: "escudo_espelhado", group: "escudo", tier: 2, price: 38, name: "Escudo Espelhado", category: "escudo",
-    def: { absorb: 5, hp: 30 }, desc: "Superfície espelhada: permite encarar uma górgona pelo reflexo. Absorve 5 por golpe (durabilidade 30)." },
+    def: { absorb: 5, hp: 30 }, passive: "Equipado: imune a petrificação", desc: "Superfície espelhada: permite encarar uma górgona pelo reflexo. Absorve 5 por golpe (durabilidade 30)." },
   { key: "egide", group: "escudo", tier: 3, price: 250, name: "Égide", category: "escudo",
-    def: { absorb: 12, hp: 80 }, desc: "O escudo de Atena, com a face da Medusa gravada. Absorve 12 por golpe (durabilidade 80). Monstros fracos hesitam diante dele." },
+    def: { absorb: 12, hp: 80 }, passive: "Equipada: monstros comuns têm -4 ao atacar você", desc: "O escudo de Atena, com a face da Medusa gravada. Absorve 12 por golpe (durabilidade 80). Monstros fracos hesitam diante dele." },
 
   // ───────────── curas ─────────────
   { key: "atadura", group: "cura", tier: 1, price: 3, name: "Atadura de Linho", category: "cura", healPct: 10,
     desc: "Cura 10% de dano e estanca sangramento." },
-  { key: "kit_socorros", group: "cura", tier: 1, price: 8, name: "Kit de Primeiros Socorros", category: "cura", healPct: 20,
+  { key: "kit_socorros", group: "cura", tier: 1, price: 8, name: "Kit de Primeiros Socorros", category: "cura", healPct: 20, cure: { cleanse: "fogo" }, passive: "Trata queimaduras: apaga chamas do alvo",
     desc: "Cura 20% de dano e estanca sangramento." },
-  { key: "ambrosia", group: "cura", tier: 2, price: 15, name: "Ambrosia (quadradinho)", category: "cura", healPct: 30,
-    desc: "Comida dos deuses com gosto da sua lembrança favorita. Cura 30% de dano. Em excesso, o semideus esquenta demais: o narrador decide." },
-  { key: "nectar", group: "cura", tier: 2, price: 15, name: "Néctar dos Deuses (garrafa)", category: "cura", healPct: 25,
-    desc: "Bebida quente que cura 25% de dano. Em excesso, queima de dentro para fora." },
-  { key: "elixir_asclepio", group: "cura", tier: 3, price: 90, name: "Elixir de Asclépio", category: "cura", healPct: 50,
+  { key: "ambrosia", group: "cura", tier: 2, price: 15, name: "Ambrosia (quadradinho)", category: "cura", cure: { divine: true }, passive: "Deixa Calor Divino por 10 min; repetir antes disso queima (+10 de dano, sem curar)", healPct: 30,
+    desc: "Comida dos deuses com gosto da sua lembrança favorita. Cura 30% de dano." },
+  { key: "nectar", group: "cura", tier: 2, price: 15, name: "Néctar dos Deuses (garrafa)", category: "cura", cure: { divine: true }, passive: "Deixa Calor Divino por 10 min; repetir antes disso queima (+10 de dano, sem curar)", healPct: 25,
+    desc: "Bebida quente que cura 25% de dano." },
+  { key: "elixir_asclepio", group: "cura", tier: 3, price: 90, name: "Elixir de Asclépio", category: "cura", healPct: 50, cure: { cleanse: "tudo" }, passive: "Remove todos os efeitos ruins do alvo",
     desc: "Cura 50% de dano. Preparado com o sangue de uma górgona do lado do bem." },
-  { key: "lagrima_fenix", group: "cura", tier: 3, price: 140, name: "Lágrima de Fênix", category: "cura", healPct: 65,
+  { key: "lagrima_fenix", group: "cura", tier: 3, price: 140, name: "Lágrima de Fênix", category: "cura", healPct: 65, cure: { cleanse: "tudo", barrier: 20 }, passive: "Remove efeitos ruins e deixa uma barreira de 20 por 10 min",
     desc: "Cura 65% de dano e estanca qualquer sangramento." },
 
   // ───────────── consumíveis de combate ─────────────
@@ -162,11 +162,11 @@ export const PERCY_CATALOG = [
       self: [B("Invisível (+5 Agilidade)", { agilidade: 5 }, { acts: 3, min: 30 })] },
     desc: "Quem o veste desaparece da vista de mortais e monstros. As cargas acabam e o item quebra." },
   { key: "fio_ariadne", group: "magico", tier: 2, price: 50, name: "Fio de Ariadne", category: "magico",
-    mg: { text: "até 4 aliados ganham +3 Intelecto por 60 min (labirintos e rastros)", allies: 4, charges: 2, chargesMax: 2,
+    mg: { text: "o fio puxa até 4 aliados de volta: solta prisões, ilusões, medo e hipnose, e dá +3 Intelecto por 60 min", allies: 4, cleanse: "mente", charges: 2, chargesMax: 2,
       ally: [B("Guiado pelo fio (+3 Intelecto)", { intelecto: 3 }, { min: 60 })] },
     desc: "Novelo que nunca acaba e sempre aponta a saída. As cargas acabam e o item quebra." },
   { key: "velo_ouro", group: "magico", tier: 3, price: 220, name: "Velo de Ouro", category: "magico",
-    mg: { text: "cura 3d8 de dano em até 3 aliados", heal: "3d8", allies: 3, charges: 1, chargesMax: 1 },
+    mg: { text: "cura 6d8, estanca sangramento e remove efeitos ruins de até 3 aliados", heal: "6d8", allies: 3, stopBleed: true, cleanse: "tudo", charges: 1, chargesMax: 1 },
     desc: "A lã que cura qualquer ferida. As cargas acabam e o item quebra." },
   { key: "cornucopia", group: "magico", tier: 2, price: 60, name: "Cornucópia Menor", category: "magico",
     mg: { text: "frutas curativas: 1d8 de cura em até 4 aliados", heal: "1d8", allies: 4, charges: 3, chargesMax: 3 },
@@ -183,8 +183,8 @@ export const PERCY_CATALOG = [
       foe: [E("Adormecido pelo Caduceu (perde a próxima ação)", { acts: 1, blockAction: true, bad: 1 })] },
     desc: "Cajado com duas serpentes que sussurram sono. As cargas acabam e o item quebra." },
   { key: "varinha_circe", group: "magico", tier: 3, price: 190, name: "Varinha de Circe", category: "magico",
-    mg: { text: "transforma 1 alvo em porco (perde a próxima ação)", attr: "intelecto", foes: 1, charges: 1, chargesMax: 1,
-      foe: [E("Transformado em porco (perde a próxima ação)", { acts: 1, blockAction: true, bad: 1 })] },
+    mg: { text: "transforma 1 alvo em porco: perde 2 ações e fica com -4 Força e -4 na defesa por 5 min", attr: "intelecto", foes: 1, charges: 1, chargesMax: 1,
+      foe: [E("Transformado em porco (perde 2 ações)", { acts: 2, blockAction: true, bad: 1 }), B("Corpo de porco (-4 Força, -4 defesa)", { forca: -4, defesa: -4 }, { min: 5, bad: 1 })] },
     desc: "Ninguém resiste a um bom porco de estimação. As cargas acabam e o item quebra." },
   { key: "tirso_dionisio", group: "magico", tier: 2, price: 65, name: "Tirso de Dionísio", category: "magico",
     mg: { text: "enlouquece até 2 alvos (-3 Intelecto por 10 min)", attr: "carisma", foes: 2, charges: 2, chargesMax: 2,
@@ -197,7 +197,7 @@ export const PERCY_CATALOG = [
   { key: "perola_protecao", group: "magico", tier: 2, price: 45, name: "Pérola de Poseidon", category: "magico",
     mg: { text: "bolha protetora: barreira que absorve 20 de dano por 30 min", consume: true,
       self: [E("Bolha da pérola (barreira 20)", { absorb: 20, min: 30 })] },
-    desc: "Esmaga-se no chão e envolve quem estiver perto numa bolha de ar. Consome o item." },
+    desc: "Esmaga-se no chão e envolve o portador numa bolha de ar. Consome o item." },
   { key: "amuleto_hecate", group: "magico", tier: 2, price: 58, name: "Amuleto de Hécate", category: "magico",
     mg: { text: "proteção: -3 em cada um dos próximos 5 golpes recebidos", charges: 2, chargesMax: 2,
       self: [E("Proteção de Hécate (-3 por golpe, 5 golpes)", { dr: 3, hits: 5 })] },
@@ -211,8 +211,8 @@ export const PERCY_CATALOG = [
       self: [B("Força amazona (+4 Força, +1d6 corpo a corpo)", { forca: 4 }, { min: 20, dmgBonus: { melee: "1d6" } })] },
     desc: "O cinto da rainha das amazonas. As cargas acabam e o item quebra." },
   { key: "lanterna_hefesto", group: "magico", tier: 1, price: 30, name: "Lanterna de Hefesto", category: "magico",
-    mg: { text: "luz firme: +2 Intelecto por 60 min no escuro", charges: 2, chargesMax: 2,
-      self: [B("Visão clara (+2 Intelecto)", { intelecto: 2 }, { min: 60 })] },
+    mg: { text: "clarão revelador: até 4 aliados ganham +2 Intelecto e +2 no ataque por 10 min", allies: 4, charges: 2, chargesMax: 2,
+      ally: [B("Visão clara (+2 Intelecto, +2 ataque)", { intelecto: 2, ataque: 2 }, { min: 10 })] },
     desc: "Lampião de bronze com chama que não apaga. As cargas acabam e o item quebra." },
 
   // ───────────── equipamentos ─────────────
@@ -224,9 +224,9 @@ export const PERCY_CATALOG = [
     mg: { text: "laçar um inimigo (Agilidade): amarrado, -3 Agilidade e -2 nos ataques por 3 min", attr: "agilidade", free: true, charges: 3, chargesMax: 3,
       foe: [E("Amarrado pela corda (-3 Agilidade, -2 nos ataques)", { min: 3, bad: 1, m: { agilidade: -3, ataque: -2 } })] },
     desc: "Leve e forte. Serve para laçar inimigos (3 usos, depois a corda rompe) e, fora de combate, para escalar, amarrar ou atravessar vãos." },
-  { key: "colar_contas", group: "equipamento", tier: 1, price: 0, name: "Colar de Contas do Acampamento", category: "equipamento",
-    mg: { text: "orgulho do acampamento: +2 Carisma por 30 min", free: true,
-      self: [B("Orgulho do Acampamento (+2 Carisma)", { carisma: 2 }, { min: 30 })] },
+  { key: "colar_contas", group: "equipamento", tier: 1, price: 10, name: "Colar de Contas do Acampamento", category: "equipamento", energyMax: 5, passive: "+5 de Energia Divina máxima",
+    mg: { text: "grito do acampamento: até 4 aliados ganham +2 Carisma e +2 na defesa por 5 min", free: true, allies: 4,
+      ally: [B("Orgulho do Acampamento (+2 Carisma, +2 defesa)", { carisma: 2, defesa: 2 }, { min: 5 })] },
     desc: "Uma conta por verão sobrevivido. Prova que você é do acampamento e lembra a quem olha de quem você é." },
   { key: "ferramentas_hefesto", group: "equipamento", tier: 1, price: 15, name: "Kit de Ferramentas de Hefesto", category: "equipamento",
     mg: { text: "engenhoca: +3 Intelecto por 10 min", free: true, charges: 5, chargesMax: 5,
@@ -234,14 +234,14 @@ export const PERCY_CATALOG = [
       self: [B("Engenhoca improvisada (+3 Intelecto)", { intelecto: 3 }, { min: 10 })] },
     desc: "Chaves, solda e engrenagens: 5 usos, depois o kit se esgota. Cada uso pode virar uma engenhoca (+3 Intelecto) ou conserto de uma armadura ou escudo (1d6 + 2 + 2×Intelecto de durabilidade), em você ou num aliado." },
   { key: "pergaminho_mapa", group: "equipamento", tier: 1, price: 5, name: "Mapa do Acampamento Meio-Sangue", category: "equipamento",
-    mg: { text: "rota conhecida: até 4 semideuses ganham +2 Agilidade por 20 min", free: true, allies: 4,
-      ally: [B("Rota conhecida (+2 Agilidade)", { agilidade: 2 }, { min: 20 })] },
+    mg: { text: "rota conhecida: até 4 semideuses ganham +2 Agilidade e +2 na defesa por 10 min", free: true, allies: 4,
+      ally: [B("Rota conhecida (+2 Agilidade, +2 defesa)", { agilidade: 2, defesa: 2 }, { min: 10 })] },
     desc: "Pergaminho com trilhas, chalés e áreas proibidas. Quem consulta o mapa descobre atalhos e rotas seguras." },
 ];
 
 // ───────────── leva extra: 10 itens ─────────────
 PERCY_CATALOG.push(
-  { key: "unguento_ninfas", group: "cura", tier: 1, price: 5, name: "Unguento das Ninfas", category: "cura", healPct: 15,
+  { key: "unguento_ninfas", group: "cura", tier: 1, price: 5, name: "Unguento das Ninfas", category: "cura", healPct: 15, cure: { cleanse: "fogo" }, passive: "Apaga chamas do alvo",
     desc: "Pasta verde de ervas do bosque. Cura 15% de dano e estanca sangramento." },
   { key: "rede_arremesso", group: "consumivel", tier: 1, price: 7, name: "Rede de Arremesso", category: "magico",
     mg: { text: "prende 1 alvo: -3 Agilidade por 3 min", attr: "agilidade", foes: 1, consume: true,
@@ -261,14 +261,14 @@ PERCY_CATALOG.push(
     def: { absorb: 6, hp: 48 }, desc: "Couro grosso e cerdoso. Absorve 6 por golpe (durabilidade 48)." },
   { key: "multivitaminas_hermes", group: "consumivel", tier: 2, price: 40, name: "Multivitaminas de Hermes", category: "magico",
     mg: { text: "vigor mastigável: +2 em todos os atributos por 10 min", consume: true,
-      self: [B("Vitaminado (+2 em todos os atributos)", { forca: 2, agilidade: 2, intelecto: 2, carisma: 2 }, { min: 10 })] },
+      self: [B("Vitaminado (+2 em todos os atributos)", { forca: 2, agilidade: 2, vigor: 2, intelecto: 2, carisma: 2 }, { min: 10 })] },
     desc: "Pastilhas em forma de deuses. Consome o item." },
   { key: "lanca_eletrica", group: "corpo", tier: 3, price: 145, name: "Lança Elétrica de Ares", category: "arma",
-    atk: { attr: "forca", dmg: "4d8", range: "melee", bleed: 20 },
-    desc: "Haste vermelha com ponta que estala de eletricidade. Presente do deus da guerra." },
+    atk: { attr: "forca", dmg: "4d8", range: "melee", bleed: 20, dt: "elétrico" },
+    passive: "Dano elétrico: fere mais quem é vulnerável a eletricidade", desc: "Haste vermelha com ponta que estala de eletricidade. Presente do deus da guerra." },
   { key: "arco_apolo", group: "distancia", tier: 3, price: 165, name: "Arco Dourado de Apolo (10 flechas)", category: "arma",
-    atk: { attr: "agilidade", dmg: "4d8", range: "ranged", bleed: 30, ammo: 10, ammoMax: 10 },
-    desc: "Brilha como o sol do meio-dia. Cada ataque gasta 1 flecha." },
+    atk: { attr: "agilidade", dmg: "4d8", range: "ranged", bleed: 30, ammo: 10, ammoMax: 10, dt: "luminoso" },
+    passive: "Dano luminoso: fere mais mortos-vivos e espectros", desc: "Brilha como o sol do meio-dia. Cada ataque gasta 1 flecha." },
   { key: "elmo_trevas", group: "magico", tier: 3, price: 240, name: "Elmo das Trevas de Hades", category: "magico",
     mg: { text: "pavor: até 3 alvos com -4 no ataque por 5 min", attr: "carisma", foes: 3, charges: 1, chargesMax: 1,
       foe: [B("Apavorado (-4 ataque)", { ataque: -4 }, { min: 5, bad: 1 })] },
@@ -299,7 +299,12 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 // Hermes compra por metade do preço original do catálogo (itens sem preço, como itens de missão ou personalizados, não são comprados)
 export function sellValue(it){
   const c = PERCY_BY_KEY[it && it.key];
-  return c && c.price > 0 ? Math.max(1, Math.floor(c.price / 2)) : 0;
+  if (!c || !(c.price > 0) || it.broken || it.def?.broken) return 0;
+  // o que está gasto vale menos: cargas e durabilidade que restam
+  let left = 1;
+  if (it.mg && it.mg.charges != null) left *= it.mg.charges / (it.mg.chargesMax || c.mg?.chargesMax || 1);
+  if (it.def && it.def.hpMax) left *= it.def.hp / it.def.hpMax;
+  return left > 0 ? Math.max(1, Math.floor((c.price / 2) * Math.min(1, left))) : 0;
 }
 
 export function percyItemInfo(key){
@@ -317,6 +322,7 @@ export function buildPercyItem(key, quantity = 1){
   if (c.def) it.def = { absorb: c.def.absorb, hp: c.def.hp, hpMax: c.def.hp, equipped: false, broken: false };
   if (c.mg) it.mg = clone(c.mg);
   if (c.healPct) it.healPct = c.healPct;
+  if (c.cure) it.cure = { ...c.cure };
   if (c.energyMax) it.energyMax = c.energyMax;
   if (c.unique) it.unique = true;
   if (c.noSlot) it.noSlot = true;
@@ -331,6 +337,9 @@ export function addPercyItem(items, newItem){
   const list = [...(items || [])];
   const i = newItem.key && stackable(newItem) ? list.findIndex((x) => x.key === newItem.key && stackable(x)) : -1;
   if (i >= 0) list[i] = { ...list[i], quantity: (Number(list[i].quantity) || 0) + newItem.quantity };
+  else if (!stackable(newItem) && newItem.quantity > 1) {
+    for (let n = 0; n < newItem.quantity; n++) list.push({ ...clone(newItem), id: n ? iid() : newItem.id, quantity: 1 });
+  }
   else list.push(newItem);
   return list;
 }
@@ -347,32 +356,57 @@ export function percyPresetOptions(){
 export function itemEffects(it){
   const out = [], uses = (n) => `${n} ${n > 1 ? "usos" : "uso"}, depois quebra`;
   const attr = { forca: "Força", agilidade: "Agilidade", intelecto: "Intelecto", carisma: "Carisma" };
-  if (it.atk) out.push(`Arma: ${it.atk.dmg} de dano, teste de ${attr[it.atk.attr] || it.atk.attr}${it.atk.range === "ranged" ? ", à distância" : ", corpo a corpo"}${it.atk.ammo != null ? `, ${it.atk.ammo} munições` : ""}`);
+  if (it.atk) {
+    const far = it.atk.range === "ranged";
+    out.push(`Arma: ${it.atk.dmg}${far ? "" : " + Força"} de dano, teste de ${attr[it.atk.attr] || it.atk.attr}, ${far ? "à distância" : "corpo a corpo"}`);
+    out.push(`20 natural: dano ×${far ? 3 : 2}`);
+    if (it.atk.bleed) out.push(`${it.atk.bleed}% de chance de sangramento em semideuses (+15% no 20 natural)`);
+    if (it.atk.ammo != null) out.push(`${it.atk.ammo} munições: cada ataque gasta 1 e o narrador repõe`);
+  }
   if (it.def) out.push(`Equipado: reduz ${it.def.absorb} de dano por golpe (durabilidade ${it.def.hp})`);
-  if (it.healPct) out.push(`Cura ${it.healPct}% de dano${/estanca/i.test(it.desc || "") ? " e estanca sangramento" : ""} (1 uso)`);
+  if (it.healPct) out.push(`Cura ${it.healPct}% de dano e estanca sangramento (1 uso)`, "Pode ser usada em você ou num aliado");
   if (it.mg) {
     out.push(it.mg.text.charAt(0).toUpperCase() + it.mg.text.slice(1));
+    if (it.mg.attr && (it.mg.foe || it.mg.dmg)) out.push(`Seu teste de ${attr[it.mg.attr]} contra a defesa de Agilidade do alvo`);
+    const fire = (it.mg.foe || []).find((e) => e.burn);
+    if (fire) out.push(`Chamas por ${fire.min} min: dano crescente a cada ${fire.burn.every} s (o alvo pode tentar apagar uma vez)`);
     if (it.mg.allies && it.mg.energy) out.push(`Divide entre até ${it.mg.allies} semideuses`);
     out.push(it.mg.consume ? "Consumível: 1 uso" : it.mg.charges != null ? uses(it.mg.charges) : "Uso repetível");
     if (!it.mg.consume && !it.mg.free) out.push(`Gasta ${({ 1: 10, 2: 20, 3: 30 })[it.tier]} de Energia Divina por uso`);
   }
   if (it.upgrade) out.push(upgradeText(it.upgrade), "Consumível: 1 uso, sobe o nível da ficha");
   if (it.capBonus) out.push(`Vestida: +${it.capBonus} de capacidade de carga e não ocupa espaço`);
-  if (it.energyMax) out.push(`+${it.energyMax} de Energia Divina máxima enquanto estiver no inventário`);
+  if (it.energyMax && !it.passive) out.push(`+${it.energyMax} de Energia Divina máxima enquanto estiver no inventário`);
+  if (it.passive) out.push(it.passive);
   if (it.mg && it.mg.repair) out.push("Conserta armadura ou escudo: 1d6 + 2 + 2×Intelecto de durabilidade (gasta 1 uso)");
   return out.length ? out : ["Sem bônus na ficha: uso narrativo, o narrador decide o efeito"];
 }
 
 // ───────────── itens narrativos que ganharam função ─────────────
 // Fichas com cópias antigas desses itens recebem a função nova (ou a versão atualizada), mantendo quantidade, id e cargas restantes.
-const NARRATIVE_KEYS = ["corda_seda", "colar_contas", "ferramentas_hefesto", "pergaminho_mapa"];
+const NARRATIVE_KEYS = ["corda_seda", "colar_contas", "ferramentas_hefesto", "pergaminho_mapa", "velo_ouro", "multivitaminas_hermes", "perola_protecao", "varinha_circe", "fio_ariadne", "lanterna_hefesto"];
+// mudanças fora do "mg": cura com efeito extra, tipo de dano, espaço e energia
+const PATCH_KEYS = ["espada_caneta", "escudo_pulso", "lanca_eletrica", "arco_apolo", "colar_contas", "atadura", "unguento_ninfas", "kit_socorros", "ambrosia", "nectar", "elixir_asclepio", "lagrima_fenix"];
+function patchItem(it){
+  const c = it && PATCH_KEYS.includes(it.key) ? PERCY_BY_KEY[it.key] : null;
+  if (!c) return it;
+  const next = { ...it };
+  if (c.noSlot) next.noSlot = true;
+  if (c.energyMax) next.energyMax = c.energyMax;
+  if (c.cure) next.cure = { ...c.cure };
+  if (c.atk && c.atk.dt && it.atk) next.atk = { ...it.atk, dt: c.atk.dt };
+  next.description = c.desc;
+  return sameJson(next, it) ? it : next;
+}
 // compara ignorando a ordem das chaves: o Firestore devolve os mapas em outra ordem
 const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys)
   : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
 const sameJson = (a, b) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));
 export function migrateNarrativeItems(items){
   let changed = false;
-  const out = (items || []).map((it) => {
+  const out = (items || []).map((orig) => {
+    const it = patchItem(orig);
+    if (it !== orig) changed = true;
     if (!it || !NARRATIVE_KEYS.includes(it.key)) return it;
     const c = PERCY_BY_KEY[it.key];
     if (!c || !c.mg) return it;
@@ -418,7 +452,9 @@ export function spendKitCharge(items){
   const kit = findKit(list);
   if (!kit) return { error: "o kit de ferramentas está esgotado" };
   const left = kit.mg.charges != null ? Math.max(0, kit.mg.charges - 1) : null;
-  const next = list.map((i) => i.id !== kit.id ? i : { ...i, mg: { ...i.mg, charges: left != null ? left : i.mg.charges }, ...(left === 0 ? { broken: true } : {}) });
+  const spare = left === 0 && kit.quantity > 1;
+  const next = list.map((i) => i.id !== kit.id ? i : spare ? { ...i, quantity: i.quantity - 1, mg: { ...i.mg, charges: i.mg.chargesMax ?? kit.mg.charges } }
+    : { ...i, mg: { ...i.mg, charges: left != null ? left : i.mg.charges }, ...(left === 0 ? { broken: true } : {}) });
   return { items: next, left, max: kit.mg.chargesMax ?? kit.mg.charges, kitId: kit.id };
 }
 // devolve 1 uso (quando o conserto não pôde ser aplicado depois de gasto)

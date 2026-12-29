@@ -578,6 +578,7 @@ const attrLabel = EN.attrLabel;
 export function itemActions(item, character){
   if (!combatOn(ctx.campaign()) || !canWrite(character)) return "";
   const out = [];
+  if (item.category === "cura" && isPercy(ctx.campaign()) && item.quantity > 0) out.push(`<button class="btn-mini pz-use" data-pitem-use="${item.id}">💉 usar</button>`);
   if (item.atk) out.push(item.atk.ammo != null && item.atk.ammo <= 0 ? `<button class="btn-mini pz-use" disabled title="sem munição">⚔ sem munição</button>` : `<button class="btn-mini pz-use" data-pitem-use="${item.id}">⚔ atacar</button>`);
   if (item.mg && item.mg.repair) {
     const out0 = item.broken || (item.mg.charges != null && item.mg.charges <= 0);
@@ -793,7 +794,8 @@ function resolveAction(character, kind, entryId, actId){
     const entry = { id: `item:${it.id}`, n: it.name, tags: "Item", d: it.description || "", fx: [], acts: [] };
     let act;
     if (isHunger(ctx.campaign()) && it.key === "erva_preta") act = { id: "use", l: "Ministrar Erva Preta (10 de dano)", t: "agilidade", foe: 1, dmg: "10", pierce: true, consumeItem: true, hg: true };
-    else if (it.atk) act = { id: "use", l: `Atacar com ${it.name}`, t: it.atk.attr, [it.atk.range === "ranged" ? "ranged" : "melee"]: true, foe: 1, dmg: it.atk.coated ? coatDice(it.atk.dmg) : it.atk.dmg, ...(isHunger(ctx.campaign()) ? { hg: true, tags: it.atk.tags || [], bleed: it.atk.bleed || 0, coated: !!it.atk.coated, ammo: it.atk.ammo != null } : {}) };
+    else if (it.atk) act = { id: "use", l: `Atacar com ${it.name}`, t: it.atk.attr, [it.atk.range === "ranged" ? "ranged" : "melee"]: true, foe: 1, dmg: it.atk.coated ? coatDice(it.atk.dmg) : it.atk.dmg, ...(isHunger(ctx.campaign()) ? { hg: true, tags: it.atk.tags || [], bleed: it.atk.bleed || 0, coated: !!it.atk.coated, ammo: it.atk.ammo != null } : {}), ...(it.atk.dt ? { dt: it.atk.dt } : {}) };
+    else if (it.category === "cura" && isPercy(ctx.campaign())) act = EN.cureAct(it, ctx.campaign().curePercent ?? 30);
     else act = EN.magicAct(it);
     entry.acts = [act];
     return { entry, act, label: act.l, item: it };
@@ -952,7 +954,7 @@ function openMagnet(holder, kind, entry, act){
   const h = fresh(holder);
   const nrg = NRG.energyCost(kind, entry, act, null, h);
   const list = ctx.characters().filter((c) => !c.isMonster && c.id !== h.id)
-    .flatMap((c) => (c.items || []).filter((it) => /^(arma|escudo)$/.test(it.category) && !it.unique).map((it) => ({ c, it })));
+    .flatMap((c) => (c.items || []).filter((it) => /^(arma|escudo)$/.test(it.category) && !it.unique && it.key !== "espada_caneta").map((it) => ({ c, it })));
   const m = ensureModal();
   m.innerHTML = `<div class="modal-card forja-card"><div class="terminal-bar"><span class="terminal-title">/bin/magnetismo</span><button class="modal-close" data-pz-close aria-label="Fechar">✕</button></div>
     <div class="modal-body kit-modal"><h3 class="pz-modal-title">🧲 Puxar metal</h3><p>Role 1d6 + Intelecto. Com 5 ou mais, o item vai para a sua ficha.</p>
@@ -1190,13 +1192,15 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   }
   // 1) alvos
   for (const t of plan.targets) {
+    if (act.energy && !plan.failed && t.kind !== "foe" && !t.heal && !t.fx.length) continue;
     let target = fresh(t.target);
     const packet = { dt: act.dt || "", dmg: t.dmg ? t.dmg.total : 0, heal: t.heal || 0, stopBleed: !!t.stopBleed, fx: t.fx, src: plan.src, bleed: t.bleed || 0, pierce: !!t.pierce,
       by: character.isMonster ? character.summon?.ownerId : character.id,
       magic: ["mágico", "arcano", "luminoso", "radiante"].includes(act.dt),
       used: (t.resist && t.resist.opposed && t.resist.attr === "agilidade" ? EN.liveFx(target, now).filter((f) => f.dodge).map((f) => f.id) : []).concat(t.take || [], act.eatFx && !plan.failed && t.hit !== false ? EN.liveFx(target, now).filter((f) => String(f.l).startsWith(act.eatFx)).map((f) => f.id) : []) };
+    if (t.kind !== "foe") { if (act.cleanse) packet.cleanse = act.cleanse; if (act.divine) packet.divine = true; }
     target = intercept(character, target, packet);
-    const hasEffect = packet.energy > 0 || packet.used.length || packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length;
+    const hasEffect = packet.energy > 0 || packet.used.length || packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length || packet.cleanse || packet.divine;
     const bits = [];
     if (t.resist && t.resist.opposed) bits.push(`defesa ${attrLabel(t.resist.attr)}: 1d20 (${t.resist.die}) + ${t.resist.bonus} = ${t.resist.total} vs ataque ${t.resist.need} → <b>${t.hit ? "atingido" : "esquivou"}</b>`);
     else if (t.resist) bits.push(`resistência ${attrLabel(t.resist.attr)}: ${t.resist.total}${t.resist.contest ? ` contra ${t.resist.need - 1}` : ` (precisa ${t.resist.need}+)`} → <b>${t.resisted ? "resistiu" : "falhou"}</b>`);
@@ -1249,6 +1253,15 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     }
   }
 
+  if (kind === "item" && (character.items || []).some((i) => `item:${i.id}` === entry.id && i.key === "lamina_estigia")) {
+    const drained = Math.ceil(cardT.reduce((n, x) => n + (x.role === "foe" ? x.applied || 0 : 0), 0) / 4);
+    if (drained > 0) {
+      const back = await deliver(fresh(character), { dmg: 0, heal: drained, stopBleed: false, fx: [], used: [], src: entry.n, bleed: 0, pierce: false }, character, entry, act);
+      logs.push(back.log);
+      selfChips.push({ tone: "good", html: `🖤 a lâmina devolveu <b>${drained}</b> de vida` });
+    }
+  }
+
   // 2) o próprio conjurador: recarga, efeitos próprios e custo (atômico)
   const selfFx = plan.selfFx;
   if (act.eatSelf && !plan.failed) plan.usedFx.push(...EN.liveFx(fresh(character), now).filter((f) => String(f.l).startsWith(act.needSelf)).map((f) => f.id));
@@ -1280,6 +1293,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
         if (act.consumeItem) return it.quantity > 1 ? [{ ...it, quantity: it.quantity - 1 }] : [];
         if (it.mg && it.mg.charges != null) {
           const charges = Math.max(0, it.mg.charges - 1);
+          if (charges === 0 && it.quantity > 1) return [{ ...it, quantity: it.quantity - 1, mg: { ...it.mg, charges: it.mg.chargesMax ?? it.mg.charges } }];
           return [{ ...it, mg: { ...it.mg, charges }, ...(charges === 0 ? { broken: true } : {}) }];
         }
         if (!it.atk) return [it];
@@ -1385,7 +1399,7 @@ async function deliver(target, packet, caster, entry, act){
   }
   await ctx.api.createHit(cid, {
     targetId: target.id, targetKind: target.isMonster ? "monster" : "character", targetName: target.fullName, byName: caster.fullName, byHandle: ctx.handle(),
-    src: packet.src, packet: { dt: packet.dt || "", dmg: packet.dmg, heal: packet.heal, stopBleed: packet.stopBleed, fx: packet.fx, src: packet.src, bleed: packet.bleed || 0, pierce: !!packet.pierce, magic: !!packet.magic, used: packet.used || [], energy: packet.energy || 0 },
+    src: packet.src, packet: { dt: packet.dt || "", dmg: packet.dmg, heal: packet.heal, stopBleed: packet.stopBleed, fx: packet.fx, src: packet.src, bleed: packet.bleed || 0, pierce: !!packet.pierce, magic: !!packet.magic, used: packet.used || [], energy: packet.energy || 0, cleanse: packet.cleanse || "", divine: !!packet.divine },
   });
   return { queued: true, log: `⏳ ${tname} vai sofrer/receber os efeitos de <b>${esc(packet.src)}</b> (de <b>${esc(caster.fullName)}</b>) — aguardando aplicação.` };
 }

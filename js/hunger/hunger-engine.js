@@ -86,7 +86,7 @@ export function buildItem(key, quantity = 1, over = {}){
 }
 
 // só empilha item "intacto" e do mesmo tipo (arma, escudo, item já aberto ou contaminado ficam separados)
-const stateless = (it) => !it.atk && !it.def && !it.contam && !it.coated && (it.usesMax == null || it.uses === it.usesMax);
+const stateless = (it) => !it.atk && !it.def && !it.contam && !it.coated && it.mg?.charges == null && (it.usesMax == null || it.uses === it.usesMax);
 export function canStack(a, b){
   return !!a.key && a.key === b.key && !!a.safe === !!b.safe && (Number(a.refills) || 0) === (Number(b.refills) || 0) && stateless(a) && stateless(b);
 }

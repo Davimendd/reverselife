@@ -331,6 +331,12 @@ export function resolveIncoming(char, amount, now = Date.now(), rng = Math.rando
   if (left <= 0) return { final: 0, fx, items, steps };
   const live = (f) => !(f.until && f.until <= now);
 
+  if (left > 0 && dtKey(dt, magic) === "fogo" && worn(char, "escamas_drakon")) {
+    const half = Math.ceil(left / 2);
+    steps.push(`escamas de drakon: fogo ${left} → ${half}`);
+    left = half;
+  }
+
   // -1) resistências do monstro por tipo de dano (0 = imune, <1 resiste, >1 vulnerável)
   if (char.resist && left > 0) {
     const key = dtKey(dt, magic), mult = char.resist[key];
@@ -426,7 +432,7 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
     // quem causou dano de verdade fica registrado (libera o "Absorver energia vital" do Bidente quando o alvo cair)
     if (packet.by && r.final > 0) patch.hitBy = { ...(char.hitBy || {}), [packet.by]: ((char.hitBy || {})[packet.by] || 0) + r.final };
     // sangramento (armas afiadas): só em fichas de personagem, só se o golpe causou dano de verdade
-    if (packet.bleed > 0 && r.final > 0 && !char.hpMax && !char.bleeding && damage < max && rng() * 100 < packet.bleed) {
+    if (packet.bleed > 0 && r.final > 0 && !char.hpMax && !char.bleeding && !worn(char, "pele_leao") && damage < max && rng() * 100 < packet.bleed) {
       patch.bleeding = { startedAt: now, ticksApplied: 0 };
       packet.bled = true;
       steps.push("🩸 o golpe abriu um sangramento");
@@ -434,7 +440,23 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
   }
   // monstro caiu agora: marca o golpe final (libera a recompensa)
   if (char.hpMax && before < max && damage >= max) { patch.fellAt = now; patch.killer = packet.by || ""; }
-  if (packet.heal > 0) damage = Math.max(0, damage - packet.heal);
+  // Ambrosia e néctar: repetir com o Calor Divino ainda ativo queima em vez de curar
+  let heal = packet.heal;
+  if (packet.divine) {
+    if (fx.some((f) => String(f.l).startsWith("Calor Divino") && !(f.until && f.until <= now))) {
+      heal = 0; damage = Math.min(max, damage + 10); packet.fx = [];
+      steps.push("🔥 excesso de alimento divino: queima por dentro (+10 de dano)");
+    } else packet.fx = (packet.fx || []).concat([makeFx({ l: "Calor Divino (não repita)", min: 10 }, "Alimento divino", now)]);
+  }
+  if (packet.cleanse) {
+    const match = packet.cleanse === "fogo" ? (f) => !!f.burn
+      : packet.cleanse === "mente" ? (f) => f.bad && /pres[oa]|amarrad|enrolad|ilus|fascin|hipnot|enlouq|p[âa]nico|apavorad|aterroriz|paralisad/i.test(String(f.l))
+      : (f) => !!f.bad && !f.phase;
+    const kept = fx.filter((f) => !match(f));
+    if (kept.length < fx.length) steps.push(`✨ ${fx.length - kept.length} efeito(s) removido(s)`);
+    fx = kept;
+  }
+  if (heal > 0) damage = Math.max(0, damage - heal);
   // monstros: dano do tipo certo suspende a regeneração (ex.: fogo cauteriza a Hidra)
   if (char.regen > 0 && (char.regenStop || []).length && packet.dmg > 0 && damage > before && char.regenStop.includes(dtKey(packet.dt, packet.magic)) && !fx.some((f) => f.noRegen)) {
     fx.push({ ...makeFx({ l: "Regeneração suspensa", bad: 1 }, "Regeneração", now), noRegen: true });
@@ -451,7 +473,7 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
       steps.push(`😈 entrou na Fase 2: ${phase}`);
     }
   }
-  const woke = packet.heal > 0 && fx.some((f) => blocksAction(f) && /^inconsciente\b/i.test(String(f.l || "")));
+  const woke = heal > 0 && fx.some((f) => blocksAction(f) && /^inconsciente\b/i.test(String(f.l || "")));
   if (woke) fx = fx.filter((f) => !(blocksAction(f) && /^inconsciente\b/i.test(String(f.l || ""))));
   if (packet.stopBleed && char.bleeding) patch.bleeding = null;
   fx = stackFx(fx, packet.fx || []);
@@ -476,6 +498,9 @@ export function monsterRound(char, now = Date.now()){
   const healed = Math.min(char.regen, dmg);
   return { patch: healed ? { damage: dmg - healed } : null, healed, blocked: false };
 }
+
+// passivas de armaduras e escudos do Percy Jackson (valem só com a peça equipada)
+const worn = (ch, key) => activeDefenseItems(ch.items || []).some((i) => i.key === key);
 
 // ---------- planejamento de uma ação (poder, presente, soco, arma, objeto mágico) ----------
 const DC_DEFAULT = "normal";
@@ -538,7 +563,8 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     const t = { target: foe, kind: "foe", dmg: null, heal: 0, fx: [], resist: null, resisted: false, lines: [] };
     if (opposed) {
       const defenseAttr = act.def || (act.rs && act.rs.a) || "agilidade";
-      const defenseBonus = testAttr(foe, defenseAttr) + rsPen + fxMod(foe, "defesa", now);
+      const aegis = caster.isMonster && caster.tier === "comum" && worn(foe, "egide") ? 4 : 0;
+      const defenseBonus = testAttr(foe, defenseAttr) + rsPen + fxMod(foe, "defesa", now) + aegis;
       const edge = marksOn(foe).reduce((n, f) => n + (f.vs.atk || 0), 0);
       const r = rollD20(defenseAttr, defenseBonus, null, rng,
         fxRollFlag(foe, "dis", ["defesa", defenseAttr], now), fxRollFlag(foe, "adv", ["defesa", defenseAttr], now));
@@ -568,6 +594,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     if ((!opposed || t.hit) && (!act.rs || !t.resisted)) (act.ap || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
     else if ((opposed && t.resisted || !opposed && act.rs && t.resisted)) (act.apOk || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
     if (!opposed || t.hit) (act.apAlways || []).forEach((d) => t.fx.push(makeFx(d, src, now)));
+    if (worn(foe, "escudo_espelhado")) t.fx = t.fx.filter((f) => !/petrific/i.test(f.l));
     out.targets.push(t);
   });
 
@@ -616,7 +643,19 @@ export function magicAct(it){
   if (mg.ally && mg.ally.length) act.apAlly = mg.ally;
   if (mg.self && mg.self.length) act.apSelf = mg.self;
   if (mg.consume) act.consumeItem = true;
+  if (mg.stopBleed) act.stopBleed = true;
+  if (mg.cleanse) act.cleanse = mg.cleanse;
   act.note = !(act.energy || act.dmg || act.heal || act.foe || act.ally || act.apSelf);
+  return act;
+}
+
+// item de cura: pode ir em você ou num aliado, com os extras de cada item
+export function cureAct(it, fallback = 30){
+  const c = it.cure || {};
+  const act = { id: "use", l: `Usar ${it.name}`, heal: String(it.healPct ?? fallback), ally: 1, self: 1, stopBleed: true, consumeItem: true };
+  if (c.cleanse) act.cleanse = c.cleanse;
+  if (c.divine) act.divine = true;
+  if (c.barrier) act.apAlly = [{ l: `Plumas de fênix (barreira ${c.barrier})`, absorb: c.barrier, min: 10 }];
   return act;
 }
 
