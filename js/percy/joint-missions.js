@@ -1,4 +1,4 @@
-// Missões divinas em conjunto (dupla ou trio). Cada parte paga o valor da raridade (MISSION_TIERS);
+// Missões divinas em conjunto (dupla, trio ou quarteto). Cada parte paga o valor da raridade (MISSION_TIERS);
 // quando todas são feitas, cada participante ganha também o bônus abaixo.
 // Se mudar os valores, atualize também claimJointPart nas regras do Firestore.
 export const JOINT_BONUS = { comum: 5, rara: 15, lendaria: 25 };
@@ -60,4 +60,57 @@ export const JOINT_MISSIONS = [
   m("morfeu", "lendaria", "O pesadelo partilhado", "Um mesmo pesadelo está invadindo o acampamento.", [
     ["Quem entra", "Entre no sonho e enfrente o medo que toma a forma do seu personagem."],
     ["Quem molda", "Mude o cenário do sonho para abrir uma saída e diga o que precisou esquecer."]]),
+  m("hera", "comum", "Retrato de família", "Hera quer uma lembrança do chalé.", [
+    ["Quem reúne", "Junte os campistas e resolva a primeira reclamação."],
+    ["Quem registra", "Conte o momento e quem quase ficou de fora."]]),
+  m("artemis", "rara", "Caçada em par", "Um javali ronda o bosque.", [
+    ["O rastreador", "Siga as pegadas e descubra o ponto fraco."],
+    ["O arqueiro", "Atraia a fera e narre o disparo decisivo."]]),
+  m("nike", "rara", "Revezamento alado", "Nike desafia o acampamento.", [
+    ["A largada", "Percorra o primeiro trecho e passe o bastão sob pressão."],
+    ["A chegada", "Recupere o atraso e narre a linha final."]]),
+  m("persefone", "lendaria", "Duas margens", "Um broto murcha entre dois mundos.", [
+    ["Quem desce", "Negocie uma estação a mais no Mundo Inferior."],
+    ["Quem rega", "Mantenha o broto vivo enquanto a geada avança."]]),
+  m("hestia", "comum", "Fogueira de boas-vindas", "Héstia espera um novato.", [
+    ["Quem busca lenha", "Junte a lenha e conte o que achou no caminho."],
+    ["Quem acende", "Acenda o fogo apesar do vento."],
+    ["Quem acolhe", "Apresente o novato e puxe a conversa."]]),
+  m("nemesis", "rara", "Tribunal do pavilhão", "Um item sumiu e acusaram a pessoa errada.", [
+    ["Quem investiga", "Encontre uma prova."],
+    ["Quem defende", "Proteja o acusado sem mentir."],
+    ["Quem julga", "Decida uma reparação justa."]]),
+  m("pa", "rara", "Trilha dos sátiros", "Uma nascente secou.", [
+    ["O guia", "Encontre o caminho pelos sons do bosque."],
+    ["O guardião", "Segure as criaturas que bloqueiam a passagem."],
+    ["O restaurador", "Libere a água e narre o bosque acordando."]]),
+  m("tique", "lendaria", "A roleta do labirinto", "O labirinto muda a cada lance de sorte.", [
+    ["Quem aposta", "Escolha a porta e pague pelo erro."],
+    ["Quem mapeia", "Ache o padrão escondido no acaso."],
+    ["Quem resgata", "Volte por quem ficou preso."]]),
+  m("hermes", "comum", "Correio do acampamento", "As cartas se misturaram.", [
+    ["Quem separa", "Organize a pilha e ache a carta estranha."],
+    ["Quem corre", "Faça a entrega mais difícil."],
+    ["Quem responde", "Leia o destinatário e escreva a resposta."],
+    ["Quem confere", "Prove que nada se perdeu."]]),
+  m("ares", "rara", "Captura da bandeira", "Ares quer guerra, mas com regras.", [
+    ["O batedor", "Localize a bandeira inimiga."],
+    ["A isca", "Atraia os defensores."],
+    ["O corredor", "Pegue a bandeira e fuja."],
+    ["O escudo", "Segure a última investida."]]),
+  m("hefesto", "rara", "Ponte de bronze", "Um desfiladeiro separa o grupo do objetivo.", [
+    ["O projetista", "Desenhe a ponte."],
+    ["O coletor", "Consiga o bronze."],
+    ["O ferreiro", "Monte as peças e corrija uma falha."],
+    ["O primeiro a cruzar", "Teste a ponte sob ataque."]]),
+  m("hera", "lendaria", "As quatro colunas", "O trono de Hera rachou.", [
+    ["Lealdade", "Recuse uma oferta que trairia o grupo."],
+    ["Perdão", "Perdoe uma mágoa verdadeira do personagem."],
+    ["Proteção", "Segure o teto que desaba."],
+    ["Verdade", "Revele o que causou a rachadura."]]),
+  m("zeus", "lendaria", "Os quatro ventos", "Os ventos escaparam e a tempestade cresce.", [
+    ["Norte", "Atravesse a nevasca e prenda o primeiro vento."],
+    ["Sul", "Suporte o calor e acalme o segundo."],
+    ["Leste", "Convença o terceiro com um acordo."],
+    ["Oeste", "Feche o odre antes que todos fujam."]]),
 ];

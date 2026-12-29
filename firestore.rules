@@ -45,7 +45,7 @@ service cloud.firestore {
         && after.keys().hasOnly(['mission', 'intervalMinutes', 'postedAt', 'nextAt', 'completed', 'done'])
         && mission.keys().hasOnly(['id', 'godId', 'godName', 'icon', 'tier', 'title', 'task', 'guide', 'parts'])
         && after.get('done', {}).size() == 0
-        && (!('parts' in mission) || (mission.parts.size() >= 2 && mission.parts.size() <= 3))
+        && (!('parts' in mission) || (mission.parts.size() >= 2 && mission.parts.size() <= 4))
         && mission.get('id', '') is string && mission.get('id', '').size() > 0
         && mission.get('godId', '') is string && mission.get('godName', '') is string
         && mission.get('icon', '') is string
@@ -64,7 +64,7 @@ service cloud.firestore {
       let part = after.get('last', '');
       let done = before.get('done', {});
       return after.diff(before).affectedKeys().hasOnly(['done', 'last', 'completed'])
-        && part in ['p0', 'p1', 'p2']
+        && part in ['p0', 'p1', 'p2', 'p3']
         && !(part in done)
         && after.done.diff(done).affectedKeys().hasOnly([part])
         && after.done.size() == done.size() + 1
@@ -73,7 +73,8 @@ service cloud.firestore {
         && after.done[part].uid == request.auth.uid
         && done.get('p0', {}).get('uid', '') != request.auth.uid
         && done.get('p1', {}).get('uid', '') != request.auth.uid
-        && done.get('p2', {}).get('uid', '') != request.auth.uid;
+        && done.get('p2', {}).get('uid', '') != request.auth.uid
+        && done.get('p3', {}).get('uid', '') != request.auth.uid;
     }
 
     function claimJointPart(campaignId) {

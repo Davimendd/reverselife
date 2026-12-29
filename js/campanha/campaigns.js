@@ -23,7 +23,7 @@ import * as HE from "../hunger/hunger-engine.js";
 import { DISTRICT_BY_N } from "../hunger/hunger-data.js";
 import { specialIcon, lookOf, upgradeText } from "../percy/upgrades.js";
 import { sellValue, itemEffects, percyPresetOptions, percyItemInfo, buildPercyItem, addPercyItem, PERCY_BY_KEY, PERCY_CATALOG, TIER_LABEL } from "../percy/percy-items.js";
-import { DIVINE_MISSIONS, MISSION_TIERS } from "../percy/divine-missions.js";
+import { DIVINE_MISSIONS, MISSION_TIERS, MISSION_GODS } from "../percy/divine-missions.js";
 import { JOINT_MISSIONS } from "../percy/joint-missions.js";
 import { jointCardHtml, openJointPart, planJointPart, jointEvents } from "../percy/joint-board.js";
 import { deathScreen } from "../percy/percy-screens.js";
@@ -1685,12 +1685,12 @@ let divineMissionTimer=null;
 // Sorteio único: cada missão, individual ou em conjunto, tem a mesma chance de sair.
 const MISSION_POOL=[...Object.entries(DIVINE_MISSIONS).flatMap(([godId,list])=>list.map(pick=>({godId,...pick}))),...JOINT_MISSIONS];
 function nextDivineMissionCandidate(intervalMinutes=360){
-  const pick=MISSION_POOL[Math.floor(Math.random()*MISSION_POOL.length)], god=GODS.find(g=>g.id===pick.godId);
+  const pick=MISSION_POOL[Math.floor(Math.random()*MISSION_POOL.length)], god=[...GODS,...MISSION_GODS].find(g=>g.id===pick.godId);
   return {intervalMinutes,mission:{id:`dm_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,godId:god.id,godName:god.n,icon:god.ico,tier:pick.tier,title:pick.title,task:pick.task,...(pick.parts?{parts:pick.parts}:{guide:pick.guide})}};
 }
 function missionWordCount(value){return (String(value||"").match(/\p{L}+/gu)||[]).length;}
-function godColor(id){return GODS.find(g=>g.id===id)?.color||'#d9b365';}
-const GOD_MOTIF={zeus:'bolt',poseidon:'wave',hades:'mist',hecate:'mist',hipnos:'mist',morfeu:'mist',demeter:'leaf',dionisio:'leaf',ares:'ember',hefesto:'ember',apolo:'sun',iris:'rainbow',circe:'spark',afrodite:'spark',atena:'spark',hermes:'wind'};
+function godColor(id){return [...GODS,...MISSION_GODS].find(g=>g.id===id)?.color||'#d9b365';}
+const GOD_MOTIF={zeus:'bolt',poseidon:'wave',hades:'mist',hecate:'mist',hipnos:'mist',morfeu:'mist',demeter:'leaf',dionisio:'leaf',ares:'ember',hefesto:'ember',apolo:'sun',iris:'rainbow',circe:'spark',afrodite:'spark',atena:'spark',hermes:'wind',hera:'spark',artemis:'mist',hestia:'ember',nemesis:'mist',nike:'sun',tique:'spark',persefone:'leaf',pa:'leaf'};
 function divineCelebrate(mission){
   const el=document.createElement('div');el.className='divine-celebrate';el.setAttribute('aria-hidden','true');el.style.setProperty('--god',godColor(mission.godId));
   el.innerHTML=`<span class="divine-celebrate-sigil">${mission.icon}</span>${Array.from({length:14},(_,i)=>`<i style="--x:${6+Math.random()*88}%;--d:${(i*.07).toFixed(2)}s"></i>`).join('')}`;
@@ -1719,7 +1719,7 @@ function renderDivineMissions(){
   const span=Math.max(1,state.nextAt-(state.postedAt||state.nextAt-intervalMinutes*60000)),pct=()=>Math.min(100,Math.max(0,(state.nextAt-Date.now())/span*100));
   const uid=getCurrentUid()||getCurrentHandle()||'local';
   if(mission.parts){
-    divineMissionHost.innerHTML=`${header}<div class="divine-board-content" ${minimized?'hidden':''}>${jointCardHtml(state,{uid,color:godColor(mission.godId),esc:escapeHtml})}</div>`;
+    divineMissionHost.innerHTML=`${header}<div class="divine-board-content" ${minimized?'hidden':''}>${jointCardHtml(state,{uid,color:godColor(mission.godId),motif:GOD_MOTIF[mission.godId],esc:escapeHtml})}</div>`;
     const campaignId=currentCampaign.id;
     divineMissionHost.querySelectorAll('[data-joint-part]').forEach(b=>b.addEventListener('click',()=>openJointPart({
       esc:escapeHtml,godColor,describeError,notice:showNotice,

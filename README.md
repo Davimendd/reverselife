@@ -892,6 +892,6 @@ Antes, ataques do Percy Jackson contra a ficha de outro jogador ficavam "aguarda
 ## Missões divinas em conjunto (Percy Jackson)
 
 - Saem no mesmo quadro e no mesmo sorteio das missões individuais: cada missão tem a mesma chance.
-- Para dupla ou trio. Quem faz a sua parte recebe o valor da raridade (10 / 30 / 50 dracmas); com todas feitas, cada um ganha um bônus (5 / 15 / 25).
+- Para dupla, trio ou quarteto. Quem faz a sua parte recebe o valor da raridade (10 / 30 / 50 dracmas); com todas feitas, cada um ganha um bônus (5 / 15 / 25).
 - Uma parte por conta. Ao expirar incompleta, quem já fez a parte mantém o que recebeu.
 - **Publique novamente o `firestore.rules` no console do Firebase.**

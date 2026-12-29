@@ -86,4 +86,56 @@ export const DIVINE_MISSIONS = {
     { tier:"rara", title:"Máscara de sonho", task:"Assuma uma persona diferente por uma cena curta e use essa forma para descobrir algo que seu personagem esconderia.", guide:"Dê voz e aparência à persona, depois explique o que ela conseguiu dizer com liberdade." },
     { tier:"lendaria", title:"O sonho que invade o real", task:"Impeça que uma criatura saída de um pesadelo atravesse para o mundo desperto, alterando o próprio sonho antes que ele se desfaça.", guide:"Descreva a criatura, a lógica mutável do sonho, três mudanças que tenta fazer e o custo de acordar o grupo." },
   ],
+  hera: [
+    { tier:"comum", title:"Lembrança de família", task:"Conte a Hera um gesto que fez alguém parecer parte da sua família.", guide:"Diga quem foi, o que fez e por que ficou na memória." },
+    { tier:"rara", title:"O juramento mantido", task:"Cumpra uma promessa antiga, mesmo quando quebrá-la seria mais fácil.", guide:"Narre a promessa, a tentação e o preço de mantê-la." },
+    { tier:"lendaria", title:"A casa dividida", task:"Reconcilie um grupo que se trata como família, sem tomar partido nem esconder a verdade.", guide:"Narre a ruptura, cada lado, seu sacrifício e o que volta a unir." },
+  ],
+  artemis: [
+    { tier:"comum", title:"Rastro na lua", task:"Observe o céu ou a noite e descreva um rastro que só um caçador notaria.", guide:"Use sons, pegadas e sombras." },
+    { tier:"rara", title:"Vigília da caçadora", task:"Proteja uma criatura ferida até ela conseguir voltar para casa.", guide:"Narre como a encontrou, o perigo e a despedida." },
+    { tier:"lendaria", title:"A presa impossível", task:"Cace um monstro que ameaça o acampamento sem ferir nada inocente no caminho.", guide:"Narre rastreio, armadilha, um erro, o confronto e o respeito final." },
+  ],
+  hestia: [
+    { tier:"comum", title:"Brasa acesa", task:"Agradeça a Héstia por um lugar onde você se sente em casa.", guide:"Descreva o calor, o cheiro e quem está lá." },
+    { tier:"rara", title:"Lugar à mesa", task:"Acolha alguém que chegou sozinho e faça essa pessoa se sentir bem-vinda.", guide:"Narre o convite, a hesitação e a resposta." },
+    { tier:"lendaria", title:"A última chama", task:"Mantenha a lareira acesa numa noite em que o medo tenta apagá-la.", guide:"Narre a ameaça, o que você entrega ao fogo e quem se reúne a você." },
+  ],
+  nemesis: [
+    { tier:"comum", title:"Balança justa", task:"Conte uma situação em que você foi injusto e como pode reparar.", guide:"Seja específico sem expor ninguém." },
+    { tier:"rara", title:"Dívida cobrada", task:"Devolva o equilíbrio a uma injustiça sem usar crueldade.", guide:"Narre o dano, a escolha e onde você parou." },
+    { tier:"lendaria", title:"O preço da vingança", task:"Enfrente quem feriu você e decida entre revanche e justiça, aceitando o custo.", guide:"Narre a ferida, a oportunidade, a decisão e suas consequências." },
+  ],
+  nike: [
+    { tier:"comum", title:"Pequena vitória", task:"Celebre algo que você conseguiu hoje, por menor que seja.", guide:"Conte o obstáculo e a sensação." },
+    { tier:"rara", title:"Segunda tentativa", task:"Volte a um desafio em que já falhou e tente de outro jeito.", guide:"Narre a derrota antiga, o que mudou e o resultado." },
+    { tier:"lendaria", title:"Louros partilhados", task:"Vença uma disputa decisiva e entregue o crédito a quem tornou isso possível.", guide:"Narre a competição, a virada, o orgulho e a partilha." },
+  ],
+  tique: [
+    { tier:"comum", title:"Cara ou coroa", task:"Lance uma moeda e narre o que cada lado mudaria no dia do seu personagem.", guide:"Conte o resultado e a reação." },
+    { tier:"rara", title:"Aposta calculada", task:"Arrisque algo seu para ajudar alguém sem garantia de sucesso.", guide:"Narre o risco, o acaso e o desfecho." },
+    { tier:"lendaria", title:"A roda que emperrou", task:"O azar tomou o acampamento. Encontre a origem e devolva a sorte ao giro.", guide:"Narre três azares, a investigação, a aposta final e o que ela custa." },
+  ],
+  persefone: [
+    { tier:"comum", title:"Flor de duas estações", task:"Descreva algo que você deixou e algo que ganhou numa mudança.", guide:"Use uma flor, fruta ou estação como símbolo." },
+    { tier:"rara", title:"Sementes de romã", task:"Faça uma escolha que prende você a um compromisso e explique o motivo.", guide:"Narre a oferta, a dúvida e a consequência." },
+    { tier:"lendaria", title:"A primavera presa", task:"Traga de volta do Mundo Inferior um broto do qual a primavera depende.", guide:"Narre a descida, o acordo, a travessia e o primeiro florescer." },
+  ],
+  pa: [
+    { tier:"comum", title:"Escute o bosque", task:"Fique um minuto em silêncio e descreva três sons como se fossem recados de Pã.", guide:"Vale janela, quintal ou cena do RPG." },
+    { tier:"rara", title:"Cuidado selvagem", task:"Limpe ou proteja um pedaço de natureza e conte o que voltou a viver ali.", guide:"Narre o estado inicial, o trabalho e o sinal de vida." },
+    { tier:"lendaria", title:"O pânico na floresta", task:"Acalme uma floresta tomada pelo pânico antes que as criaturas ataquem o acampamento.", guide:"Narre o medo, a origem, sua canção ou gesto e a calma." },
+  ],
 };
+
+// Deuses que só aparecem nas missões (ainda não têm ficha de poderes em olympus-data.js).
+export const MISSION_GODS = [
+  { id:"hera", n:"Hera", ico:"🦚", color:"#4fb3a9" },
+  { id:"artemis", n:"Ártemis", ico:"🏹", color:"#b8c9e8" },
+  { id:"hestia", n:"Héstia", ico:"🔥", color:"#e8884a" },
+  { id:"nemesis", n:"Nêmesis", ico:"⚖️", color:"#a8324a" },
+  { id:"nike", n:"Nike", ico:"🏆", color:"#d9c36a" },
+  { id:"tique", n:"Tique", ico:"🍀", color:"#5fbf6a" },
+  { id:"persefone", n:"Perséfone", ico:"🌺", color:"#d46a9f" },
+  { id:"pa", n:"Pã", ico:"🌿", color:"#7a9e4a" },
+];
