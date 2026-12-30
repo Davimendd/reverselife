@@ -1,0 +1,21 @@
+/* Cards de Poseidon: cada um é uma janela para o fundo do mar */
+.pz-card.poseidon{ --foam:#d8f4ff; color:#e4f5ff; border:1px solid #2f9bd6; border-radius:28px 28px 10px 10px; background:linear-gradient(#0c4a73,#062641 45%,#02101f); box-shadow:inset 0 1px 0 rgba(216,244,255,.45), inset 0 -30px 50px rgba(0,0,0,.45); }
+.pz-card.poseidon.kind-ultimate{ border-width:2px; box-shadow:0 0 26px rgba(47,155,214,.55), inset 0 0 40px rgba(47,155,214,.3); }
+.pz-card.poseidon.kind-presente{ border-color:#c9a24a; }
+.sea-art{ position:relative; height:86px; margin:4px 0 8px; overflow:hidden; border-radius:40px 40px 6px 6px; background:radial-gradient(ellipse at 50% -20%,#8fdcff,#14609a 45%,#052038); }
+.sea-art svg{ position:absolute; }
+.sea-art .w1,.sea-art .w2{ left:0; bottom:0; width:200%; height:44px; fill:#0a4a75; animation:seaDrift 9s linear infinite; }
+.sea-art .w2{ height:26px; fill:#062641; animation-duration:6s; animation-direction:reverse; }
+.sea-art .glyph{ left:50%; top:8px; width:84px; height:66px; margin-left:-42px; fill:none; stroke:var(--foam); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 6px #7fd0ff); }
+.sea-art i{ position:absolute; bottom:-8px; width:6px; height:6px; border:1px solid var(--foam); border-radius:50%; left:14%; animation:seaBubble 4s ease-in infinite; }
+.sea-art i:nth-of-type(2){ left:78%; animation-delay:1.3s; } .sea-art i:nth-of-type(3){ left:88%; animation-delay:2.6s; }
+.pz-card.poseidon.is-spent .sea-art{ filter:grayscale(.75) brightness(.6); }
+.pz-card.poseidon .pz-name{ color:var(--foam); }
+.pz-card.poseidon .pz-desc,.pz-card.poseidon .pz-tags,.pz-card.poseidon .pz-fx{ color:#b7d9ee; }
+.pz-card.poseidon .pz-act{ color:#fff; border:1px solid #6fc4f0; border-radius:999px; background:linear-gradient(#1c78b5,#0b4470); }
+.pz-card.poseidon .pz-act:hover:not(:disabled){ background:linear-gradient(#2f9bd6,#11598f); }
+.pz-card.poseidon .pz-act:focus-visible{ outline:2px solid var(--foam); outline-offset:2px; }
+.pz-card.poseidon .pz-act:disabled{ opacity:.55; }
+@keyframes seaDrift{ to{ transform:translateX(-50%); } }
+@keyframes seaBubble{ to{ transform:translateY(-90px); opacity:0; } }
+@media (prefers-reduced-motion:reduce){ .sea-art *{ animation:none !important; } }

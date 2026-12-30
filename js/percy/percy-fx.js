@@ -78,6 +78,30 @@ function hadesExtra(fxId){
   if (fxId === "julgamento") return `<svg class="pzfx-crack" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="50,100 47,86 54,74 46,60 53,48 49,36 55,24 50,10 52,0"/><polyline points="47,86 34,80 28,68"/><polyline points="53,48 68,42 76,30"/><polyline points="46,60 30,56 20,46"/></svg><span class="pzfx-ghost g1">🗡️</span><span class="pzfx-ghost g2">🔱</span>`;
   return "";
 }
+// Poseidon: uma cena de água própria para cada ação
+function poseidonScene(id){
+  const many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
+  const bolhas = (n) => many(n, () => `<span class="pos-b" style="left:${Math.random() * 100}%;--s:${5 + Math.random() * 18}px;--d:${(Math.random() * .4).toFixed(2)}s"></span>`);
+  const onda = (i) => `<svg class="pos-wave" style="--i:${i}" viewBox="0 0 400 200" preserveAspectRatio="none"><path d="M0 90C50 20 110 10 150 55C130 45 112 55 112 72C150 120 230 130 300 80S380 60 400 75V200H0Z"/></svg>`;
+  const aneis = (cls) => many(3, (i) => `<span class="${cls}" style="--d:${i * .12}s"></span>`);
+  const cena = {
+    "pressao-a": `<span class="pos-jato"></span>${aneis("pos-hit")}`,
+    "pressao-b": `<span class="pos-orbe">${bolhas(9)}</span>`,
+    "mares-a": `<span class="pos-vortice"></span>${bolhas(14)}`,
+    "mares-b": `${aneis("pos-hit pos-puxa")}<span class="pos-vortice"></span>`,
+    "cataclismo-a": many(3, onda) + bolhas(24),
+    "tridente-b": `<span class="pos-coluna"></span>${bolhas(12)}`,
+    "perola-a": `<span class="pos-perola"></span>${aneis("pos-hit")}`,
+    "pressao-c": many(2, onda) + aneis("pos-hit"),
+    "tridente-c": `<span class="pos-vortice"></span>${aneis("pos-hit pos-puxa")}`,
+    "tridente-d": `<span class="pos-jato"></span><span class="pos-coluna"></span>`,
+    "perola-c": `<span class="pos-orbe"></span>`,
+    "manopla_abismo-a": `<span class="pos-orbe">${bolhas(6)}</span>`,
+    "manopla_abismo-b": `<span class="pos-jato"></span>`,
+    "manopla_abismo-c": `<span class="pos-jato"></span>${aneis("pos-hit pos-puxa")}`,
+  }[id] || bolhas(12);
+  return `<div class="pos-cena">${cena}</div>`;
+}
 // deuses cujo ultimate faz a tela tremer
 const SHAKE = new Set(["zeus", "ares", "poseidon", "hefesto", "hades"]);
 
@@ -165,7 +189,7 @@ export function playFx({ god = null, kind = "power", crit = false, title = "", m
     ${fxKey && g.id === "ares" ? aresScene(fxId) : ""}
     ${fxKey && g.id === "hades" ? hadesExtra(fxId) : ""}
     ${fxKey && g.id === "iris" ? irisExtra(fxId) : ""}
-    ${g ? particles(g.id, big, fxId) : ""}
+    ${g && g.id === "poseidon" ? poseidonScene(fxId) : g ? particles(g.id, big, fxId) : ""}
     ${lines.length ? `<div class="pzfx-title">${lines.join("")}</div>` : ""}`;
   document.body.appendChild(el);
 

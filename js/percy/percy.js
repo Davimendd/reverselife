@@ -156,6 +156,20 @@ const cracksSvg = () => `<svg class="corr-cracks" viewBox="0 0 300 400" preserve
 // o card do Correio: um selo de envelope partido com o arco-íris vazando
 const correioSeal = `<div class="corr-seal" aria-hidden="true"><i></i><span>✉</span></div>`;
 
+// Poseidon: "aquário" no topo do card, com um desenho por poder ou presente
+const SEA_GLYPHS = {
+  pressao: '<path d="M8 32h52M14 22h34M14 42h34"/><circle cx="72" cy="32" r="10"/>',
+  mares: '<path d="M40 10C58 32 56 52 40 54S22 32 40 10ZM31 40q9 8 18 0"/>',
+  cataclismo: '<path d="M6 54C14 14 50 2 66 22c-16-8-28 6-16 16 8 8 20 4 24-4-2 14-10 20-22 20Z"/>',
+  tridente: '<path d="M40 58V8M22 10v12q0 14 18 14t18-14V10M34 16l6-9 6 9"/>',
+  perola: '<path d="M10 36Q40-6 70 36M10 36q30 30 60 0M26 18l8 18M54 18l-8 18M40 14v22"/><circle cx="40" cy="42" r="8"/>',
+  manopla_abismo: '<path d="M26 58V36L18 22l6-4 10 12V8h7v20-22h7v22-18h7v32l-8 16Z"/>',
+};
+function seaArt(id){
+  const wave = (c) => `<svg class="${c}" viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M0 20q25-16 50 0t50 0 50 0 50 0V40H0Z"/></svg>`;
+  return `<div class="sea-art" aria-hidden="true">${wave("w1")}<svg class="glyph" viewBox="0 0 80 64">${SEA_GLYPHS[id] || ""}</svg>${wave("w2")}<i></i><i></i><i></i></div>`;
+}
+
 function entryCard(character, kind, entry, writable, now, god){
   const kindLabel = kind === "ultimate" ? "Ultimate" : kind === "presente" ? "Presente divino" : "Poder comum";
   let anyReady = !entry.acts.length;
@@ -202,18 +216,19 @@ function entryCard(character, kind, entry, writable, now, god){
     pool = `<span class="pz-pool" aria-label="${left} de ${entry.pool.n} cargas"><b aria-hidden="true">${"●".repeat(left)}${"○".repeat(entry.pool.n - left)}</b> recarrega em ${entry.pool.rec} min</span>`;
   }
   const relic = kind === "presente" ? `<div class="pz-relic" aria-hidden="true">${giftIcon(entry.id)}<i></i></div>` : "";
-  return `<article class="pz-card kind-${kind} ${god.id === "zeus" ? `zeus zeus-${entry.id}` : ""} ${help ? `circe circe-${entry.id}` : ""} ${god.id === "atena" ? `atena atena-${entry.id}` : ""} ${god.id === "afrodite" ? `afrodite afrodite-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
+  return `<article class="pz-card kind-${kind} ${god.id === "zeus" ? `zeus zeus-${entry.id}` : ""} ${help ? `circe circe-${entry.id}` : ""} ${god.id === "poseidon" ? `poseidon poseidon-${entry.id}` : ""} ${god.id === "atena" ? `atena atena-${entry.id}` : ""} ${god.id === "afrodite" ? `afrodite afrodite-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
     ${entry.corrupt ? cracksSvg() : ""}
     <span class="pz-mark" aria-hidden="true">${god.ico}</span>
     ${relic}
+    ${god.id === "poseidon" ? seaArt(entry.id) : ""}
     <header><b class="pz-name">${esc(entry.n)}${character.upgrades?.powers?.[entry.id] ? ` <small>nv ${character.upgrades.powers[entry.id]}</small>` : ""}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span>${costBadge(entry)}</header>
     ${entry.corrupt ? `<span class="corr-tag">⚠ Poder corrompido</span>${correioSeal}` : ""}
     <span class="pz-tags">${esc(entry.tags)}</span>
     ${help && entry.id !== "frasco" ? `<div class="circe-orb" aria-hidden="true">${help.i}</div>` : ""}
-    <p class="pz-desc">${esc(entry.d)}</p>
+    <p class="pz-desc">${esc(EN.asRounds(entry.d))}</p>
     ${help && entry.id === "frasco" ? flaskArt(entry, face) : ""}
     ${help ? `<details class="circe-info"><summary>ℹ️ Como funciona</summary><div class="circe-how">${help.how.map((h) => `<span>${esc(h)}</span>`).join("")}</div></details>` : ""}
-    <details class="pz-fx"><summary>${ARES_HELP[entry.id] ? "Regras completas" : "ver efeitos"}</summary><ul>${entry.fx.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></details>
+    <details class="pz-fx"><summary>${ARES_HELP[entry.id] ? "Regras completas" : "ver efeitos"}</summary><ul>${entry.fx.map((l) => `<li>${esc(EN.asRounds(l))}</li>`).join("")}</ul></details>
     ${pool}
     <div class="pz-acts">${acts}</div>
     ${entry.id === "fios" ? puppetPanel(character, writable) : ""}
@@ -1191,7 +1206,7 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   // efeitos de tela e som: um por deus; ultimate e 20 natural ocupam a tela inteira
   const godFx = (kind === "comum" || kind === "ultimate" || kind === "presente") ? godOf(character) : null;
   if (!plan.failed && godFx?.id === "hefesto") anvilStrike();
-  if (!plan.failed) playFx({ god: godFx, monster: kind === "mon", kind: kind === "ultimate" ? "ultimate" : "power", crit: plan.crit, title: entry.n, fxId: entry.id });
+  if (!plan.failed) playFx({ god: godFx, monster: kind === "mon", kind: kind === "ultimate" ? "ultimate" : "power", crit: plan.crit, title: entry.n, fxId: godFx?.id === "poseidon" ? `${entry.id}-${act.id}` : entry.id });
   else if (plan.crit) playFx({ crit: true });
   const rows = [];
   const logs = [];

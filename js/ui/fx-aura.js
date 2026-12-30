@@ -7,7 +7,7 @@ const KINDS = [
   ["sangue","🩸","sangrando",/sangr|hemorrag/,1],
   ["gelo","❄️","congelando",/frio|gelo|congel|nevasc/,1],
   ["raio","⚡","eletrizado",/raio|choque|eletr|atordoa/,1],
-  ["agua","💧","sufocando",/asfix|afog|molhad|umid|chuva/,1],
+  ["agua","💧","sufocando",/asfix|afog|molhad|umid|chuva|encharc|esfera|correnteza/,1],
   ["pedra","🪨","petrificado",/petrific|soterr/,1],
   ["preso","⛓️","preso",/enrol|preso|imobil|raiz|vinha|teia|algema|rede/,1],
   ["medo","😱","aterrorizado",/medo|assust|aterror|cacado/,1],
@@ -23,7 +23,8 @@ Object.assign(INFO, { imagem:["🪞","ilusões"], vulneravel:["💔","vulneráve
 const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function kindsOf(f){
-  if (f.burn) return ["fogo"];
+  // veneno também usa "burn" (dano por tempo), mas não é fogo
+  if (f.burn) return [f.burn.poison || /venen|toxic|acid/.test(norm(`${f.l} ${f.tag || ""}`)) ? "veneno" : "fogo"];
   if (f.decoy > 0) return ["imagem"];
   if (f.vuln > 1) return ["vulneravel"];
   const text = norm(`${f.l} ${f.tag || ""}`);
@@ -46,6 +47,16 @@ function bleed(box){
   });
 }
 
+// bolhas: [posição %, tamanho px, duração s, atraso s, altura que sobe px]
+const BUBBLES = [[4,14,3.6,0,90],[10,7,2.6,1.4,60],[19,10,4.2,2.3,70],[33,6,3,.6,40],[48,9,3.8,1.9,50],[63,5,2.8,.2,36],[77,11,4,2.8,74],[88,8,3.2,1.1,62],[94,15,4.6,3.3,110]];
+// gosma escorrendo: [posição %, largura px, comprimento px, duração s, atraso s]
+const OOZE = [[2,7,58,6.5,0],[14,4,24,7.5,2.6],[84,4,30,7,4.1],[96,6,70,6,1.8]];
+function toxic(box){
+  const add = (cls, vars) => { const i = document.createElement("i"); i.className = cls; i.style.cssText = vars; box.appendChild(i); };
+  BUBBLES.forEach(([x, s, t, d, h]) => add("bubble", `--x:${x}%;--s:${s}px;--t:${t}s;--d:-${d}s;--h:${h}px`));
+  OOZE.forEach(([x, w, h, t, d]) => add("ooze", `--x:${x}%;--w:${w}px;--h:${h}px;--t:${t}s;--d:-${d}s`));
+}
+
 export function applyAura(card, entity, state = {}, now = Date.now()){
   if (!card || !entity || state.dead) return;
   const found = new Map();
@@ -65,6 +76,7 @@ export function applyAura(card, entity, state = {}, now = Date.now()){
   kinds.slice(0, 3).forEach((k) => {
     const a = layer.appendChild(el(`aura a-${k}`));
     if (k === "sangue") bleed(a);
+    if (k === "veneno") toxic(a);
   });
   const strip = el("aura-strip");
   kinds.forEach((k) => {

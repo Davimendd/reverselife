@@ -3087,6 +3087,27 @@ body.pzfx-shake{ animation:pzShake .6s ease-in-out; }
 .pzfx-poseidon .l2{ background:radial-gradient(circle at 50% 62%, transparent 0 18%, rgba(190,235,255,.55) 19% 21%, transparent 22% 38%, rgba(190,235,255,.4) 39% 41%, transparent 42%); animation:pzRing .95s ease-out both; }
 @keyframes pzRing{ from{ transform:scale(.3); opacity:1; } to{ transform:scale(1.9); opacity:0; } }
 
+.pos-cena,.pos-cena span,.pos-wave{ position:absolute; display:block; }
+.pos-cena{ inset:0; }
+.pos-b{ bottom:-30px; width:var(--s); height:var(--s); border-radius:50%; border:1.5px solid #d8f4ff; background:radial-gradient(circle at 30% 30%,#fff 0 12%,rgba(150,220,255,.2) 35%); animation:posSobe 1s var(--d) ease-in both; }
+@keyframes posSobe{ to{ transform:translate(12px,-85vh); opacity:0; } }
+.pos-jato{ left:0; top:50%; height:54px; margin-top:-27px; width:72%; border-radius:0 50% 50% 0; background:linear-gradient(90deg,transparent,#14609a 25%,#2f9bd6 70%,#fff); box-shadow:0 0 30px #2f9bd6; transform-origin:left; animation:posJato .9s cubic-bezier(.1,.9,.2,1) both; }
+@keyframes posJato{ 0%{ transform:scale(0,.3); } 35%{ transform:scale(1,1); } 100%{ transform:scale(1.05,0); opacity:0; } }
+.pos-hit{ left:70%; top:50%; width:180px; height:180px; margin:-90px; border-radius:50%; border:4px solid #bdeaff; animation:posAnel .65s calc(.2s + var(--d)) ease-out both; }
+.pos-puxa{ left:50%; animation-direction:reverse; }
+@keyframes posAnel{ 0%{ transform:scale(.1); opacity:0; } 20%{ opacity:1; } 100%{ transform:scale(2); opacity:0; } }
+.pos-orbe,.pos-vortice,.pos-perola{ left:50%; top:50%; width:min(70vw,320px); aspect-ratio:1; translate:-50% -50%; border-radius:50%; }
+.pos-orbe{ overflow:hidden; background:radial-gradient(circle at 35% 30%,rgba(216,244,255,.8),rgba(47,155,214,.35) 30%,rgba(3,29,51,.85)); border:3px solid #9fdcff; box-shadow:0 0 45px #2f9bd6,inset 0 0 40px #9fdcff; animation:posOrbe .95s ease-in-out both; }
+@keyframes posOrbe{ 0%{ transform:scale(2.6); opacity:0; } 45%{ transform:scale(.9); opacity:1; } 60%{ transform:scale(1.04,.96); } 80%{ transform:scale(.95,1.03); opacity:1; } 100%{ transform:scale(.6); opacity:0; } }
+.pos-vortice{ background:repeating-conic-gradient(transparent 0 25deg,rgba(160,230,255,.65) 45deg,transparent 60deg); mask:radial-gradient(circle,transparent 18%,#000 40%,transparent 70%); animation:posGira .95s ease-out both; }
+@keyframes posGira{ 0%{ transform:rotate(0) scale(.3); opacity:0; } 35%{ opacity:1; } 100%{ transform:rotate(240deg) scale(1.4); opacity:0; } }
+.pos-wave{ left:-10%; bottom:0; width:135%; height:calc(72vh - var(--i)*14vh); fill:#062f52; stroke:#d8f4ff; stroke-width:2; animation:posOnda 1.3s calc(var(--i)*.09s) cubic-bezier(.3,.6,.4,1) both; }
+.pos-wave:nth-of-type(2){ fill:#0e5a8c; } .pos-wave:nth-of-type(3){ fill:rgba(47,155,214,.85); }
+@keyframes posOnda{ 0%{ transform:translate(-100%,40%); } 50%{ transform:translate(0,0); } 100%{ transform:translate(35%,100%); opacity:0; } }
+.pos-coluna{ left:50%; bottom:0; width:110px; height:100%; translate:-50%; background:linear-gradient(90deg,transparent,#2f9bd6 25%,#e8f9ff 50%,#2f9bd6 75%,transparent); transform-origin:bottom; animation:posColuna .95s cubic-bezier(.1,.9,.2,1) both; }
+@keyframes posColuna{ 0%{ transform:scaleY(0); } 40%{ transform:scaleY(1); } 100%{ transform:scale(.1,1); opacity:0; } }
+.pos-perola{ width:90px; background:radial-gradient(circle at 35% 30%,#fff,#a9e4ff 45%,#2f9bd6); box-shadow:0 0 60px 20px #7fd0ff; animation:posOrbe .95s both; }
+
 /* HADES — a escuridão se fecha */
 .pzfx-hades .l1{ background:radial-gradient(circle at 50% 50%, transparent 14%, rgba(6,0,16,.96) 72%); animation:pzClose .95s ease-in-out both; }
 @keyframes pzClose{ 0%{ transform:scale(2.4); opacity:0; } 40%{ transform:scale(1); opacity:1; } 100%{ transform:scale(1.5); opacity:0; } }

@@ -168,6 +168,7 @@ let rulesOpen = false;
 export function renderCombat(){
   const champ = $("champPane"), camp = ctx?.campaign();
   if (champ) { champ.hidden = !camp || ctx.classic() || ctx.threatsLabel(); if (!champ.hidden) renderChamp(champ, camp, ctx).catch((e) => console.error(e)); }
+  EN.setRoundsMode(!!camp && !ctx.classic() && !ctx.threatsLabel());
   EN.setCombat(on());
   const view = $("campaignDetailView"), pane = $("cbPane");
   if (!ctx?.campaign() || !pane) return;

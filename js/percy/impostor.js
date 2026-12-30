@@ -17,8 +17,8 @@ const gain = (s, pts) => {
 };
 const ACTS = {
   golpe: { n: "🗡️ Golpe nas sombras", d: "4d8 de dano sem autor, pode sangrar e deixa -2 Agilidade por 30 min.", c: 4, target: 1 },
-  sabotar: { n: "🔧 Sabotagem", d: "-25 de durabilidade na armadura e no escudo equipados e -3 defesa por 30 min.", c: 5, target: 1 },
-  sussurro: { n: "🌀 Sussurros", d: "Drena 60 de Energia Divina e deixa -3 Intelecto e -2 ataque por 30 min.", c: 4, target: 1 },
+  sabotar: { n: "🔧 Sabotagem", d: "-25 de durabilidade na armadura e no escudo equipados e -3 defesa por 5 rodadas.", c: 5, target: 1 },
+  sussurro: { n: "🌀 Sussurros", d: "Drena 60 de Energia Divina e deixa -3 Intelecto e -2 ataque por 5 rodadas.", c: 4, target: 1 },
   veneno: { n: "🐍 Veneno na taça", d: "2d6 que ignora armadura e mais 33 em 1 h, piorando a cada 10 min (ou por rodada). -2 Força e dano recebido ×1,25.", c: 6, target: 1 },
   alibi: { n: "🎭 Álibi", d: "Finge ser vítima: golpe, sabotagem, sussurros ou veneno em você.", c: 2 }
 };

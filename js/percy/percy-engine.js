@@ -49,6 +49,10 @@ export function rollDice(str, rng = Math.random){
 // Na iniciativa, a duração conta em rodadas: o efeito fica sem "until" enquanto tiver "rounds".
 let inCombat = false;
 export const setCombat = (v) => { inCombat = !!v; };
+// Percy Jackson: efeitos duram rodadas também fora da iniciativa (lá, cada ação da ficha gasta 1)
+let roundsMode = false;
+export const setRoundsMode = (v) => { roundsMode = !!v; };
+export const asRounds = (s) => !roundsMode ? s : String(s).replace(/(\(|por |marca de |dura |durante )(\d+) ?(min|h)\b/g, (_, p, n, u) => `${p}${roundsFor(u === "h" ? n * 60 : +n)} rodadas`);
 export const roundsFor = (min) => (min <= 5 ? 2 : min <= 10 ? 3 : min <= 20 ? 4 : min <= 30 ? 5 : 6);
 const toRounds = (f, ms) => { const { until, ...g } = f; const n = roundsFor(ms / 60000); return { ...g, ms, rounds: n, roundsMax: n }; };
 // tick = terminou uma rodada completa
@@ -67,7 +71,7 @@ export function combatFx(list, tick, now = Date.now()){
 // fim do combate: o que sobrou volta a contar no relógio
 export function clockFx(list, now = Date.now()){
   return (list || []).map((f) => {
-    if (f.rounds == null) return f;
+    if (f.rounds == null || (roundsMode && !f.burn)) return f;
     const { rounds, roundsMax, ms, ...g } = f;
     return { ...g, until: now + Math.round(ms * rounds / roundsMax) };
   });
@@ -118,11 +122,15 @@ export function actionBlockers(char, now = Date.now()){
 
 // O jogador perde uma ação inteira. Só os efeitos bloqueadores avançam; bônus e outros efeitos
 // continuam intactos porque a ficha não chegou a executar a ação escolhida.
+const byAction = (f) => roundsMode && !inCombat && f.rounds != null && !f.burn && !(f.sched && f.sched.length);
+const stepRound = (f, now) => { if (f.rounds > 1) return { ...f, rounds: f.rounds - 1 }; const { rounds, ...g } = f; return { ...g, until: now - 1 }; };
+
 export function consumeBlockedAction(char, now = Date.now()){
   const blocked = actionBlockers(char, now);
   if (!blocked.length) return { blocked, fx: char.fx || [] };
   const ids = new Set(blocked.filter((f) => f.acts != null));
-  const fx = (char.fx || []).map((f) => ids.has(f) ? { ...f, acts: f.acts - 1 } : f)
+  const timed = new Set(blocked.filter((f) => f.acts == null && byAction(f)));
+  const fx = (char.fx || []).map((f) => timed.has(f) ? stepRound(f, now) : ids.has(f) ? { ...f, acts: f.acts - 1 } : f)
     .filter((f) => !(ids.has(f) && f.acts <= 0));
   return { blocked, fx };
 }
@@ -133,6 +141,10 @@ export function spendFx(char, usage = {}, now = Date.now()){
   const skip = new Set(usage.skip || []);
   const spent = [];
   const fx = liveFx(char, now).map((f) => {
+    if (byAction(f) && !skip.has(f.id)){
+      spent.push({ id: f.id, l: f.l, left: f.rounds - 1, bad: !!f.bad });
+      return stepRound(f, now);
+    }
     if (!autoSpendable(f) || blocksAction(f) || skip.has(f.id)) return f;
     const keys = spendKeys(f);
     let hit;
@@ -151,7 +163,7 @@ export function spendFx(char, usage = {}, now = Date.now()){
 
 // texto curto: com qual ação este efeito é gasto (mostrado no painel de efeitos)
 export function fxSpendHint(f){
-  if (f.rounds != null) return `dura mais ${f.rounds} ${f.rounds === 1 ? "rodada" : "rodadas"}`;
+  if (f.rounds != null) return `dura mais ${f.rounds} ${f.rounds === 1 ? "rodada" : "rodadas"}${byAction(f) ? " (cada ação sua gasta 1)" : ""}`;
   if (blocksAction(f)) return f.acts != null ? "bloqueia ações; cada tentativa consome 1 ação do efeito" : "bloqueia ações enquanto o efeito estiver ativo";
   if (f.acts == null || f.tag || (f.sched && f.sched.length)) return "";
   const keys = spendKeys(f);
@@ -163,10 +175,10 @@ export function fxSpendHint(f){
 }
 
 export function makeFx(def, src, now = Date.now()){
-  const f = { id: uid(), l: def.l, src: src || "" };
+  const f = { id: uid(), l: roundsMode ? String(def.l).replace(/ \(\d+ (min|h)\)/, "") : def.l, src: src || "" };
   if (def.m) f.m = { ...def.m };
   if (def.min){
-    if (inCombat) Object.assign(f, toRounds(f, def.min * 60000));
+    if (inCombat || (roundsMode && !def.burn)) Object.assign(f, toRounds(f, def.min * 60000));
     else f.until = now + def.min * 60000;
   }
   if (def.acts) f.acts = def.acts;
