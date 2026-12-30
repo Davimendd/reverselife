@@ -63,8 +63,15 @@ export function validateAttrs(attrs){
 
 // ---------- vida / estados do corpo ----------
 // impostor revelado: bônus base + extra conforme a Corrupção
-export const impPct = (c) => (c && c.impostor ? 1.5 + 0.3 * (c.impostor.c || 0) / 100 : 1);
-export const impDr = (c) => (c && c.impostor ? 10 + Math.round(5 * (c.impostor.c || 0) / 100) : 0);
+// k = Corrupção (0 a 100) no momento da revelação
+export const impStats = (k = 0) => ({
+  pct: 1.7 + 0.8 * k / 100,                 // vida, dano e cura dos poderes: ×1,7 a ×2,5
+  dr: 12 + Math.round(18 * k / 100),        // redução por golpe: 12 a 30
+  marks: `${3 + Math.floor(k / 33)}d8`,     // dano extra nas marcas: 3d8 a 6d8
+  punch: `${3 + Math.floor(k / 50)}d8`,     // soco: 3d8 a 5d8
+});
+export const impPct = (c) => (c && c.impostor ? impStats(c.impostor.c || 0).pct : 1);
+export const impDr = (c) => (c && c.impostor ? impStats(c.impostor.c || 0).dr : 0);
 
 export function maxDamageOf(character, now = Date.now()){
   // monstros do bestiário têm vida própria (hpMax); fichas usam 100% + 5 por ponto de Vigor efetivo

@@ -9,7 +9,7 @@ import { useSlot, isHostile, costBadge } from "../campanha/combat.js";
 // ============================================================
 
 import { showAlert, showConfirm } from "../base/dialogs.js";
-import { ATTRS, attrValue, D20_TESTS, d20Message, maxDamageOf, rollD20, fxRollFlag } from "../base/rules.js";
+import { ATTRS, attrValue, D20_TESTS, d20Message, maxDamageOf, rollD20, fxRollFlag, impStats } from "../base/rules.js";
 import { GODS, GOD_BY_ID, godEntries, giftKey } from "./olympus-data.js";
 import { atenaRoost } from "./atena.js";
 import { SUMMON_TEMPLATES } from "../campanha/bestiary-data.js";
@@ -291,7 +291,7 @@ export function percySections(character){
     </section>`}
     <section class="sheet-section pz-section">
       ${sectionTitle("dice", "combate")}
-      <div class="pz-acts pz-punch"><div class="pz-act-row"><button class="pz-act" data-pact="punch|punch|punch" ${writable ? "" : "disabled"}>👊 Soco<small>${character.impostor ? "2d8" : "1d4"} + Força</small></button></div>
+      <div class="pz-acts pz-punch"><div class="pz-act-row"><button class="pz-act" data-pact="punch|punch|punch" ${writable ? "" : "disabled"}>👊 Soco<small>${character.impostor ? impStats(character.impostor.c || 0).punch : "1d4"} + Força</small></button></div>
       <span class="pz-hint">armas, armaduras e objetos mágicos ficam no inventário.</span></div>
     </section>`;
 }

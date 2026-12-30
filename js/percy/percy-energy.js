@@ -2,13 +2,13 @@
 import { attrValue } from "../base/rules.js";
 import { medalBonus } from "../champ/champ-medals.js";
 
-export const ENERGY_BASE = 100, ENERGY_PER_CHA = 5, ENERGY_REFILL_MS = 5 * 3600000, ULT_COST = 85, ITEM_BONUS_CAP = 60;
+export const ENERGY_BASE = 100, ENERGY_PER_CHA = 5, ENERGY_REFILL_MS = 5 * 3600000, ULT_COST = 85;
 
 // relíquias de energia: basta carregar no inventário; cada tipo conta uma vez
 export function itemEnergyBonus(char){
   const seen = new Map();
   (char.items || []).forEach((it) => { if (it.energyMax && (it.quantity ?? 1) > 0) seen.set(it.key || it.id, it.energyMax); });
-  return Math.min(ITEM_BONUS_CAP, [...seen.values()].reduce((a, b) => a + b, 0));
+  return [...seen.values()].reduce((a, b) => a + b, 0);
 }
 export const energyMax = (char) => Math.max(0, ENERGY_BASE + ENERGY_PER_CHA * (Number(attrValue(char, "carisma")) || 0) + itemEnergyBonus(char) + medalBonus(char).energy);
 

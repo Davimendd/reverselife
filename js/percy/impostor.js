@@ -2,9 +2,9 @@
 // só narradores e o dono da ficha conseguem ler. Depois de revelado, ficha.impostor é público.
 import { getDb, getFirestoreFns, getAuthInstance } from "../base/firebase-core.js";
 import { showAlert, showConfirm } from "../base/dialogs.js";
-import { applyPacket, rollDice } from "./percy-engine.js";
+import { applyPacket, rollDice, makeFx } from "./percy-engine.js";
 import * as NRG from "./percy-energy.js";
-import { maxDamageOf } from "../base/rules.js";
+import { maxDamageOf, impStats, BLEED_TICKS, BLEED_TICK_DAMAGE } from "../base/rules.js";
 
 const COOLDOWN = 30 * 60000, DECAY = 3 * 3600000, DECAY_PTS = 10;
 // a humanidade cobra: -10 de Corrupção a cada 3 h (calculado na hora, sem precisar do site aberto)
@@ -16,10 +16,16 @@ const gain = (s, pts) => {
   return { corruption: Math.min(100, k + pts), decayAt: k && s.decayAt ? s.decayAt + periods(s, now) * DECAY : now };
 };
 const ACTS = {
-  golpe: { n: "🗡️ Golpe nas sombras", d: "2d6 de dano, sem autor.", c: 4, target: 1 },
-  sabotar: { n: "🔧 Sabotagem", d: "-10 de durabilidade na armadura ou escudo equipado.", c: 5, target: 1 },
-  sussurro: { n: "🌀 Sussurros", d: "Drena 30 de Energia Divina.", c: 4, target: 1 },
+  golpe: { n: "🗡️ Golpe nas sombras", d: "4d8 de dano sem autor, pode sangrar e deixa -2 Agilidade por 30 min.", c: 4, target: 1 },
+  sabotar: { n: "🔧 Sabotagem", d: "-25 de durabilidade na armadura e no escudo equipados e -3 defesa por 30 min.", c: 5, target: 1 },
+  sussurro: { n: "🌀 Sussurros", d: "Drena 60 de Energia Divina e deixa -3 Intelecto e -2 ataque por 30 min.", c: 4, target: 1 },
   alibi: { n: "🎭 Álibi", d: "Finge ser vítima: golpe, sabotagem ou sussurros em você.", c: 2 }
+};
+// efeito que fica na vítima (o álibi deixa o mesmo, para convencer)
+const SCARS = {
+  golpe: { l: "Ferida das sombras (-2 Agilidade)", m: { agilidade: -2 }, min: 30, bad: 1 },
+  sabotar: { l: "Fivelas cortadas (-3 defesa)", m: { defesa: -3 }, min: 30, bad: 1 },
+  sussurro: { l: "Mente assombrada (-3 Intelecto, -2 ataque)", m: { intelecto: -3, ataque: -2 }, min: 30, bad: 1 }
 };
 // histórico (todos leem) e aviso na ficha da vítima; o álibi usa as mesmas frases
 const OMENS = {
@@ -118,7 +124,7 @@ const STAGES = ["Latente", "Desperto", "Voraz", "Consumado"];
 
 export function impostorPane(ch){
   const s = secrets.get(ch.id); if (!s) return "";
-  const mine = C.isMine(ch), narr = C.isNarrator(), shown = !!ch.impostor, k = shown ? ch.impostor.c : corr(s);
+  const mine = C.isMine(ch), narr = C.isNarrator(), shown = !!ch.impostor, k = shown ? ch.impostor.c : corr(s), pw = impStats(k);
   const next = DECAY - (Math.max(0, Date.now() - (s.decayAt || Date.now())) % DECAY);
   const others = C.characters().filter((c) => c.id !== ch.id);
   const pick = (c, type, on, attr) => `<label class="imp-who"><input type="${type}" name="imp-${type}-${ch.id}" value="${c.id}" ${attr} ${on ? "checked" : ""}><span>${face(c)}<small>${esc(c.fullName)}</small></span></label>`;
@@ -134,13 +140,13 @@ export function impostorPane(ch){
     <header class="imp-head"><span aria-hidden="true">🎭</span><div><h3>${shown ? "A máscara caiu" : "Você é o impostor"}</h3><p>${shown ? "Todos sabem o que você é." : "Ninguém além do narrador sabe. Mantenha assim."}</p></div></header>
     <div class="imp-gauge"><div><b>Corrupção</b><span>${STAGES[Math.min(3, Math.floor(k / 33.4))]}, ${k}/100</span></div>
       <div class="imp-meter"><i style="width:${k}%"></i></div>
-      <small>Ao se revelar: vida +${Math.round(50 + 0.3 * k)}%, redução de ${10 + Math.round(k / 20)} por golpe.</small></div>
+      <small>${shown ? "Seus bônus" : "Ao se revelar"}: vida +${Math.round((pw.pct - 1) * 100)}%, poderes ×${pw.pct.toFixed(2).replace(".", ",")}, redução de ${pw.dr} por golpe, soco ${pw.punch}, marcas +${pw.marks}.</small></div>
     ${shown ? "" : `<p class="imp-human">🕯️ <b>Lute contra sua humanidade.</b> A Corrupção cai ${DECAY_PTS} a cada 3 horas.${k ? ` Próxima queda em ${Math.floor(next / 3600000)} h ${Math.floor(next / 60000) % 60} min.` : ""}</p>`}
     ${shown ? "" : `${mine ? `<h4>Escolha a vítima</h4><div class="imp-row">${others.filter((c) => !dead(c)).map((c) => pick(c, "radio", draft.target === c.id, "data-imp-target")).join("")}</div>
       <div class="imp-grid">${acts}</div>` : ""}
       <h4>Marcas da presa</h4>
       ${marked.length ? `<div class="imp-row">${marked.map((c) => `<span class="imp-who marked"><span>${face(c)}<small>${esc(c.fullName)}</small></span></span>`).join("")}</div>`
-        : mine ? `<small>Escolha 3 (+2d8 de dano após a revelação). Não dá para trocar.</small><div class="imp-row">${others.map((c) => pick(c, "checkbox", draft.marks.has(c.id), "data-mark")).join("")}</div><button class="btn-mini" data-imp="mark">selar as marcas</button>` : "<small>ainda não escolhidas</small>"}`}
+        : mine ? `<small>Escolha 3 (+${pw.marks} de dano após a revelação, cresce com a Corrupção). Não dá para trocar.</small><div class="imp-row">${others.map((c) => pick(c, "checkbox", draft.marks.has(c.id), "data-mark")).join("")}</div><button class="btn-mini" data-imp="mark">selar as marcas</button>` : "<small>ainda não escolhidas</small>"}`}
     <h4>Pactos sombrios</h4><ul class="imp-pacts">${pacts || "<li><span>Nenhum pacto por enquanto.</span></li>"}</ul>
     ${narr && !shown ? `<div class="imp-new"><input data-pact-t maxlength="200" placeholder="missão secreta" value="${esc(draft.t)}"><input data-pact-r type="number" min="5" max="100" value="${draft.r}" aria-label="Corrupção do pacto"><button class="btn-mini" data-imp="pact">enviar pacto</button></div>` : ""}
     ${mine && !shown && !dead(ch) ? `<button class="imp-reveal" data-imp="reveal">Revelar-se</button>` : ""}
@@ -178,16 +184,23 @@ async function act(card, ch, id, n){
   await mutate(target, (d) => {
     ok = true; spared = false;
     const omens = [...(d.omens || []), { id: `${Date.now()}${Math.random().toString(36).slice(2, 6)}`, k: kind, at: Date.now() }].slice(-10);
-    if (kind === "sussurro") return { energy: NRG.spendEnergy(d, fake ? 10 : 30), omens };
+    const scar = makeFx(SCARS[kind], "sombras");
+    const hit = (dmg, bleed = 0) => applyPacket({ ...d, id: target.id }, { dmg, bleed, heal: 0, fx: [scar], used: [], src: "sombras" });
+    if (kind === "sussurro") return { ...hit(0).patch, energy: NRG.spendEnergy(d, fake ? 20 : 60), omens };
     if (kind === "sabotar") {
-      const it = (d.items || []).find((i) => i.def && i.def.equipped && !i.def.broken);
-      if (!it) { ok = false; return null; }
-      const hp = Math.max(0, it.def.hp - (fake ? 5 : 10));
-      return { omens, items: d.items.map((i) => i === it ? { ...i, def: { ...i.def, hp, broken: !hp, equipped: !!hp } } : i) };
+      const worn = (i) => i.def && i.def.equipped && !i.def.broken;
+      if (!(d.items || []).some(worn)) { ok = false; return null; }
+      const items = d.items.map((i) => {
+        if (!worn(i)) return i;
+        const hp = Math.max(0, i.def.hp - (fake ? 10 : 25));
+        return { ...i, def: { ...i.def, hp, broken: !hp, equipped: !!hp } };
+      });
+      return { ...hit(0).patch, omens, items };
     }
-    const r = applyPacket({ ...d, id: target.id }, { dmg: rollDice(fake ? "1d6" : "2d6").total, heal: 0, fx: [], used: [], src: "sombras" });
-    // a parte humana não deixa o golpe matar
+    const r = hit(rollDice(fake ? "2d6" : "4d8").total, fake ? 25 : 60);
+    // a parte humana não deixa o golpe matar, nem na hora nem pelo sangramento que ele abrir
     if ((r.patch.damage ?? d.damage ?? 0) >= maxDamageOf(d)) { spared = true; return null; }
+    if (r.after + BLEED_TICKS * BLEED_TICK_DAMAGE >= r.max) delete r.patch.bleeding;
     return { ...r.patch, omens };
   });
   if (spared) return remorse(target, target.id === ch.id);

@@ -4,7 +4,7 @@
 // Convenção: 1 ponto de dano = 1% de dano na ficha.
 // ============================================================
 
-import { ATTRS, attrValue, activeAttrEffectBonus, D20_TESTS, rollD20, fxRollFlag, maxDamageOf, passiveOf, impPct, impDr } from "../base/rules.js";
+import { ATTRS, attrValue, activeAttrEffectBonus, D20_TESTS, rollD20, fxRollFlag, maxDamageOf, passiveOf, impPct, impDr, impStats } from "../base/rules.js";
 import { BLEED_CHANCE_CRIT_BONUS } from "../hunger/hunger-data.js";
 import { gainEnergy } from "./percy-energy.js";
 
@@ -517,7 +517,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
   // opções marcadas (alvo úmido, sem água etc.)
   const chosen = (act.opt || []).filter((o) => opts[o.id]);
   const mult = chosen.reduce((m, o) => m * (o.mult || 1), 1);
-  const dmgDice = act.id === "punch" && caster.impostor ? "2d8" : (chosen.find((o) => o.dmg) || {}).dmg || act.dmg;
+  const dmgDice = act.id === "punch" && caster.impostor ? impStats(caster.impostor.c || 0).punch : (chosen.find((o) => o.dmg) || {}).dmg || act.dmg;
   const pw = boost ? impPct(caster) : 1;
   const healAdd = chosen.map((o) => o.healAdd).filter(Boolean);
   const rsPen = chosen.reduce((s, o) => s + (o.rsPen || 0), 0);
@@ -583,7 +583,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     }
     const dealDmg = (!opposed || t.hit) && dmgDice && (!act.dmgFail || !t.resisted);
     if (dealDmg) {
-      const marked = (caster.impostor?.marks || []).includes(foe.id) ? ["2d8"] : [];
+      const marked = (caster.impostor?.marks || []).includes(foe.id) ? [impStats(caster.impostor.c || 0).marks] : [];
       const breach = marksOn(foe).filter((f) => f.vs.dmg && !out.usedFx.includes(f.id));
       breach.forEach((f) => { if (f.once) out.usedFx.push(f.id); });
       const base = rollDice([dmgDice, ...extra, ...marked, ...breach.map((f) => f.vs.dmg)].join("+") + (forcaBonus ? `+${forcaBonus}` : "") + (passiveFlat ? `+${passiveFlat}` : ""), rng);
