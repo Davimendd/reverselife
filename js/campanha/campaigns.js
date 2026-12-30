@@ -1972,7 +1972,7 @@ const EVENT_CATEGORIES = {
 //   eventos → tudo o que é administrativo ou do narrador (regras, cargos, ficha, energia, recargas, cenário...)
 const EVENT_ICON_CATEGORY = {
   "🎲": "dice", "🪨": "dice",
-  "🗡️": "combat", "⛓️": "combat", "👁️": "combat",
+  "🗡️": "combat", "⛓️": "combat", "👁️": "combat", "🐍": "combat",
   "✨": "combat", "⚡": "combat", "🎁": "combat", "⚔️": "combat", "🛡️": "combat", "🧯": "combat", "🔥": "combat",
   "🩸": "combat", "💚": "combat", "☠️": "combat", "🩹": "combat", "👻": "combat", "💨": "combat",
   "⛔": "combat", "⏳": "combat", "🌀": "combat", "🥀": "combat",

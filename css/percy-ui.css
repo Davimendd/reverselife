@@ -243,6 +243,7 @@
 .imp select,.imp input:not([type=radio]):not([type=checkbox]){background:#0d0406;color:inherit;border:1px solid #6b1420;border-radius:6px;padding:7px;max-width:100%}
 .imp-pacts{list-style:none;margin:0;padding:0;display:grid;gap:6px}.imp-pacts li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border-left:3px solid #c51e36;background:#160709}
 .imp-pacts li span{flex:1;min-width:120px}.imp-pacts .done{opacity:.55}.imp-new{display:flex;flex-wrap:wrap;gap:6px}
+.imp-delay{align-items:center;margin-bottom:8px}.imp-delay input{width:64px;padding:6px 8px;background:#160709;color:inherit;border:1px solid #5c1220;border-radius:6px}.imp-delay small{flex-basis:100%;opacity:.7}
 .imp-reveal{background:linear-gradient(#b3132a,#5c0712);color:#fff;border:1px solid #ff4459;border-radius:10px;padding:16px;font:700 1.3rem var(--font-title);cursor:pointer;box-shadow:0 0 22px #e0142f88}
 .character-card.is-impostor{border-color:#d0102c;box-shadow:0 0 0 2px #d0102c,0 0 28px #d0102c88;background-image:linear-gradient(160deg,#3a0610,transparent 55%)}
 .character-card.is-impostor img{filter:saturate(1.4) contrast(1.15) hue-rotate(-12deg)}
@@ -521,3 +522,30 @@
 .mar-choice input{ accent-color:#ff5ca8; }
 .mar-choice span{ display:grid; }
 .mar-choice small{ opacity:.7; }
+/* veneno: frasco, doses e antídotos */
+.vn{--v:#a4e35a;--vd:#47701f;--ink:#eaf3de;display:grid;gap:12px;margin:0 0 10px;padding:14px;border:1px solid var(--vd);border-radius:14px 14px 22px 22px;color:var(--ink);background:radial-gradient(120% 70% at 0 0,#2c4a14 0,transparent 60%),radial-gradient(90% 60% at 100% 100%,#35163a 0,transparent 70%),#0d130a}
+.vn h4,.vn h5,.vn p{margin:0}
+.vn-head{display:flex;align-items:center;gap:12px}.vn-head>div{flex:1;min-width:0}
+.vn-head h4{font:700 1.15rem var(--font-title);color:var(--v)}.vn-head p{font-size:.82rem;opacity:.85}
+.vn-time{font-variant-numeric:tabular-nums;font-size:.95rem;white-space:nowrap}
+.vn-x{background:none;border:0;color:inherit;opacity:.6;cursor:pointer;padding:6px}
+.vn-vial{position:relative;flex:none;width:30px;height:54px;border:2px solid #cfe8b8aa;border-top-width:5px;border-radius:5px 5px 15px 15px;overflow:hidden}
+.vn-liquid{position:absolute;inset:auto 0 0;height:calc(var(--fill) * 88%);background:linear-gradient(var(--v),var(--vd))}
+.vn-liquid i{position:absolute;bottom:2px;left:5px;width:5px;height:5px;border-radius:50%;background:#eaffd0aa;animation:vn-bubble 2.4s ease-in infinite}
+.vn-liquid i:nth-child(2){left:14px;animation-delay:-.9s}.vn-liquid i:nth-child(3){left:19px;width:3px;height:3px;animation-delay:-1.7s}
+@keyframes vn-bubble{to{transform:translateY(-40px);opacity:0}}
+.vn-doses{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;list-style:none;margin:0;padding:0}
+.vn-doses li{position:relative;display:grid;justify-items:center;gap:4px;font-weight:700}
+.vn-doses li+li::before{content:"";position:absolute;top:8px;right:calc(50% + 11px);width:calc(100% - 22px);height:2px;background:var(--vd)}
+.vn-doses i{width:14px;height:14px;margin-top:2px;border:2px solid var(--v);border-radius:0 50% 50% 50%;transform:rotate(45deg)}
+.vn-doses .gone{opacity:.4}.vn-doses .gone i{background:var(--vd);border-color:var(--vd)}
+.vn-doses .next{color:var(--v)}.vn-doses .next i{background:var(--v);animation:vn-drop 1.4s ease-in-out infinite}
+@keyframes vn-drop{50%{box-shadow:0 0 12px 3px #a4e35a99}}
+.vn-next{text-align:center;font-size:.95rem}.vn-next b{color:var(--v);font-variant-numeric:tabular-nums}
+.vn-cures{display:grid;gap:8px;padding-top:10px;border-top:1px dashed var(--vd)}
+.vn-cures h5{font:700 .95rem var(--font-title)}.vn-cures>div{display:flex;flex-wrap:wrap;gap:8px}
+.vn-cure{padding:10px 14px;border:0;border-radius:8px;background:var(--v);color:#132007;font-family:inherit;font-size:.9rem;font-weight:700;cursor:pointer}
+.vn-expel{display:grid;justify-items:center;gap:2px;padding:10px;border:1px solid var(--v);border-radius:8px;background:transparent;color:var(--ink);font-weight:700;cursor:pointer}.vn-expel small{font-weight:400;opacity:.75}
+.vn button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.vn details{font-size:.82rem;opacity:.85}.vn summary{cursor:pointer}.vn-tried{font-size:.85rem;opacity:.8}
+@media (prefers-reduced-motion:reduce){.vn *{animation:none!important}}

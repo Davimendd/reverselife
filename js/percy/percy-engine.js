@@ -56,6 +56,8 @@ export function combatFx(list, tick, now = Date.now()){
   return (list || []).map((f) => {
     if (f.rounds != null){
       if (!tick) return f;
+      // veneno: cada rodada completa vale um tique (adianta o relógio dele em um intervalo)
+      if (f.burn?.poison) f = { ...f, burnStart: f.burnStart - f.burn.every * 1000 };
       if (f.rounds > 1) return { ...f, rounds: f.rounds - 1 };
       const { rounds, ...g } = f; return { ...g, until: now - 1 };   // venceu: a limpeza normal remove
     }
@@ -175,7 +177,7 @@ export function makeFx(def, src, now = Date.now()){
   if (def.vuln > 1) f.vuln = def.vuln;          // vida reduzida: o dano que chega ao corpo é multiplicado
   if (def.dmgBonus) f.dmgBonus = { ...def.dmgBonus };
   if (def.end) f.end = { ...def.end };
-  if (def.burn) { f.burn = { d: def.burn.d || 1, g: def.burn.g || 0, every: def.burn.every || 30 }; f.burnStart = now; f.burnTicks = 0; }
+  if (def.burn) { f.burn = { d: def.burn.d || 1, g: def.burn.g || 0, every: def.burn.every || 30, ...(def.burn.poison ? { poison: true } : {}) }; f.burnStart = now; f.burnTicks = 0; }
   if (def.blockAction) f.blockAction = true;
   for (const k of ["adv", "dis", "retaliate", "rdt", "reflect", "only", "dodge", "breakOnAttack"]) if (def[k]) f[k] = def[k];
   if (def.vs) f.vs = { ...def.vs };            // bônus só contra alvos marcados (f.vs.ids)
@@ -209,6 +211,8 @@ export function burnTick(char, now = Date.now()){
   let dmg = 0, changed = false;
   const lines = [];
   const mult = char.resist && char.resist["fogo"] != null ? char.resist["fogo"] : 1;
+  // o veneno nunca mata sozinho: para sempre em 1 ponto antes do limite
+  let room = null;
   const fx = (char.fx || []).map((f) => {
     if (!f.burn || f.burnStart == null) return f;
     const every = Math.max(5, f.burn.every || 30) * 1000;
@@ -217,9 +221,13 @@ export function burnTick(char, now = Date.now()){
     if (due <= done) return f;
     let sum = 0;
     for (let n = done; n < due; n++) sum += (f.burn.d || 1) + (f.burn.g || 0) * n;
-    sum = Math.round(sum * mult);
+    if (f.burn.poison) {
+      room ??= Math.max(0, maxDamageOf(char, now) - (char.damage || 0) - 1);
+      sum = Math.min(sum, room);
+      room -= sum;
+    } else sum = Math.round(sum * mult);
     dmg += sum; changed = true;
-    lines.push({ l: f.l, ticks: due - done, amount: sum });
+    if (sum) lines.push({ l: f.l, ticks: due - done, amount: sum, poison: !!f.burn.poison });
     return { ...f, burnTicks: due };
   });
   return { fx, dmg, changed, lines };
@@ -448,12 +456,17 @@ export function applyPacket(char, packet, now = Date.now(), rng = Math.random){
   let heal = packet.heal;
   if (packet.divine) {
     if (fx.some((f) => String(f.l).startsWith("Calor Divino") && !(f.until && f.until <= now))) {
-      heal = 0; damage = Math.min(max, damage + 10); packet.fx = [];
+      heal = 0; damage = Math.min(max, damage + 10); packet.fx = []; packet.antidote = false;
       steps.push("🔥 excesso de alimento divino: queima por dentro (+10 de dano)");
     } else packet.fx = (packet.fx || []).concat([makeFx({ l: "Calor Divino (não repita)", min: 10 }, "Alimento divino", now)]);
   }
+  // antídoto: tira o veneno inteiro (dano contínuo e penalidades)
+  if (packet.antidote && fx.some((f) => f.burn?.poison)) {
+    fx = fx.filter((f) => !f.burn?.poison);
+    steps.push("🧴 o antídoto neutralizou o veneno");
+  }
   if (packet.cleanse) {
-    const match = packet.cleanse === "fogo" ? (f) => !!f.burn
+    const match = packet.cleanse === "fogo" ? (f) => !!f.burn && !f.burn.poison
       : packet.cleanse === "mente" ? (f) => f.bad && /pres[oa]|amarrad|enrolad|ilus|fascin|hipnot|enlouq|p[âa]nico|apavorad|aterroriz|paralisad/i.test(String(f.l))
       : (f) => !!f.bad && !f.phase;
     const kept = fx.filter((f) => !match(f));
@@ -660,6 +673,7 @@ export function cureAct(it, fallback = 30){
   const act = { id: "use", l: `Usar ${it.name}`, heal: String(it.healPct ?? fallback), ally: 1, self: 1, stopBleed: true, consumeItem: true };
   if (c.cleanse) act.cleanse = c.cleanse;
   if (c.divine) act.divine = true;
+  if (c.antidote) act.antidote = true;
   if (c.barrier) act.apAlly = [{ l: `Plumas de fênix (barreira ${c.barrier})`, absorb: c.barrier, min: 10 }];
   return act;
 }

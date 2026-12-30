@@ -15,7 +15,7 @@ import { atenaRoost } from "./atena.js";
 import { SUMMON_TEMPLATES } from "../campanha/bestiary-data.js";
 import * as EN from "./percy-engine.js";
 import { openUpgrade, boostAct, canBoost, applyUpgrade as EU, levelBadge } from "./upgrades.js";
-import { migrateNarrativeItems, kitRepair, KIT_KEY, kitUsable, findKit, repairable, kitRepairRoll, spendKitCharge, refundKitCharge, applyRepair } from "./percy-items.js";
+import { migrateNarrativeItems, kitRepair, KIT_KEY, kitUsable, findKit, repairable, kitRepairRoll, spendKitCharge, refundKitCharge, applyRepair, isAntidote, ANTIDOTE_NAMES } from "./percy-items.js";
 import { resultCardHtml, repairCardHtml, fxChip } from "../ui/result-card.js";
 import { icon } from "../ui/icons.js";
 import { giftIcon } from "../ui/gift-icons.js";
@@ -238,8 +238,8 @@ export function fxChips(character, writable, now, opts = {}){
     if (f.dr != null) bits.push(`<em>-${f.dr} por golpe</em>`);
     if (f.decoy > 0) bits.push(`<em title="cada imagem absorve um golpe inteiro">🪞 ${f.decoy} ${f.decoy === 1 ? "imagem" : "imagens"}</em>`);
     if (f.vuln > 1) bits.push(`<em title="o dano que chega ao corpo é multiplicado">💔 dano ×${String(f.vuln).replace(".", ",")}</em>`);
-    if (f.burn) bits.push(`<em title="dano do próximo tique (cresce a cada ${f.burn.every}s)">🔥 próximo -${EN.burnNext(f)}</em>`);
-    if (f.burn && f.tried) bits.push(`<em title="só dá para tentar uma vez">já tentou apagar</em>`);
+    if (f.burn) bits.push(`<em title="dano do próximo tique (a cada ${f.burn.poison ? "10 min, ou a cada rodada na iniciativa" : `${f.burn.every}s`})">${f.burn.poison ? "🐍" : "🔥"} próximo -${EN.burnNext(f)}</em>`);
+    if (f.burn && f.tried) bits.push(`<em title="só dá para tentar uma vez">já tentou ${f.burn.poison ? "expelir" : "apagar"}</em>`);
     const atn = !f.bad && /^(Análise Absoluta|Arsenal da Deusa|Coruja de Atena|Campo de Batalha Perfeito|Égide de Atena|Elmo da Coruja)$/.test(f.src || "");
     if (f.vs?.ids?.length) {
       const names = allTargets().filter((c) => f.vs.ids.includes(c.id)).map((c) => esc(c.fullName));
@@ -247,7 +247,7 @@ export function fxChips(character, writable, now, opts = {}){
     }
     return `<span class="pz-fxchip ${atn ? "atn " : ""}${f.bad ? "bad" : "good"}${f.look ? ` afro afro-${esc(f.look)}` : ""}" title="${esc(f.src || "")}">
       <span class="pz-fxl">${esc(f.l)}</span>${bits.join("")}
-      ${writable && f.burn && !f.tried ? `<button class="btn-mini" data-fx-douse="${f.id}" title="uma única tentativa: teste de Agilidade (Normal, 10+) para apagar o fogo">🧯 apagar</button>` : ""}
+      ${writable && f.burn && !f.tried ? `<button class="btn-mini" data-fx-douse="${f.id}" title="${f.burn.poison ? "uma única tentativa: teste de Vigor (Difícil, 15+) para expelir o veneno" : "uma única tentativa: teste de Agilidade (Normal, 10+) para apagar o fogo"}">${f.burn.poison ? "🤢 expelir" : "🧯 apagar"}</button>` : ""}
       ${writable && f.acts != null ? `<button class="btn-mini" data-fx-act="${f.id}" title="gastar 1 ação">-1</button>` : ""}
       ${writable ? `<button class="btn-mini" data-fx-del="${f.id}" title="remover">✕</button>` : ""}
     </span>`;
@@ -416,6 +416,36 @@ export function percyFxSummary(character){
   return { n: list.length, bad: list.filter((f) => f.bad).length };
 }
 
+// cartão do veneno: frasco que esvazia, as doses que faltam e como se curar
+function poisonCard(character, f, writable, now){
+  const { d = 3, g = 0, every = 600 } = f.burn, done = f.burnTicks || 0;
+  const total = Math.max(done, Math.round(3600 / every));
+  const left = total - done, next = f.burnStart + (done + 1) * every * 1000;
+  const doses = Array.from({ length: total }, (_, i) => `<li class="${i < done ? "gone" : i === done ? "next" : ""}"><i></i><span>${d + g * i}</span></li>`).join("");
+  const when = !left ? "O veneno já fez todo o estrago que podia."
+    : f.rounds != null ? `<b>-${EN.burnNext(f)}</b> quando a rodada virar`
+    : next <= (f.until || next) ? `<b>-${EN.burnNext(f)}</b> em <b class="pz-timer" data-until="${next}">${fmtMs(next - now)}</b>` : "O efeito está no fim.";
+  const have = (character.items || []).filter((it) => isAntidote(it) && (it.quantity ?? 1) > 0 && !it.broken && !(it.mg?.charges <= 0));
+  const canUse = writable && combatOn(ctx.campaign());
+  const cures = have.map((it) => canUse ? `<button type="button" class="vn-cure" data-pitem-use="${it.id}">Usar ${esc(it.name)}</button>` : `<b class="vn-cure">${esc(it.name)}</b>`).join("");
+  return `<article class="vn" style="--fill:${(left / total).toFixed(2)}" aria-label="envenenado">
+    <header class="vn-head">
+      <span class="vn-vial" aria-hidden="true"><span class="vn-liquid"><i></i><i></i><i></i></span></span>
+      <div><h4>Veneno nas veias</h4><p>Força -2 e todo dano que você recebe vale ×${String(f.vuln || 1).replace(".", ",")}</p></div>
+      ${f.rounds != null ? `<span class="vn-time">${f.rounds} rod.</span>` : f.until ? `<span class="vn-time pz-timer" data-until="${f.until}">${fmtMs(f.until - now)}</span>` : ""}
+      ${writable ? `<button type="button" class="vn-x" data-fx-del="${f.id}" title="remover o efeito" aria-label="remover o veneno">✕</button>` : ""}
+    </header>
+    <ol class="vn-doses" aria-label="dano de cada dose">${doses}</ol>
+    <p class="vn-next">${when}</p>
+    <div class="vn-cures">
+      <h5>Como se curar</h5>
+      ${have.length ? `<div>${cures}</div>` : "<p>Sem antídoto na mochila. Peça a um aliado para usar um em você.</p>"}
+      ${writable ? (f.tried ? `<p class="vn-tried">Você já tentou expelir. Agora só um antídoto.</p>` : `<button type="button" class="vn-expel" data-fx-douse="${f.id}">🤢 Expelir o veneno <small>Vigor 15+, uma tentativa</small></button>`) : ""}
+      <details><summary>Quais itens servem?</summary><p>${esc(ANTIDOTE_NAMES().join(", "))}.</p></details>
+    </div>
+  </article>`;
+}
+
 export function percyEffects(character){
   const now = Date.now();
   const list = liveEffects(character, now);
@@ -434,6 +464,9 @@ export function percyEffects(character){
     if (f.absorb != null) pills.push(`<span class="fx-pill">🛡 barreira ${f.absorb}</span>`);
     if (f.dr != null) pills.push(`<span class="fx-pill">−${f.dr} por golpe</span>`);
     if (f.decoy > 0) pills.push(`<span class="fx-pill" title="cada imagem absorve um golpe inteiro">🪞 ${f.decoy} ${f.decoy === 1 ? "imagem" : "imagens"}</span>`);
+    if (f.vuln > 1) pills.push(`<span class="fx-pill">💔 dano ×${String(f.vuln).replace(".", ",")}</span>`);
+    if (f.burn) pills.push(`<span class="fx-pill">${f.burn.poison ? "🐍" : "🔥"} próximo -${EN.burnNext(f)}</span>`);
+    if (f.burn && f.tried) pills.push(`<span class="fx-pill">já tentou ${f.burn.poison ? "expelir" : "apagar"}</span>`);
     return `<article class="fx-card ${f.bad ? "bad" : "good"}">
       <span class="fx-ico" aria-hidden="true">${f.bad ? "☠" : "✦"}</span>
       <div class="fx-body">
@@ -443,6 +476,7 @@ export function percyEffects(character){
         ${pills.length ? `<div class="fx-pills">${pills.join("")}</div>` : ""}
       </div>
       ${writable ? `<div class="fx-actions">
+        ${f.burn && !f.tried ? `<button class="btn-mini" data-fx-douse="${f.id}" title="${f.burn.poison ? "uma única tentativa: teste de Vigor (Difícil, 15+)" : "uma única tentativa: teste de Agilidade (Normal, 10+)"}">${f.burn.poison ? "🤢 expelir" : "🧯 apagar"}</button>` : ""}
         ${f.acts != null ? `<button class="btn-mini" data-fx-act="${f.id}" title="gastar 1 ação">-1 ação</button>` : ""}
         <button class="btn-mini" data-fx-del="${f.id}" title="remover o efeito" aria-label="remover ${esc(f.l)}">✕</button>
       </div>` : ""}
@@ -450,7 +484,8 @@ export function percyEffects(character){
   };
   return `<section class="sheet-section fx-panel ${bad ? "has-bad" : ""}" aria-label="efeitos ativos">
     <div class="section-title">${icon("activity")}<span>efeitos ativos</span><em class="fx-count">${list.length}</em></div>
-    <div class="fx-grid">${list.map(card).join("")}</div>
+    ${list.filter((f) => f.burn?.poison).map((f) => poisonCard(character, f, writable, now)).join("")}
+    <div class="fx-grid">${list.filter((f) => !f.burn?.poison).map(card).join("")}</div>
   </section>`;
 }
 
@@ -1199,9 +1234,9 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
       by: character.isMonster ? character.summon?.ownerId : character.id,
       magic: ["mágico", "arcano", "luminoso", "radiante"].includes(act.dt),
       used: (t.resist && t.resist.opposed && t.resist.attr === "agilidade" ? EN.liveFx(target, now).filter((f) => f.dodge).map((f) => f.id) : []).concat(t.take || [], act.eatFx && !plan.failed && t.hit !== false ? EN.liveFx(target, now).filter((f) => String(f.l).startsWith(act.eatFx)).map((f) => f.id) : []) };
-    if (t.kind !== "foe") { if (act.cleanse) packet.cleanse = act.cleanse; if (act.divine) packet.divine = true; }
+    if (t.kind !== "foe") { if (act.cleanse) packet.cleanse = act.cleanse; if (act.divine) packet.divine = true; if (act.antidote) packet.antidote = true; }
     target = intercept(character, target, packet);
-    const hasEffect = packet.energy > 0 || packet.used.length || packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length || packet.cleanse || packet.divine;
+    const hasEffect = packet.energy > 0 || packet.used.length || packet.dmg > 0 || packet.heal > 0 || packet.stopBleed || packet.fx.length || packet.cleanse || packet.divine || packet.antidote;
     const bits = [];
     if (t.resist && t.resist.opposed) bits.push(`defesa ${attrLabel(t.resist.attr)}: 1d20 (${t.resist.die}) + ${t.resist.bonus} = ${t.resist.total} vs ataque ${t.resist.need} → <b>${t.hit ? "atingido" : "esquivou"}</b>`);
     else if (t.resist) bits.push(`resistência ${attrLabel(t.resist.attr)}: ${t.resist.total}${t.resist.contest ? ` contra ${t.resist.need - 1}` : ` (precisa ${t.resist.need}+)`} → <b>${t.resisted ? "resistiu" : "falhou"}</b>`);
@@ -1400,7 +1435,7 @@ async function deliver(target, packet, caster, entry, act){
   }
   await ctx.api.createHit(cid, {
     targetId: target.id, targetKind: target.isMonster ? "monster" : "character", targetName: target.fullName, byName: caster.fullName, byHandle: ctx.handle(),
-    src: packet.src, packet: { dt: packet.dt || "", dmg: packet.dmg, heal: packet.heal, stopBleed: packet.stopBleed, fx: packet.fx, src: packet.src, bleed: packet.bleed || 0, pierce: !!packet.pierce, magic: !!packet.magic, used: packet.used || [], energy: packet.energy || 0, cleanse: packet.cleanse || "", divine: !!packet.divine },
+    src: packet.src, packet: { dt: packet.dt || "", dmg: packet.dmg, heal: packet.heal, stopBleed: packet.stopBleed, fx: packet.fx, src: packet.src, bleed: packet.bleed || 0, pierce: !!packet.pierce, magic: !!packet.magic, used: packet.used || [], energy: packet.energy || 0, cleanse: packet.cleanse || "", divine: !!packet.divine, antidote: !!packet.antidote },
   });
   return { queued: true, log: `⏳ ${tname} vai sofrer/receber os efeitos de <b>${esc(packet.src)}</b> (de <b>${esc(caster.fullName)}</b>) — aguardando aplicação.` };
 }
@@ -1496,17 +1531,18 @@ export async function douseFire(character, fxId){
   const ch = fresh(character), now = Date.now();
   const f = EN.liveFx(ch, now).find((x) => x.id === fxId);
   if (!f || !f.burn || f.tried || dousing.has(fxId)) return;
-  if (EN.actionBlockers(ch, now).length) { showAlert("⛔ Esta ficha está impedida de agir, então não dá para tentar apagar o fogo.\n\nNada foi gasto. Esta tentativa não conta como ação desperdiçada: o bloqueio continua.", { title: "/bin/acao_bloqueada" }); return; }
+  const poison = !!f.burn.poison, attr = poison ? "vigor" : "agilidade";
+  if (EN.actionBlockers(ch, now).length) { showAlert(`⛔ Esta ficha está impedida de agir, então não dá para tentar ${poison ? "expelir o veneno" : "apagar o fogo"}.\n\nNada foi gasto. Esta tentativa não conta como ação desperdiçada: o bloqueio continua.`, { title: "/bin/acao_bloqueada" }); return; }
   dousing.add(fxId);
   try {
     const camp = ctx.campaign();
     const insane = !!camp.sanityEnabled && isInsane(ch) && !ch.isMonster;
-    const bonus = insane ? 0 : EN.effAttr(ch, "agilidade", now);
-    const dis = (ch.isMonster ? false : ctx.disadv(ch)) || fxRollFlag(ch, "dis", ["agilidade"], now);
-    const r = rollD20("agilidade", bonus, "normal", Math.random, dis, fxRollFlag(ch, "adv", ["agilidade"], now));
+    const bonus = insane ? 0 : EN.effAttr(ch, attr, now);
+    const dis = (ch.isMonster ? false : ctx.disadv(ch)) || fxRollFlag(ch, "dis", [attr], now);
+    const r = rollD20(attr, bonus, poison ? "dificil" : "normal", Math.random, dis, fxRollFlag(ch, "adv", [attr], now));
     try {
       const tone = r.die === 20 ? "nat20" : (r.die === 1 ? "nat1" : (r.success ? "ok" : "fail"));
-      await rollOverlay({ sides: 20, values: r.rolls, keep: r.rolls.length > 1 ? r.rolls.indexOf(r.die) : null, tone, big: r.total, caption: `Apagar o fogo · ${r.success ? "sucesso" : "falha"}`, hold: 1000, waitClose: true });
+      await rollOverlay({ sides: 20, values: r.rolls, keep: r.rolls.length > 1 ? r.rolls.indexOf(r.die) : null, tone, big: r.total, caption: `${poison ? "Expelir o veneno" : "Apagar o fogo"} · ${r.success ? "sucesso" : "falha"}`, hold: 1000, waitClose: true });
     } catch (e) { console.warn("animação do dado:", e); }
     let applied = false;
     await mutateT(ch, (data) => {
@@ -1515,7 +1551,9 @@ export async function douseFire(character, fxId){
       if (!applied) return null;
       return { fx: r.success ? data.fx.filter((x) => x.id !== fxId) : data.fx.map((x) => (x.id === fxId ? { ...x, tried: true } : x)) };
     });
-    if (applied) ctx.log(r.success ? "🧯" : "🔥", r.success
+    if (applied) ctx.log(poison ? "🐍" : r.success ? "🧯" : "🔥", poison
+      ? `<b>${esc(ch.fullName)}</b> ${r.success ? "expeliu o veneno" : "tentou expelir o veneno e <b>falhou</b>"} (${esc(d20Message(r))}).`
+      : r.success
       ? `<b>${esc(ch.fullName)}</b> apagou o fogo (${esc(d20Message(r))}).`
       : `<b>${esc(ch.fullName)}</b> tentou apagar o fogo e <b>falhou</b> (${esc(d20Message(r))}). O fogo continua a queimar.`);
   } finally { dousing.delete(fxId); }
@@ -1560,7 +1598,7 @@ function tick(){
     }, kindOf(c)).then((applied) => {
       if (!applied || !done) return;
       const unit = c.isMonster ? "" : "%";
-      done.burn.lines.forEach((ln) => ctx.log("🔥", `<b>${esc(c.fullName)}</b> queimou e sofreu <b>${ln.amount}${unit}</b> de dano (${esc(ln.l)}${ln.ticks > 1 ? `, ${ln.ticks} tiques` : ""}).`));
+      done.burn.lines.forEach((ln) => ctx.log(ln.poison ? "🐍" : "🔥", `<b>${esc(c.fullName)}</b> ${ln.poison ? "sentiu o veneno avançar" : "queimou"} e sofreu <b>${ln.amount}${unit}</b> de dano (${esc(ln.l)}${ln.ticks > 1 ? `, ${ln.ticks} tiques` : ""}).`));
       if (done.endDmg) ctx.log("🩸", `<b>${esc(c.fullName)}</b> sofreu <b>${done.endDmg}${unit}</b> de dano pelo fim de <b>${esc((done.gone.find((f) => f.end) || {}).l || "efeito")}</b>.`);
       if (done.dead) ctx.log("☠️", c.isMonster ? `<b>${esc(c.fullName)}</b> foi derrotado!` : `<b>${esc(c.fullName)}</b> sucumbiu às chamas.`);
     }).catch((e) => { markDenied(`fx:${c.id}`, e); console.error("percy prune:", e); }).finally(() => pruning.delete(c.id));

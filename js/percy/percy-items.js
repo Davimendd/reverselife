@@ -123,12 +123,12 @@ export const PERCY_CATALOG = [
   // ───────────── curas ─────────────
   { key: "atadura", group: "cura", tier: 1, price: 3, name: "Atadura de Linho", category: "cura", healPct: 10,
     desc: "Cura 10% de dano e estanca sangramento." },
-  { key: "kit_socorros", group: "cura", tier: 1, price: 8, name: "Kit de Primeiros Socorros", category: "cura", healPct: 20, cure: { cleanse: "fogo" }, passive: "Trata queimaduras: apaga chamas do alvo",
-    desc: "Cura 20% de dano e estanca sangramento." },
-  { key: "ambrosia", group: "cura", tier: 2, price: 15, name: "Ambrosia (quadradinho)", category: "cura", cure: { divine: true }, passive: "Deixa Calor Divino por 10 min; repetir antes disso queima (+10 de dano, sem curar)", healPct: 30,
-    desc: "Comida dos deuses com gosto da sua lembrança favorita. Cura 30% de dano." },
-  { key: "nectar", group: "cura", tier: 2, price: 15, name: "Néctar dos Deuses (garrafa)", category: "cura", cure: { divine: true }, passive: "Deixa Calor Divino por 10 min; repetir antes disso queima (+10 de dano, sem curar)", healPct: 25,
-    desc: "Bebida quente que cura 25% de dano." },
+  { key: "kit_socorros", group: "cura", tier: 1, price: 8, name: "Kit de Primeiros Socorros", category: "cura", healPct: 20, cure: { cleanse: "fogo", antidote: true }, passive: "Apaga chamas e serve de antídoto contra veneno",
+    desc: "Cura 20% de dano e estanca sangramento. Apaga chamas e neutraliza veneno." },
+  { key: "ambrosia", group: "cura", tier: 2, price: 15, name: "Ambrosia (quadradinho)", category: "cura", cure: { divine: true, antidote: true }, passive: "Deixa Calor Divino por 10 min; repetir antes disso queima (+10 de dano, sem curar). Serve de antídoto contra veneno", healPct: 30,
+    desc: "Comida dos deuses com gosto da sua lembrança favorita. Cura 30% de dano. Neutraliza veneno." },
+  { key: "nectar", group: "cura", tier: 2, price: 15, name: "Néctar dos Deuses (garrafa)", category: "cura", cure: { divine: true, antidote: true }, passive: "Deixa Calor Divino por 10 min; repetir antes disso queima (+10 de dano, sem curar). Serve de antídoto contra veneno", healPct: 25,
+    desc: "Bebida quente que cura 25% de dano. Neutraliza veneno." },
   { key: "elixir_asclepio", group: "cura", tier: 3, price: 90, name: "Elixir de Asclépio", category: "cura", healPct: 70, cure: { cleanse: "tudo", barrier: 20 }, passive: "Remove todos os efeitos ruins e deixa uma barreira de 20",
     desc: "Cura 70% de dano. Preparado com o sangue de uma górgona do lado do bem." },
   { key: "lagrima_fenix", group: "cura", tier: 3, price: 140, name: "Lágrima de Fênix", category: "cura", healPct: 90, cure: { cleanse: "tudo", barrier: 45 }, passive: "Remove efeitos ruins e deixa uma barreira de 45 por 10 min",
@@ -237,8 +237,8 @@ export const PERCY_CATALOG = [
 
 // ───────────── leva extra: 10 itens ─────────────
 PERCY_CATALOG.push(
-  { key: "unguento_ninfas", group: "cura", tier: 1, price: 5, name: "Unguento das Ninfas", category: "cura", healPct: 15, cure: { cleanse: "fogo" }, passive: "Apaga chamas do alvo",
-    desc: "Pasta verde de ervas do bosque. Cura 15% de dano e estanca sangramento." },
+  { key: "unguento_ninfas", group: "cura", tier: 1, price: 5, name: "Unguento das Ninfas", category: "cura", healPct: 15, cure: { cleanse: "fogo", antidote: true }, passive: "Apaga chamas e serve de antídoto contra veneno",
+    desc: "Pasta verde de ervas do bosque. Cura 15% de dano e estanca sangramento. Apaga chamas e neutraliza veneno." },
   { key: "rede_arremesso", group: "consumivel", tier: 1, price: 7, name: "Rede de Arremesso", category: "magico",
     mg: { text: "prende 1 alvo: -3 Agilidade por 3 min", attr: "agilidade", foes: 1, consume: true,
       foe: [B("Preso na rede (-3 Agilidade)", { agilidade: -3 }, { min: 3, bad: 1 })] },
@@ -447,6 +447,13 @@ export function migrateNarrativeItems(items){
   });
   return changed ? out : null;
 }
+
+// ───────────── antídotos contra veneno ─────────────
+export const isAntidote = (it) => {
+  const c = PERCY_BY_KEY[it && it.key];
+  return !!c && !!(c.cure?.antidote || c.cure?.cleanse === "tudo" || c.mg?.cleanse === "tudo");
+};
+export const ANTIDOTE_NAMES = () => PERCY_CATALOG.filter(isAntidote).map((c) => c.name);
 
 // ───────────── Kit de Ferramentas de Hefesto ─────────────
 export const KIT_KEY = "ferramentas_hefesto";
