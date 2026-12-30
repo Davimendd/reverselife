@@ -19,3 +19,19 @@
 @keyframes seaDrift{ to{ transform:translateX(-50%); } }
 @keyframes seaBubble{ to{ transform:translateY(-90px); opacity:0; } }
 @media (prefers-reduced-motion:reduce){ .sea-art *{ animation:none !important; } }
+
+/* presentes: um desenho só, texto à esquerda e cada ação no seu bloco */
+.pz-card.poseidon.kind-presente{ text-align:left; padding:10px 12px 12px; }
+.pz-card.poseidon.kind-presente .pz-mark{ display:none; }
+.pz-card.poseidon.kind-presente .sea-art{ height:68px; margin:0 0 10px; }
+.pz-card.poseidon.kind-presente .sea-art .glyph{ top:6px; width:60px; height:48px; margin-left:-30px; }
+.pz-card.poseidon.kind-presente header{ flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; }
+.pz-card.poseidon.kind-presente .pz-kind{ color:#e6c46a; border-color:#c9a24a; }
+.pz-card.poseidon.kind-presente .pz-tags{ margin:2px 0 8px; }
+.pz-card.poseidon.kind-presente .pz-acts{ gap:8px; margin-top:10px; }
+.pz-card.poseidon.kind-presente .pz-act-block{ display:flex; flex-direction:column; gap:6px; margin:0; padding:8px; border-radius:10px; background:rgba(2,16,31,.55); border:1px solid rgba(111,196,240,.22); }
+.pz-card.poseidon.kind-presente .pz-act-row{ order:-1; justify-content:flex-start; }
+.pz-card.poseidon.kind-presente .pz-act{ flex:1; justify-content:space-between; text-align:left; border-radius:8px; }
+.pz-card.poseidon.kind-presente .pz-act small{ white-space:nowrap; }
+.pz-card.poseidon.kind-presente .pz-seals{ justify-content:flex-start; gap:2px 12px; margin:0; padding:0 2px; }
+.pz-card.poseidon.kind-presente .pz-seals li{ padding:0; border:0; background:none; color:#b7d9ee; }

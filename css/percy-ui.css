@@ -549,3 +549,29 @@
 .vn button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .vn details{font-size:.82rem;opacity:.85}.vn summary{cursor:pointer}.vn-tried{font-size:.85rem;opacity:.8}
 @media (prefers-reduced-motion:reduce){.vn *{animation:none!important}}
+
+/* Afrodite: moldura de espelho (ouro e rosa), um bloco por ação */
+article.pz-card.afrodite{ --ouro:#e8c36a; --blush:#f2cbd9; text-align:left; padding:14px; border:1px solid var(--ouro); border-radius:22px; box-shadow:inset 0 0 0 4px #1a0a12, inset 0 0 0 5px rgba(240,138,168,.45); }
+article.pz-card.afrodite .pz-mark{ display:none; }
+article.pz-card.afrodite header{ flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; }
+article.pz-card.afrodite .pz-name{ font-size:19px; }
+article.pz-card.afrodite .pz-kind{ color:var(--ouro); }
+article.pz-card.afrodite .pz-tags{ color:#d99ab3; margin:2px 0 8px; }
+article.pz-card.afrodite .pz-fx summary{ color:#ff9fc0; }
+article.pz-card.afrodite .pz-acts{ gap:8px; margin-top:10px; }
+article.pz-card.afrodite .pz-act-block{ display:flex; flex-direction:column; gap:6px; margin:0; padding:8px; border-radius:14px; background:rgba(10,2,7,.5); border:1px solid rgba(240,138,168,.25); }
+article.pz-card.afrodite .pz-act-row{ order:-1; justify-content:flex-start; }
+article.pz-card.afrodite .pz-act{ flex:1; justify-content:space-between; text-align:left; padding:9px 16px; border-radius:999px; }
+article.pz-card.afrodite .pz-act small{ white-space:nowrap; }
+article.pz-card.afrodite .pz-seals{ justify-content:flex-start; gap:2px 12px; margin:0; padding:0 8px; }
+article.pz-card.afrodite .pz-seals li{ padding:0; border:0; background:none; color:var(--blush); }
+article.pz-card.afrodite .pz-pool{ color:var(--blush); }
+article.pz-card.afrodite .pz-pool b{ color:#ff7aa8; }
+/* ultimate: topo em arco, como um espelho */
+article.pz-card.afrodite.kind-ultimate{ border-width:2px; border-radius:90px 90px 22px 22px; padding-top:26px; }
+article.pz-card.afrodite.kind-ultimate header{ justify-content:center; text-align:center; flex-direction:column; }
+article.pz-card.afrodite.kind-ultimate .pz-tags{ text-align:center; }
+/* presentes: a relíquia num camafeu */
+article.pz-card.afrodite .pz-relic{ width:84px; height:84px; margin:2px auto 12px; display:grid; place-items:center; border-radius:50%; border:2px solid var(--ouro); box-shadow:0 0 0 4px #1a0a12, 0 0 0 5px rgba(240,138,168,.55), 0 0 22px rgba(240,138,168,.35); background:radial-gradient(circle at 35% 30%,#b93672,#3a0a22 75%); }
+article.pz-card.afrodite .pz-relic::after{ display:none; }
+article.pz-card.afrodite .pz-relic span{ font-size:40px; line-height:1; }
