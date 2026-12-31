@@ -102,7 +102,8 @@ export function applyAura(card, entity, state = {}, now = Date.now()){
     b.title = found.get(k).join("; ");
     strip.appendChild(b);
   });
-  card.classList.add("has-aura", `aura-main-${kinds[0]}`);
+  const main = kinds[0];
+  card.classList.add("has-aura", `aura-main-${main.startsWith("pw:") ? "power" : main}`);
   if (card.firstElementChild) card.firstElementChild.after(strip); else card.appendChild(strip);
   card.appendChild(layer);
 }
