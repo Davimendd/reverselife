@@ -15,7 +15,7 @@ import { GODS, GOD_BY_ID, godEntries, giftKey } from "./olympus-data.js";
 import { atenaRoost } from "./atena.js";
 import { SUMMON_TEMPLATES } from "../campanha/bestiary-data.js";
 import * as EN from "./percy-engine.js";
-import { openUpgrade, boostAct, canBoost, applyUpgrade as EU, levelBadge } from "./upgrades.js";
+import { openUpgrade, boostAct, canBoost, applyUpgrade as EU, levelBadge, openPerkChoice } from "./upgrades.js";
 import { migrateNarrativeItems, kitRepair, KIT_KEY, kitUsable, findKit, repairable, kitRepairRoll, spendKitCharge, refundKitCharge, applyRepair, isAntidote, ANTIDOTE_NAMES } from "./percy-items.js";
 import { resultCardHtml, repairCardHtml, fxChip } from "../ui/result-card.js";
 import { icon } from "../ui/icons.js";
@@ -706,13 +706,14 @@ export function bindCard(card, character){
     card.querySelectorAll("[data-ctab]").forEach((x) => x.classList.toggle("on", x === b));
     card.querySelectorAll("[data-cpage]").forEach((x) => { x.hidden = x.dataset.cpage !== id; });
   }));
-  card.querySelectorAll("[data-lvl-pick]").forEach((b) => b.addEventListener("click", async () => {
-    if (!b.classList.contains("armed")) { b.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("armed", x === b)); return; }
-    b.disabled = true;
-    const [n, side] = b.dataset.lvlPick.split(":").map(Number), ch = fresh(character);
-    let done = false;
-    await mutateT(ch, (data) => { const u = data.upgrades || {}; done = n <= (u.level || 0) && u.picks?.[n] == null; return done ? { upgrades: { ...u, picks: { ...u.picks, [n]: side } } } : null; });
-    if (done) ctx.log("💠", `<b>${esc(ch.fullName)}</b> escolheu o dom <b>${PERKS[PAIRS[n - 1][side]].n}</b> no nível ${n}.`);
+  card.querySelectorAll("[data-lvl-open]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = Number(btn.dataset.lvlOpen), ch = fresh(character);
+    openPerkChoice(ch, n, async (side) => {
+      let done = false;
+      await mutateT(ch, (data) => { const u = data.upgrades || {}; done = n <= (u.level || 0) && u.picks?.[n] == null; return done ? { upgrades: { ...u, picks: { ...u.picks, [n]: side } } } : null; });
+      if (done) ctx.log("💠", `<b>${esc(ch.fullName)}</b> escolheu o dom <b>${PERKS[PAIRS[n - 1][side]].n}</b> no nível ${n}.`);
+      return done;
+    });
   }));
   card.querySelectorAll("[data-pitem-upgrade]").forEach((b) => b.addEventListener("click", () => {
     const ch = fresh(character), god = godOf(ch), itemId = b.dataset.pitemUpgrade;

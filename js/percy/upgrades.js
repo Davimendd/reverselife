@@ -142,22 +142,71 @@ const DOM = {
 export const domColor = (k) => DOM[k][0];
 export const domIcon = (k) => `<svg class="dom-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${DOM[k][1]}"/></svg>`;
 
+const TIER_NAME = { bronze: "Bronze", prata: "Prata", ouro: "Ouro", icor: "Icor", apo: "Apoteose", cosmo: "Cósmico", primordial: "Primordial" };
+const pending = (u) => PAIRS.map((_, i) => i + 1).filter((n) => n <= (u.level || 0) && (u.picks || {})[n] == null);
+const times = (have, k) => Math.round((have[k] || 0) / PERKS[k].v);
+
 export function levelBadge(ch, canChoose){
-  const u = ch.upgrades || {}, lv = u.level || 0, picks = u.picks || {};
-  const open = PAIRS.map((_, i) => i + 1).filter((n) => n <= lv && picks[n] == null), n = open[0];
-  const have = levelPerks(ch);
-  const got = Object.entries(PERKS).filter(([k]) => have[k]).map(([k, p]) => `<li style="--d:${DOM[k][0]}" title="${p.d}">${domIcon(k)}${p.n} <b>×${Math.round(have[k] / p.v)}</b></li>`);
-  const choice = !n ? "" : `<div class="lvl-choice"><h5>Escolha o dom do nível ${n}${open.length > 1 ? ` (${open.length} escolhas pendentes)` : ""}</h5>
-    <p>Todo nível abre uma bifurcação: o poder divino só desperta por um caminho. Você fica com um dom para sempre e o outro deste nível se perde. É assim que dois filhos do mesmo deus se tornam heróis diferentes.</p>
-    ${canChoose ? `<div class="lvl-opts">${PAIRS[n - 1].map((k, i) => `${i ? '<i class="lvl-or">ou</i>' : ""}<button type="button" style="--d:${DOM[k][0]}" data-lvl-pick="${n}:${i}">${domIcon(k)}<b>${PERKS[k].n}</b><span>${PERKS[k].d}</span><small>${have[k] ? `Você já tem ×${Math.round(have[k] / PERKS[k].v)}` : "Dom novo"}</small><em>Confirmar escolha</em></button>`).join("")}</div>` : "<p>Aguardando a escolha do dono da ficha.</p>"}</div>`;
-  return `<section class="lvl lvl-${tier(lv)}">
-    <div class="lvl-top"><span class="lvl-medal"><b>${lv}</b><small>nível</small></span>
-      <div><h4>${levelTitle(lv)}</h4><p>${lv ? (lv < LEVELS.length ? `Próximo título: ${levelTitle(lv + 1)}` : "O topo foi alcançado.") : "Consuma um item especial para subir de nível e ganhar seu primeiro dom."}</p></div></div>
-    <div class="lvl-track" aria-hidden="true">${LEVELS.map((_, i) => `<i class="${i < lv ? "on" : ""}"></i>`).join("")}</div>
-    ${choice}
-    ${got.length ? `<ul class="lvl-got">${got.join("")}</ul>` : ""}
-    <details><summary>Ver todos os níveis e dons</summary><ol>${LEVELS.map((t, i) => `<li class="${i < lv ? "on" : ""}"><span>${i + 1}</span><b>${t}</b><em>${PAIRS[i].map((k, s) => (picks[i + 1] === s ? `✓ ${PERKS[k].n}` : PERKS[k].n)).join(" ou ")}</em></li>`).join("")}</ol></details>
+  const u = ch.upgrades || {}, lv = u.level || 0, picks = u.picks || {}, max = LEVELS.length;
+  const open = pending(u), n = open[0], have = levelPerks(ch), t = tier(lv);
+  // caminho: cada nível vira uma conta com o dom escolhido; mostra o trecho ao redor do nível atual
+  const from = Math.max(1, Math.min(lv - 4, max - 6));
+  const path = Array.from({ length: 7 }, (_, i) => from + i).map((l) => {
+    const k = PAIRS[l - 1][picks[l]], got = l <= lv;
+    const cls = k && got ? "got" : got ? "open" : l === lv + 1 ? "next" : "";
+    return `<li class="${cls}" ${k && got ? `style="--d:${DOM[k][0]}"` : ""} title="Nível ${l}: ${k && got ? PERKS[k].n : got ? "dom a escolher" : levelTitle(l)}"><i>${k && got ? domIcon(k) : got ? "?" : ""}</i><span>${l}</span></li>`;
+  }).join("");
+  const got = Object.entries(PERKS).filter(([k]) => have[k]).map(([k, p]) => `<li style="--d:${DOM[k][0]}">${domIcon(k)}<div><b>${p.n}</b><small>${p.d}</small></div>${times(have, k) > 1 ? `<em>×${times(have, k)}</em>` : ""}</li>`).join("");
+  const call = !n ? "" : canChoose
+    ? `<button type="button" class="lvl-call" data-lvl-open="${n}">${PAIRS[n - 1].map((k) => `<span style="--d:${DOM[k][0]}">${domIcon(k)}</span>`).join("")}<b>Escolher o dom do nível ${n}<small>${open.length > 1 ? `${open.length} escolhas esperando` : "Dois caminhos, só um fica"}</small></b></button>`
+    : `<p class="lvl-wait">Dom do nível ${n} aguardando a escolha do dono da ficha.</p>`;
+  return `<section class="lvl lvl-${t}">
+    <div class="lvl-top"><span class="lvl-medal" style="--p:${Math.round(lv / max * 100)}"><span><b>${lv}</b><small>nível</small></span></span>
+      <div><h4>${levelTitle(lv)}</h4><p>${lv ? `Patamar ${TIER_NAME[t]}. ${lv < max ? `A seguir: ${levelTitle(lv + 1)}` : "O topo foi alcançado."}` : "Consuma um item especial para subir de nível e ganhar seu primeiro dom."}</p></div></div>
+    <ol class="lvl-path">${path}</ol>
+    ${call}
+    ${got ? `<ul class="lvl-got">${got}</ul>` : ""}
+    <details><summary>Ver todos os níveis e dons</summary><ol class="lvl-all">${LEVELS.map((title, i) => `<li class="${i < lv ? "on" : i === lv ? "next" : ""}"><span>${i + 1}</span><b>${title}</b><div>${PAIRS[i].map((k, s) => `<em class="${picks[i + 1] === s ? "sel" : picks[i + 1] != null ? "lost" : ""}" style="--d:${DOM[k][0]}">${domIcon(k)}${PERKS[k].n}</em>`).join("")}</div></li>`).join("")}</ol></details>
   </section>`;
 }
+
+// tela de escolha: toca numa carta, confirma, a outra se desfaz
+export function openPerkChoice(ch, n, save){
+  if (document.querySelector(".pk-veil, .up-veil")) return;
+  const have = levelPerks(ch), back = document.activeElement;
+  const veil = document.createElement("div");
+  veil.className = "pk-veil";
+  veil.innerHTML = `<div class="pk-box" role="dialog" aria-modal="true" aria-labelledby="pk-h">
+    <header><span class="pk-num">${n}</span><h3 id="pk-h">${levelTitle(n)}</h3><p>${h(ch.fullName)}, escolha um dom. Ele é seu para sempre e o outro deste nível se perde.</p></header>
+    <div class="pk-cards">${PAIRS[n - 1].map((k, i) => { const q = times(have, k); return `<button type="button" class="pk-card" style="--d:${DOM[k][0]}" data-side="${i}" aria-pressed="false">
+      <span class="pk-sigil">${domIcon(k)}</span><b>${PERKS[k].n}</b><span>${PERKS[k].d}</span><small>${q ? `Acumula: ×${q} → ×${q + 1}` : "Dom novo"}</small></button>`; }).join('<i class="pk-or">ou</i>')}</div>
+    <footer><button type="button" data-no>Decidir depois</button><button type="button" data-yes disabled>Toque em um dom</button></footer></div>`;
+  document.body.appendChild(veil);
+  const cards = [...veil.querySelectorAll(".pk-card")], yes = veil.querySelector("[data-yes]");
+  let side = null;
+  const close = () => { veil.remove(); document.removeEventListener("keydown", esc); back?.focus?.(); };
+  const esc = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", esc);
+  veil.querySelector("[data-no]").onclick = close;
+  cards.forEach((c, i) => c.onclick = () => {
+    if (veil.classList.contains("done")) return;
+    side = i; veil.classList.add("picking"); veil.style.setProperty("--d", c.style.getPropertyValue("--d"));
+    cards.forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
+    yes.disabled = false; yes.textContent = `Ficar com ${PERKS[PAIRS[n - 1][i]].n}`;
+  });
+  yes.onclick = async () => {
+    yes.disabled = true;
+    try {
+      if (!(await save(side))) return close();
+      veil.classList.add("done"); yes.textContent = "Dom despertado";
+      setTimeout(close, 1800);
+    } catch (err) { console.error(err); yes.disabled = false; yes.textContent = "Erro, tentar de novo"; }
+  };
+  cards[0].focus();
+}
+
 // selo curto ao lado do nome, visível com a ficha fechada
-export const levelChip = (ch) => { const lv = ch.upgrades?.level || 0; return `<span class="lvl-chip lvl-${tier(lv)}">Nv ${lv}, ${levelTitle(lv)}</span>`; };
+export const levelChip = (ch) => {
+  const u = ch.upgrades || {}, lv = u.level || 0, wait = pending(u).length;
+  return `<span class="lvl-chip lvl-${tier(lv)}"><b>${lv}</b>${levelTitle(lv)}${wait ? '<i title="Dom esperando escolha">dom!</i>' : ""}</span>`;
+};
