@@ -54,8 +54,8 @@
 @media (prefers-reduced-motion:reduce){.pw,.pw::before,.pw::after,.pp{animation:none!important}.pm-up,.pm-down,.pm-reach{top:var(--y);bottom:auto}}
 
 /* ultimates: moldura dupla e brilho pulsante */
-.aura.pw.ult{border:3px double var(--a);animation:pw-ult 1.6s ease-in-out infinite}
-@keyframes pw-ult{50%{box-shadow:inset 0 0 0 3px var(--b),inset 0 0 55px -2px var(--a)}}
+.aura.pw.ult{border:3px double var(--a);opacity:.55;box-shadow:inset 0 0 0 1px var(--a),inset 0 0 20px -8px var(--a);animation:pw-ult 2.4s ease-in-out infinite}
+@keyframes pw-ult{50%{box-shadow:inset 0 0 0 2px var(--b),inset 0 0 30px -8px var(--a)}}
 /* estados gerais */
 .pw-gelo::before{background:linear-gradient(135deg,#dff6ffaa,transparent 28%),linear-gradient(315deg,#dff6ffaa,transparent 28%),repeating-linear-gradient(60deg,transparent 0 21px,#fff3 22px,transparent 23px)}
 .pw-escudo::before{background:radial-gradient(circle,transparent 9px,var(--a) 10px,transparent 11px) 0 0/22px 24px;-webkit-mask:linear-gradient(90deg,#000,transparent 35%,transparent 65%,#000);mask:linear-gradient(90deg,#000,transparent 35%,transparent 65%,#000);animation:au-beat 2.4s infinite}

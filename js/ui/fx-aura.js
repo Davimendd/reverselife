@@ -65,7 +65,7 @@ export function applyAura(card, entity, state = {}, now = Date.now()){
   if (state.bleeding) add("sangue", "sangrando");
   if (state.insane) add("insano", "sanidade em 100%");
   if (entity.infection) add("infectado", "infecção");
-  (entity.fx || []).filter((f) => !(f.until && f.until <= now) && !String(f.tag || "").startsWith("hg_cooldown"))
+  (entity.fx || []).filter((f) => !(f.until && f.until <= now) && !(f.limit && f.limit <= now) && !String(f.tag || "").startsWith("hg_cooldown"))
     .forEach((f) => { const p = powerOf(f); if (p) add(`pw:${p}`, f.l); else kindsOf(f).forEach((k) => add(k, f.l)); });
   if (!found.size) return;
   // os genéricos ficam por último para não tomar o lugar das animações específicas

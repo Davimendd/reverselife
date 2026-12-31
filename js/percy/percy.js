@@ -260,6 +260,7 @@ export function fxChips(character, writable, now, opts = {}){
     else if (f.rounds != null) bits.push(`<em>⏱ ${f.rounds} rod.</em>`);
     else if (f.until || f.ends) bits.push(`<em class="pz-timer" data-until="${f.until || f.ends}">${fmtMs((f.until || f.ends) - now)}</em>`);
     if (f.acts != null) bits.push(`<em>${f.acts} ${f.acts === 1 ? "ação" : "ações"}</em>`);
+    if (f.limit) bits.push(`<em title="prazo máximo fora da iniciativa">⌛ <span class="pz-timer" data-until="${f.limit}">${fmtMs(f.limit - now)}</span></em>`);
     if (EN.actionBlockers({ fx: [f] }, now).length) bits.push(`<em>⛔ bloqueia ação</em>`);
     if (f.hits != null) bits.push(`<em>${f.hits} golpe${f.hits === 1 ? "" : "s"}</em>`);
     if (f.absorb != null) bits.push(`<em>barreira ${f.absorb}</em>`);
@@ -412,7 +413,7 @@ function showBlocked(character, blocked, left, attempt, spent){
   const acts = Math.max(0, ...left.map((f) => f.acts || 0));
   const fixed = left.filter((f) => f.acts == null);
   if (fixed.length) {
-    const until = fixed.every((f) => f.until) ? Math.max(...fixed.map((f) => f.until)) : 0;
+    const until = fixed.every((f) => f.until || f.limit) ? Math.max(...fixed.map((f) => f.until || f.limit)) : 0;
     release = `Você continua bloqueado. Desperdiçar ações não remove ${fixed.map((f) => f.l).join("; ")}: ${until ? `só sai quando o tempo acabar (faltam ${fmtMs(until - Date.now())})` : "só sai quando o efeito for removido"}.`;
     if (acts) release += ` Além disso, falta desperdiçar ${acts} ${acts === 1 ? "ação" : "ações"}.`;
   } else if (acts) {
@@ -486,6 +487,7 @@ export function percyEffects(character){
     if (f.fight) pills.push(`<span class="fx-pill fx-time">⏱ até o fim da iniciativa</span>`);
     else if (f.rounds != null) pills.push(`<span class="fx-pill fx-time" title="rodadas restantes">⏱ <b>${f.rounds} rod.</b></span>`);
     else if (f.until || f.ends) pills.push(`<span class="fx-pill fx-time" title="tempo restante">⏱ <b class="pz-timer" data-until="${f.until || f.ends}">${fmtMs((f.until || f.ends) - now)}</b></span>`);
+    if (f.limit) pills.push(`<span class="fx-pill fx-time" title="prazo máximo fora da iniciativa">⌛ some em <b class="pz-timer" data-until="${f.limit}">${fmtMs(f.limit - now)}</b></span>`);
     if (f.sched && f.sched.length) { const nx = Math.min(...f.sched.map((e) => e.at)); pills.push(`<span class="fx-pill fx-time" title="próxima etapa">⏱ próx. etapa <b class="pz-timer" data-until="${nx}">${fmtMs(nx - now)}</b></span>`); }
     if (f.acts != null) pills.push(`<span class="fx-pill">${f.acts} ${f.acts === 1 ? "ação" : "ações"}</span>`);
     if (EN.actionBlockers({ fx: [f] }, now).length) pills.push(`<span class="fx-pill">⛔ bloqueia ação</span>`);
@@ -1633,14 +1635,16 @@ function tick(){
     }
     if (isDead(c)) return;
     const r = EN.pruneFx(c, now), b = EN.burnTick(c, now);
-    if (!r.changed && !b.changed) return;
+    const stamp = !camp.combat?.on && canWrite(c) && EN.limitFx(c.fx, now).changed;     // começa a contar o prazo máximo
+    if (!r.changed && !b.changed && !stamp) return;
     pruning.add(c.id);
     let done = null;      // só quem realmente gravou registra no histórico (vários navegadores abertos não duplicam)
     ctx.api.mutateCharacter(camp.id, c.id, (data) => {
       const t = Date.now();
       const bt = EN.burnTick(data, t);
-      const p = EN.pruneFx({ ...data, fx: bt.fx }, t);
-      if (!p.changed && !bt.changed) { done = null; return null; }
+      const lim = stamp ? EN.limitFx(bt.fx, t) : { fx: bt.fx, changed: false };
+      const p = EN.pruneFx({ ...data, fx: lim.fx }, t);
+      if (!p.changed && !bt.changed && !lim.changed) { done = null; return null; }
       const patch = { fx: p.fx };
       const nextMax = maxDamageOf({ ...data, fx: p.fx }, t);
       const nextDamage = Math.min(nextMax, Math.max(0, (data.damage || 0) + bt.dmg + p.endDmg));

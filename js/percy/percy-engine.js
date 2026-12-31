@@ -55,9 +55,25 @@ export const setRoundsMode = (v) => { roundsMode = !!v; };
 export const asRounds = (s) => !roundsMode ? s : String(s).replace(/(\(|por |marca de |dura |durante )(\d+) ?(min|h)\b/g, (_, p, n, u) => `${p}${roundsFor(u === "h" ? n * 60 : +n)} rodadas`);
 export const roundsFor = (min) => (min <= 5 ? 2 : min <= 10 ? 3 : min <= 20 ? 4 : min <= 30 ? 5 : 6);
 const toRounds = (f, ms) => { const { until, ...g } = f; const n = roundsFor(ms / 60000); return { ...g, ms, rounds: n, roundsMax: n }; };
+// ---------- prazo máximo fora da iniciativa ----------
+// Todo efeito sem relógio próprio (dura até uma ação, um golpe, uma barreira ou ser removido) ganha um
+// limite de segurança fora do combate. O que acontecer primeiro encerra o efeito. Na iniciativa o limite
+// sai do efeito; quando ela termina, a contagem recomeça do zero.
+export const OUT_LIMIT_MS = 2 * 60 * 60 * 1000;
+const lapsed = (f, now) => !!(f.limit && f.limit <= now);
+const needsLimit = (f) => !(f.limit || f.until || f.ends || f.phase || (f.sched && f.sched.length));
+export function limitFx(list, now = Date.now()){
+  let changed = false;
+  const fx = (list || []).map((f) => {
+    if (inCombat || !needsLimit(f)) return f;
+    changed = true;
+    return { ...f, limit: now + OUT_LIMIT_MS };
+  });
+  return { fx, changed };
+}
 // tick = terminou uma rodada completa
 export function combatFx(list, tick, now = Date.now()){
-  return (list || []).map((f) => {
+  return (list || []).map(({ limit, ...f }) => {
     if (f.rounds != null){
       if (!tick) return f;
       // veneno: cada rodada completa vale um tique (adianta o relógio dele em um intervalo)
@@ -77,7 +93,7 @@ export function clockFx(list, now = Date.now()){
   });
 }
 export function liveFx(char, now = Date.now()){
-  return (char.fx || []).filter((f) => !(f.until && f.until <= now));
+  return (char.fx || []).filter((f) => !(f.until && f.until <= now) && !lapsed(f, now));
 }
 export function fxMod(char, key, now = Date.now()){
   return activeAttrEffectBonus(char, key, now);
@@ -209,10 +225,10 @@ export function pruneFx(char, now = Date.now()){
   const gone = [], keep = [];
   (char.fx || []).forEach((f) => {
     const pending = f.sched && f.sched.length;     // efeitos agendados (Jogos Vorazes) só somem depois de cumpridos
-    const dead = !pending && ((f.until && f.until <= now) || (f.acts != null && f.acts <= 0) || (f.hits != null && f.hits <= 0) || (f.absorb != null && f.absorb <= 0));
+    const dead = !pending && ((f.until && f.until <= now) || lapsed(f, now) || (f.acts != null && f.acts <= 0) || (f.hits != null && f.hits <= 0) || (f.absorb != null && f.absorb <= 0));
     (dead ? gone : keep).push(f);
   });
-  const endDmg = gone.reduce((s, f) => s + ((f.until && f.until <= now && f.end && f.end.dmg) || 0), 0);
+  const endDmg = gone.reduce((s, f) => s + ((((f.until && f.until <= now) || lapsed(f, now)) && f.end && f.end.dmg) || 0), 0);
   return { fx: keep, gone, endDmg, changed: gone.length > 0 };
 }
 

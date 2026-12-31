@@ -71,7 +71,7 @@ export function attrValue(character, key){
 // Modificadores temporários de ficha também afetam os cálculos derivados do atributo.
 export function activeAttrEffectBonus(character, key, now = Date.now()){
   return ((character && character.fx) || []).reduce((sum, fx) => {
-    if (!fx || (fx.until && fx.until <= now)) return sum;
+    if (!fx || (fx.until && fx.until <= now) || (fx.limit && fx.limit <= now)) return sum;
     const n = Number(fx.m && fx.m[key]);
     return sum + (Number.isFinite(n) ? n : 0);
   }, 0);
@@ -238,5 +238,5 @@ export function herbEffectText(types, healPct){
 
 // vantagem/desvantagem vinda de efeitos ativos: kind = "adv" | "dis"
 export function fxRollFlag(ch, kind, keys, now = Date.now()){
-  return ((ch && ch.fx) || []).some((f) => !(f.until && f.until <= now) && (f[kind] || []).some((k) => keys.includes(k)));
+  return ((ch && ch.fx) || []).some((f) => !(f.until && f.until <= now) && !(f.limit && f.limit <= now) && (f[kind] || []).some((k) => keys.includes(k)));
 }
