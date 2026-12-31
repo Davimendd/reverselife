@@ -1,0 +1,73 @@
+/* Hécate: noite, três luas e bronze */
+.pz-card.hecate{ --am:#b04fd8; --lua:#efe4fb; --br:#c9a45c; position:relative; overflow:hidden; color:var(--lua); border:1px solid #6d3590; border-radius:90px 90px 14px 14px;
+  background:radial-gradient(1px 1px at 18% 22%,#fff 99%,transparent),radial-gradient(1px 1px at 82% 14%,#fff 99%,transparent),radial-gradient(1px 1px at 70% 40%,#d9b8f2 99%,transparent),radial-gradient(120% 55% at 50% 0,#451c66,transparent 72%),linear-gradient(#120a1c,#08040d);
+  box-shadow:inset 0 0 0 4px #0b0610, inset 0 0 0 5px rgba(176,79,216,.35), 0 8px 24px rgba(0,0,0,.5); }
+.pz-card.hecate .pz-mark, .pz-card.hecate .pz-relic{ display:none; }
+.pz-card.hecate header{ text-align:center; justify-content:center; flex-direction:column; align-items:center; }
+.pz-card.hecate .pz-name{ font-family:Cinzel,Georgia,serif; font-size:1.2rem; color:#fff; text-shadow:0 0 14px var(--am); }
+.pz-card.hecate .pz-kind, .pz-card.hecate .pz-tags{ color:#c7a6e0; text-align:center; }
+.pz-card.hecate .pz-desc{ font-style:italic; text-align:center; color:#ded0ee; }
+.hk-seal{ position:relative; width:96px; height:96px; margin:8px auto 6px; }
+.hk-seal svg{ width:100%; height:100%; fill:none; stroke:var(--lua); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 6px var(--am)); }
+.hk-seal .ring{ stroke:var(--br); stroke-width:1.5; stroke-dasharray:2 7; transform-origin:50px 50px; transition:transform 1.2s ease; }
+.pz-card.hecate:hover .hk-seal .ring{ transform:rotate(120deg); }
+.hk-seal i{ position:absolute; top:38px; width:18px; height:18px; border-radius:50%; box-shadow:inset 6px 0 0 #d9b8f2; }
+.hk-seal i:first-of-type{ left:-30px; } .hk-seal i:last-of-type{ right:-30px; transform:scaleX(-1); }
+.pz-card.hecate .pz-fx{ border-block:1px solid rgba(201,164,92,.35); padding:6px 0; }
+.pz-card.hecate .pz-fx li::marker{ content:"☾  "; color:var(--br); }
+.pz-card.hecate .pz-act{ width:100%; display:flex; justify-content:space-between; align-items:center; border:1px solid #8a46b5; border-radius:999px; padding:9px 16px; color:#fff; background:linear-gradient(90deg,#34114d,#1a0a29); }
+.pz-card.hecate .pz-act:not(:disabled):hover{ border-color:var(--lua); box-shadow:0 0 14px var(--am); }
+.pz-card.hecate .pz-act:focus-visible{ outline:2px solid var(--br); outline-offset:2px; }
+.pz-card.hecate .pz-act:disabled{ filter:grayscale(.7); opacity:.55; }
+.pz-card.hecate .pz-cost{ color:#e9c985; }
+.pz-card.hecate .hk-tip{ padding:0 12px; }
+.pz-card.hecate .pz-pool{ display:block; text-align:center; } .pz-card.hecate .pz-pool b{ color:var(--br); font-size:1.25rem; letter-spacing:6px; }
+/* presentes: relíquias de bronze */
+.pz-card.hecate.kind-presente{ --am:#c9a45c; border-color:var(--br); box-shadow:inset 0 0 0 4px #0b0610, inset 0 0 0 5px rgba(201,164,92,.55), 0 8px 24px rgba(0,0,0,.5); }
+/* ultimate: eclipse */
+.pz-card.hecate.kind-ultimate{ border:2px solid #e05cff; box-shadow:0 0 22px rgba(176,79,216,.55); }
+.kind-ultimate .hk-seal{ width:120px; height:120px; border-radius:50%; box-shadow:0 0 0 5px #08040d,0 0 26px 8px var(--am); } .kind-ultimate .hk-seal i{ top:50px; }
+.pz-card.hk-encruzilhada .pz-act-block:nth-child(1) .pz-act{ background:linear-gradient(90deg,#6a1550,#1a0a29); }
+.pz-card.hk-encruzilhada .pz-act-block:nth-child(2) .pz-act{ background:linear-gradient(90deg,#1d2a63,#1a0a29); }
+.pz-card.hk-encruzilhada .pz-act-block:nth-child(3) .pz-act{ background:linear-gradient(90deg,#5a4414,#1a0a29); }
+.pz-card.hk-encruzilhada .pz-act-block:nth-child(4) .pz-act{ background:linear-gradient(90deg,#144a3d,#1a0a29); }
+.pz-card.hk-pacto .pz-act-block:last-child .pz-act{ border-color:#ff5470; background:linear-gradient(90deg,#5c0f26,#1a0a29); }
+/* grimório: capa com lombada e cantoneiras */
+.pz-card.hecate.hk-grimorio_h{ border:3px double var(--br); border-radius:6px 16px 16px 6px; border-left:12px solid #2b1640; }
+@media (prefers-reduced-motion:reduce){ .hk-seal .ring{ transition:none; } }
+.hk-face{ --f:#e05cff; margin:12px 0 4px; padding:4px 0 4px 10px; border-left:3px solid var(--f); background:linear-gradient(90deg,color-mix(in srgb,var(--f) 24%,transparent),transparent); color:#fff; font:600 .95rem Georgia,serif; }
+.hk-face.guarda{ --f:#9fb8ff; } .hk-face.sombra{ --f:#4fd1b0; }
+.hk-scene{ position:absolute; inset:0; margin:auto; width:min(80vmin,460px); height:min(80vmin,460px); fill:none; stroke:#d98bff; stroke-width:3; stroke-linecap:round; filter:drop-shadow(0 0 7px #b04fd8); animation:pzFade var(--dur) both; }
+.hk-draw{ stroke-dasharray:900; animation:hkDraw var(--dur) ease-out both; }
+.hk-draw.chain{ stroke-width:7; stroke-dasharray:12 8; animation:hkPull var(--dur) linear both; }
+.hk-turn{ transform-origin:100px 100px; animation:hkTurn var(--dur) both; }
+.hk-trio{ position:absolute; top:9%; left:0; right:0; display:flex; justify-content:center; gap:28px; font-size:40px; }
+.hk-trio i{ font-style:normal; animation:pzFade var(--dur) both; }
+.hk-trio i:nth-child(2){ animation-delay:.1s; } .hk-trio i:nth-child(3){ animation-delay:.2s; }
+@keyframes hkDraw{ from{ stroke-dashoffset:900; } 70%,to{ stroke-dashoffset:0; } }
+@keyframes hkPull{ from{ stroke-dashoffset:120; transform:scale(1.3); } to{ stroke-dashoffset:0; transform:scale(1); } }
+@keyframes hkTurn{ 40%{ transform:none; } 75%,to{ transform:rotate(90deg); } }
+@media (prefers-reduced-motion:reduce){ .hk-scene,.hk-trio{ display:none; } }
+.pz-summons{ margin-top:12px; display:grid; gap:8px; grid-column:1/-1; }
+.pz-summons h5{ margin:0; font:600 .95rem Georgia,serif; color:#d9b8f2; }
+.pz-pet{ border:1px solid #7b3a9e; border-radius:10px; padding:8px 10px; display:grid; grid-template-columns:1fr auto; gap:4px 8px; }
+.pz-pet span, .pz-pet div{ grid-column:1/-1; }
+.pz-pet div{ display:flex; flex-wrap:wrap; gap:6px; }
+.pz-pet.off{ opacity:.5; }
+.cb-summon{ display:grid; gap:2px; padding:8px 10px; border-left:3px solid #b04fd8; }
+.cb-summon.done, .cb-summon.off{ opacity:.55; }
+.hk-tip{ margin:2px 0 8px; font-size:.85rem; line-height:1.35; color:#d9c4ea; }
+.pz-pet .hpbar{ height:7px; border-radius:9px; background:#241230; overflow:hidden; }
+.pz-pet .hpbar i{ display:block; height:100%; background:linear-gradient(90deg,#7b2fa0,#e05cff); transition:width .4s; }
+.pz-pet u{ text-decoration:none; letter-spacing:3px; color:#c9a45c; }
+.pz-pet.dog{ grid-template-columns:72px 1fr auto; align-items:center; color:#efe4fb; background:radial-gradient(90% 120% at 0 0,#3a1754,transparent 65%),#08040d; }
+.pz-pet.dog.ready{ border-color:#e05cff; box-shadow:0 0 12px rgba(176,79,216,.5); }
+.pz-pet.dog .hound{ grid-row:span 3; width:72px; height:72px; }
+.pz-pet.dog span{ grid-column:2/-1; } .pz-pet.dog div{ grid-column:1/-1; }
+.pz-pet.dog b{ font-family:Cinzel,Georgia,serif; }
+.hound .moon{ fill:#5a2a7d; } .hound .fur{ fill:#050307; stroke:#b04fd8; stroke-width:1.5; stroke-linejoin:round; }
+.hound .nose{ fill:#3b2a49; } .hound .eye{ fill:#f0a8ff; filter:drop-shadow(0 0 3px #e05cff); }
+.pz-pet.ready .hound .eye{ animation:hkEye 2.4s ease-in-out infinite; }
+.pz-pet.off .hound{ filter:grayscale(1); }
+@keyframes hkEye{ 50%{ opacity:.45; } }
+@media (prefers-reduced-motion:reduce){ .pz-pet .hound .eye{ animation:none; } }

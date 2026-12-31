@@ -293,7 +293,7 @@ service cloud.firestore {
         allow update: if request.auth != null && (isNarrator(campaignId)
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained', 'fellAt', 'killer', 'lootPaid', 'loot', 'rewards'])
           || (resource.data.get('summon', null) != null && resource.data.summon.ownerUid == request.auth.uid
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained', 'cds', 'actsLeft', 'fellAt', 'killer'])));
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained', 'cds', 'actsLeft', 'turn', 'fellAt', 'killer'])));
       }
       match /arena/{docId} {
         allow read: if true;

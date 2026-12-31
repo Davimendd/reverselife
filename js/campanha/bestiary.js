@@ -1,3 +1,4 @@
+import { summonState } from "./combat.js";
 // ============================================================
 // REVERSE LIFE — bestiário (fichas de monstros do narrador)
 // Seção própria da campanha (sistema Percy Jackson). Monstros usam a mesma mecânica das
@@ -178,11 +179,41 @@ function cardHtml(m, narr, now){
 }
 
 // ---------- seção ----------
+let lastAll = [];
+// invocados moram na ficha de quem os chamou, não no bestiário
+// retrato do Cão Negro de Hécate (desenho próprio)
+const HOUND = `<svg class="hound" viewBox="0 0 100 100" aria-hidden="true"><circle class="moon" cx="50" cy="46" r="38"/><path class="fur" d="M22 8l17 24q11-6 22 0L78 8l4 34-8 8 5 10-11 4-6 22-12 10-12-10-6-22-11-4 5-10-8-8z"/><path class="eye" d="M32 46l13 5-10 4zM68 46l-13 5 10 4z"/><path class="nose" d="M43 74h14l-7 9z"/></svg>`;
+
+export function mountSummons(card, ownerId){
+  card.dataset.summonHost = ownerId;
+  card.querySelector(":scope > .pz-summons")?.remove();
+  const mine = lastAll.filter((m) => m.summon?.ownerId === ownerId && visible(m));
+  if (!mine.length) return;
+  const box = document.createElement("div");
+  box.className = "pz-summons";
+  box.innerHTML = `<h5>Suas criaturas</h5>${mine.map((m, i) => {
+    const max = m.hpMax || 40, hp = Math.max(0, max - (m.damage || 0)), st = summonState(m);
+    const can = ctx.isNarrator() || isOwner(m), off = !hp || m.actsLeft === 0;
+    const dog = m.tpl === "cao_hecate", nth = mine.slice(0, i + 1).filter((x) => x.tpl === m.tpl).length;
+    const acts = m.actsLeft ?? m.summon.acts ?? 3, total = m.summon.acts ?? 3;
+    return `<div class="pz-pet ${off ? "off" : ""} ${dog ? "dog" : ""} ${st.ok ? "ready" : ""}" data-mon="${m.id}">
+      ${dog ? HOUND : ""}
+      <b>${dog ? "" : esc(m.ico || "")} ${esc(m.fullName)}${dog ? ` ${["I", "II", "III", "IV"][nth - 1] || nth}` : ""}</b><em>${esc(hp ? st.tag[1] : "caída")}</em>
+      <span class="hpbar" role="img" aria-label="vida ${hp} de ${max}"><i style="width:${Math.round(hp / max * 100)}%"></i></span>
+      <span>❤ ${hp}/${max} · <u title="ataques restantes">${"●".repeat(Math.max(0, acts))}${"○".repeat(Math.max(0, total - acts))}</u></span>
+      ${can ? `<div>${(m.attacks || []).map((a) => attackBtn(m, a, false, off)).join("")}<button type="button" class="btn-mini" data-mon-dismiss="${m.id}">dispensar</button></div>` : ""}
+    </div>`; }).join("")}`;
+  card.appendChild(box);
+  bind(box, lastAll);
+}
+
 export function renderBestiary(host, monsters){
   if (!host || !ctx) return;
   const camp = ctx.campaign();
   const narr = ctx.isNarrator();
-  const list = (monsters || []).filter(visible).sort((a, b) => isTitan(b) - isTitan(a));
+  lastAll = monsters || [];
+  document.querySelectorAll("[data-summon-host]").forEach((c) => mountSummons(c, c.dataset.summonHost));
+  const list = (monsters || []).filter((m) => !m.summon && visible(m)).sort((a, b) => isTitan(b) - isTitan(a));
   if (!combatOn(camp) || (!narr && !list.length)) { host.hidden = true; host.innerHTML = ""; return; }
   host.hidden = false;
   const now = Date.now();

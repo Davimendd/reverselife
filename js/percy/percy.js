@@ -170,6 +170,17 @@ function seaArt(id){
   return `<div class="sea-art" aria-hidden="true">${wave("w1")}<svg class="glyph" viewBox="0 0 80 64">${SEA_GLYPHS[id] || ""}</svg>${wave("w2")}<i></i><i></i><i></i></div>`;
 }
 
+// selo lunar de cada poder e presente de Hécate
+const HK_SEAL = {
+  grilhoes: "M38 44a9 9 0 0 1 13 0l5 5a9 9 0 0 1-13 13M62 56a9 9 0 0 1-13 0l-5-5a9 9 0 0 1 13-13",
+  pacto: "M50 26v48M28 74L50 50l22 24M38 34h24",
+  encruzilhada: "M50 76V52L28 28M50 52V24M50 52l22-24M34 76h32",
+  chave: "M50 24a11 11 0 1 0 .1 0M50 46v30h12M50 66h9",
+  lamparina: "M50 24q18 22 0 38q-18-16 0-38M36 66h28l-5 12H41z",
+  grimorio_h: "M50 34q-12-9-24-2v36q12-7 24 2q12-9 24-2V32q-12-7-24 2v36",
+};
+const hecateSeal = (id) => `<div class="hk-seal" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="ring" cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="39"/><path d="${HK_SEAL[id] || ""}"/></svg><i></i><i></i></div>`;
+
 function entryCard(character, kind, entry, writable, now, god){
   const kindLabel = kind === "ultimate" ? "Ultimate" : kind === "presente" ? "Presente divino" : "Poder comum";
   let anyReady = !entry.acts.length;
@@ -203,10 +214,11 @@ function entryCard(character, kind, entry, writable, now, god){
       }
     }
     const flask = help && entry.id === "frasco";
-    const head = flask && act.id === "a" ? `<h5 class="flask-h">🎭 Vestir uma face</h5>` : flask && act.id === "f" ? `<h5 class="flask-h hit">💥 Atacar</h5>` : "";
+    const hk = entry.id === "grimorio_h" && { a: ["chama", "🌖 Face da Chama"], b: ["guarda", "🌕 Face da Guardiã"], c: ["sombra", "🌘 Face da Sombra"] }[act.id];
+    const head = hk ? `<h5 class="hk-face ${hk[0]}">${hk[1]}</h5>` : flask && act.id === "a" ? `<h5 class="flask-h">🎭 Vestir uma face</h5>` : flask && act.id === "f" ? `<h5 class="flask-h hit">💥 Atacar</h5>` : "";
     return `${head}<div class="pz-act-block ${flask && face?.l.startsWith(act.l) ? "worn" : ""}" ${flask ? `style="--face:${FACE_COLOR[act.id] || "#ff5ca0"}"` : ""}>${actSeals(entry, act)}<div class="pz-act-row">
       <button class="pz-act ${cls} ${lowCls}" ${style} data-pact="${kind}|${entry.id}|${act.id}" ${lock}><span>${esc(act.l)}</span> <small class="pz-cost">⚡${cost}</small></button>${status}
-    </div>${help ? `<p class="circe-tip">${esc(help.a[act.id] || "")}</p>` : ""}${ARES_HELP[entry.id] ? `<p class="ares-dica">${esc(ARES_HELP[entry.id][act.id] || "")}</p>` : ""}</div>`;
+    </div>${help ? `<p class="circe-tip">${esc(help.a[act.id] || "")}</p>` : ""}${act.tip ? `<p class="hk-tip">${esc(act.tip)}</p>` : ""}${ARES_HELP[entry.id] ? `<p class="ares-dica">${esc(ARES_HELP[entry.id][act.id] || "")}</p>` : ""}</div>`;
   }).join("");
   let pool = "";
   if (entry.pool){
@@ -216,11 +228,12 @@ function entryCard(character, kind, entry, writable, now, god){
     pool = `<span class="pz-pool" aria-label="${left} de ${entry.pool.n} cargas"><b aria-hidden="true">${"●".repeat(left)}${"○".repeat(entry.pool.n - left)}</b> recarrega em ${entry.pool.rec} min</span>`;
   }
   const relic = kind === "presente" && god.id !== "poseidon" ? `<div class="pz-relic" aria-hidden="true">${giftIcon(entry.id)}<i></i></div>` : "";
-  return `<article class="pz-card kind-${kind} ${god.id === "zeus" ? `zeus zeus-${entry.id}` : ""} ${help ? `circe circe-${entry.id}` : ""} ${god.id === "poseidon" ? `poseidon poseidon-${entry.id}` : ""} ${god.id === "atena" ? `atena atena-${entry.id}` : ""} ${god.id === "afrodite" ? `afrodite afrodite-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
+  return `<article class="pz-card kind-${kind} ${god.id === "zeus" ? `zeus zeus-${entry.id}` : ""} ${help ? `circe circe-${entry.id}` : ""} ${god.id === "poseidon" ? `poseidon poseidon-${entry.id}` : ""} ${god.id === "hecate" ? `hecate hk-${entry.id}` : ""} ${god.id === "atena" ? `atena atena-${entry.id}` : ""} ${god.id === "afrodite" ? `afrodite afrodite-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
     ${entry.corrupt ? cracksSvg() : ""}
     <span class="pz-mark" aria-hidden="true">${god.ico}</span>
     ${relic}
     ${god.id === "poseidon" ? seaArt(entry.id) : ""}
+    ${god.id === "hecate" ? hecateSeal(entry.id) : ""}
     <header><b class="pz-name">${esc(entry.n)}${character.upgrades?.powers?.[entry.id] ? ` <small>nv ${character.upgrades.powers[entry.id]}</small>` : ""}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span>${costBadge(entry)}</header>
     ${entry.corrupt ? `<span class="corr-tag">⚠ Poder corrompido</span>${correioSeal}` : ""}
     <span class="pz-tags">${esc(entry.tags)}</span>
@@ -922,8 +935,8 @@ export async function openAction(character, kind, entryId, actId){
         ${(act.opt || []).map((o) => { const a = autoOpt(o, ctx.campaign(), character.id); return `<label class="pz-opt"><input type="checkbox" data-opt="${o.id}" ${a ? "checked" : ""}> ${esc(o.l)}${a !== null ? ` <em class="pz-auto" title="preenchido pelo cenário da cena">${a ? "cenário" : "cenário: não"}</em>` : ""}</label>`; }).join("")}
         ${corpseHtml}
         ${act.foe ? pick("foe", "alvos (quem sofre)", act.foe, true, false) : ""}
-        ${act.ally ? pick("ally", act.move === "bad" ? "aliado que carrega o efeito" : act.move ? "quem recebe a encomenda" : "aliados / quem recebe", act.ally, !!act.self, !!act.self) : ""}
-        ${act.move ? `<label class="modal-label">efeito que vai na carta</label><select class="modal-select" data-pz-move></select>` : ""}
+        ${act.ally ? pick("ally", act.move === "bad" ? "aliado que carrega o efeito" : act.move ? (act.cdg === "correio" ? "quem recebe a encomenda" : "quem recebe o efeito") : "aliados / quem recebe", act.ally, !!act.self, !!act.self) : ""}
+        ${act.move ? `<label class="modal-label">${act.cdg === "correio" ? "efeito que vai na carta" : "efeito que muda de dono"}</label><select class="modal-select" data-pz-move></select>` : ""}
         <label class="pz-opt pz-fxopt"><input type="checkbox" data-pz-fx ${fxEnabled() ? "checked" : ""}> efeitos de tela e som</label>
         <p class="modal-error" data-pz-err></p>
         <div class="pz-result" data-pz-result></div>
@@ -1167,6 +1180,14 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   const power = /^(comum|ultimate)$/.test(String(kind)), used = {};
   if (power && (character.fx || []).some((f) => f.dbl)) { used.dbl = 1; plan.targets.forEach((t) => { if (t.dmg) t.dmg.total *= 2; if (t.heal) t.heal *= 2; }); }
   if (kind === "ultimate") used.freeUlt = 1;
+  // Dívida da Encruzilhada: dano causado (pelo semideus ou por criatura dele) abate 10 da cobrança
+  const debtor = character.summon ? allTargets().find((c) => c.id === character.summon.ownerId) : character;
+  const owes = (f) => f.end?.dmg > 0 && String(f.l).startsWith("Dívida");
+  if (!plan.failed && debtor?.fx?.some(owes) && plan.targets.some((t) => t.kind === "foe" && t.dmg)) setTimeout(() => mutateT(debtor, (d) => ({ fx: (d.fx || []).map((f) => {
+    if (!owes(f)) return f;
+    const dmg = Math.max(0, f.end.dmg - 10);
+    return { ...f, end: { ...f.end, dmg }, l: f.l.replace(/\(.*\)/, dmg ? `(cobra ${dmg} no fim)` : "(dívida paga)") };
+  }) })).catch((e) => console.error("dívida:", e)), 400);
   const lentGod = (character.fx || []).find((f) => f.borrowGod)?.borrowGod;
   if (lentGod && godEntries(lentGod).some((e) => e.entry.id === entry.id)) used.borrowGod = 1;
   if (Object.keys(used).length && !plan.failed) setTimeout(() => mutateT(character, (d) => ({ fx: (d.fx || []).map((f) => { const g = { ...f }; Object.keys(used).forEach((k) => delete g[k]); return g; }) })), 1500);

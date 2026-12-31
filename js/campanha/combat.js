@@ -42,6 +42,12 @@ export function costBadge(entry){
 
 // Confere o limite e já registra a ação. type: "atk", "item" ou nada (só confere).
 export function useSlot(ch, type){
+  if (ctx && on() && ch?.summon){
+    const s = summonState(ch);
+    if (!s.ok && !ctx.isNarrator()){ showAlert(`${ch.fullName}: ${s.tag[1]}.`); return false; }
+    if (type) ctx.api.mutateCharacter(ctx.campaign().id, ch.id, () => ({ turn: { r: keyOf(cfg()) } }), "monster").catch((e) => console.error("combate:", e));
+    return true;
+  }
   if (!ctx || !on() || !ch || ch.isMonster) return true;
   const cur = fresh(ch), narr = ctx.isNarrator();
   if (threats()) {
@@ -62,6 +68,19 @@ export function useSlot(ch, type){
     ctx.api.patchCharacter(ctx.campaign().id, cur.id, { turn }).catch((e) => console.error("combate:", e));
   }
   return true;
+}
+
+// cada criatura invocada tem o próprio turno (1 ataque por rodada), liberado depois do ataque do dono
+export function summonState(m){
+  if (!on()) return { ok: true, tag: ["wait", "pronta"] };
+  const c = cfg(), owner = ctx.characters().find((x) => x.id === m.summon.ownerId);
+  const no = (cls, text) => ({ ok: false, tag: [cls, text] });
+  if (m.actsLeft === 0) return no("off", "sem ataques");
+  if (m.turn?.r === keyOf(c)) return no("done", "já atacou");
+  if (EN.actionBlockers(m).length) return no("lock", "ação bloqueada");
+  if (threats()) return no("off", "aguardando os jogadores");
+  if (owner && !out(owner) && state(owner).canAtk) return no("part", `age depois de ${owner.fullName}`);
+  return { ok: true, tag: ["wait", "pode atacar"] };
 }
 
 const patchCombat = (combat) => ctx.api.patchCampaign(ctx.campaign().id, { combat });
@@ -207,7 +226,14 @@ export function renderCombat(){
     ${t || !live.length ? "" : `<div class="cb-track" title="${done} de ${live.length} concluíram">${live.map((r) => `<i class="${r.s.tag[0]}" title="${esc(r.ch.fullName)}: ${r.s.tag[1]}"></i>`).join("")}</div>
     <p class="cb-summary">${done === live.length ? "Todos concluíram. A rodada pode passar para as ameaças." : `${done} de ${live.length} concluíram`}</p>`}
     ${t ? section("Jogadores em espera", rows.filter((r) => !r.out)) : GROUPS.map(([title, tags]) => section(title, rows.filter((r) => !r.out && tags.includes(r.s.tag[0])))).join("")}
+    ${summonRows()}
     ${section("Fora do combate", rows.filter((r) => r.out))}`;
+}
+
+function summonRows(){
+  const list = ctx.monsters().filter((m) => m.summon && !ctx.isDead(m));
+  if (!list.length) return "";
+  return `<h4 class="cb-head">Criaturas invocadas<span>${list.length}</span></h4><div class="cb-grid">${list.map((m) => { const s = summonState(m); return `<div class="cb-summon ${s.tag[0]}"><b>${esc(m.ico || "")} ${esc(m.fullName)}</b><small>de ${esc(m.summon.ownerName)}</small><em>${esc(s.tag[1])}</em></div>`; }).join("")}</div>`;
 }
 
 const PODIUM = { "🥇": ["ouro", "1º"], "🥈": ["prata", "2º"], "🥉": ["bronze", "3º"] };

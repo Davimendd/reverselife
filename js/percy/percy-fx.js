@@ -105,6 +105,18 @@ function poseidonScene(id){
 // deuses cujo ultimate faz a tela tremer
 const SHAKE = new Set(["zeus", "ares", "poseidon", "hefesto", "hades"]);
 
+function hecateScene(id){
+  const art = {
+    grilhoes: '<path class="hk-draw chain" d="M0 20L200 180M200 20L0 180M0 100H200"/>',
+    pacto: '<circle class="hk-draw" cx="100" cy="100" r="70"/><g class="hk-turn"><path class="hk-draw" d="M70 50h60L70 150h60z"/></g>',
+    encruzilhada: '<path class="hk-draw" d="M100 200V105L25 20M100 105V5M100 105L175 20"/><circle class="hk-draw" cx="100" cy="105" r="42"/>',
+    chave: '<g class="hk-turn"><path class="hk-draw" d="M100 40a22 22 0 1 0 .1 0M100 84v80h22M100 142h16"/></g>',
+    lamparina: '<path class="hk-draw" d="M100 45q35 45 0 80q-35-35 0-80M70 135h60l-10 25H80z"/>',
+    grimorio_h: '<path class="hk-draw" d="M100 70Q70 50 30 65v80q40-12 70 10q30-22 70-10V65q-40-15-70 5v85"/>',
+  }[id] || "";
+  return `<svg class="hk-scene" viewBox="0 0 200 200">${art}</svg><span class="hk-trio"><i>🌒</i><i>🌕</i><i>🌘</i></span>`;
+}
+
 function particles(godId, big, fxId){
   const p = PARTICLES[godId];
   if (!p) return "";
@@ -189,7 +201,7 @@ export function playFx({ god = null, kind = "power", crit = false, title = "", m
     ${fxKey && g.id === "ares" ? aresScene(fxId) : ""}
     ${fxKey && g.id === "hades" ? hadesExtra(fxId) : ""}
     ${fxKey && g.id === "iris" ? irisExtra(fxId) : ""}
-    ${g && g.id === "poseidon" ? poseidonScene(fxId) : g ? particles(g.id, big, fxId) : ""}
+    ${g && g.id === "hecate" ? hecateScene(fxId) + particles(g.id, big, fxId) : g && g.id === "poseidon" ? poseidonScene(fxId) : g ? particles(g.id, big, fxId) : ""}
     ${lines.length ? `<div class="pzfx-title">${lines.join("")}</div>` : ""}`;
   document.body.appendChild(el);
 

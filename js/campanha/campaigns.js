@@ -13,7 +13,7 @@ import { DICE_TABLES, DEFAULT_MODE } from "../ui/dice-data.js";
 import { playDeathAlert } from "../base/sound.js";
 import { rollOverlay } from "../ui/dice3d.js";
 import { icon, stateIcon } from "../ui/icons.js";
-import { initBestiary, renderBestiary } from "./bestiary.js";
+import { initBestiary, renderBestiary, mountSummons } from "./bestiary.js";
 import { setPassivesActive, maxExtra } from "../base/rules.js";
 import { initEmojiIcons, iconDataUri } from "../ui/emoji-icons.js";
 import { hungerSeal, hungerBanner, hungerQuickRow, hungerStatusPanel, initHunger, hungerSections, hungerItemMeta, hungerItemActions, hungerControls, hungerCraftActions, bindHungerCard, mountDistrictBlock, districtHeaderHtml, attrPassiveBadge, catalogPresets } from "../hunger/hunger.js";
@@ -3710,6 +3710,7 @@ function renderCharacterCard(character){
   }
 
   if (combatMode) bindPercyCard(card, character);
+  if (percyOn) mountSummons(card, character.id);
   if (hgOn) bindHungerCard(card, character);
   if (percyOn) bindImpostor(card, character);
   applyAura(card, character, { dead, insane, bleeding: !!bleedNow });
