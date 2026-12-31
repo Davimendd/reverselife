@@ -1,4 +1,5 @@
 // Auras visuais: cada efeito ganha cor, animação no card e um selo visível mesmo com a ficha recolhida.
+import { powerOf, powerClass, paintPower, powerIcon, fillPower, kindAura } from "./fx-power.js";
 // [tipo, ícone, nome, padrão no texto, só se o efeito for ruim]
 const KINDS = [
   ["escudo","🛡️","protegido",/escudo|barreira|armadura/],
@@ -65,7 +66,7 @@ export function applyAura(card, entity, state = {}, now = Date.now()){
   if (state.insane) add("insano", "sanidade em 100%");
   if (entity.infection) add("infectado", "infecção");
   (entity.fx || []).filter((f) => !(f.until && f.until <= now) && !String(f.tag || "").startsWith("hg_cooldown"))
-    .forEach((f) => kindsOf(f).forEach((k) => add(k, f.l)));
+    .forEach((f) => { const p = powerOf(f); if (p) add(`pw:${p}`, f.l); else kindsOf(f).forEach((k) => add(k, f.l)); });
   if (!found.size) return;
   // os genéricos ficam por último para não tomar o lugar das animações específicas
   const rank = (k) => (k === "sangue" ? -1 : k === "fraco" || k === "bencao" ? 1 : 0);
@@ -74,6 +75,17 @@ export function applyAura(card, entity, state = {}, now = Date.now()){
   const layer = el("aura-layer");
   layer.setAttribute("aria-hidden", "true");
   kinds.slice(0, 3).forEach((k) => {
+    if (k.startsWith("pw:")){
+      const p = k.slice(3), a = layer.appendChild(el(`aura pw pw-${powerClass(p)}`));
+      paintPower(a, p); fillPower(a, p);
+      return;
+    }
+    const g = kindAura(k);
+    if (g){
+      const a = layer.appendChild(el(`aura pw pw-${powerClass(g)} a-kind-${k}`));
+      paintPower(a, g); fillPower(a, g);
+      return;
+    }
     const a = layer.appendChild(el(`aura a-${k}`));
     if (k === "sangue") bleed(a);
     if (k === "veneno") toxic(a);
@@ -81,7 +93,12 @@ export function applyAura(card, entity, state = {}, now = Date.now()){
   const strip = el("aura-strip");
   kinds.forEach((k) => {
     const b = el(`aura-badge a-${k}`), n = found.get(k).length;
-    b.textContent = `${INFO[k][0]} ${INFO[k][1]}${n > 1 ? ` ×${n}` : ""}`;
+    const times = n > 1 ? ` ×${n}` : "";
+    if (k.startsWith("pw:")){
+      const p = k.slice(3);
+      b.className = "aura-badge"; paintPower(b, p);
+      b.innerHTML = powerIcon(p); b.append(p + times);
+    } else b.textContent = `${INFO[k][0]} ${INFO[k][1]}${times}`;
     b.title = found.get(k).join("; ");
     strip.appendChild(b);
   });

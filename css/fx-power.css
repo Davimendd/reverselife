@@ -1,0 +1,64 @@
+/* aura por poder: --a cor principal, --b cor de apoio */
+.aura.pw{box-shadow:inset 0 0 0 2px var(--a),inset 0 0 30px -6px var(--a)}
+.aura.pw::after{content:none}
+.pw::before{content:"";position:absolute;inset:0;border-radius:inherit;opacity:.5}
+.pp{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);color:var(--a);opacity:.55;animation:var(--t) var(--d) linear infinite;filter:drop-shadow(0 0 4px var(--b))}
+.pp svg{display:block;width:100%;height:100%;fill:currentColor}
+.pp:nth-child(even){color:color-mix(in srgb,var(--a) 55%,var(--b) 45%)}
+.pm-up{top:auto;bottom:-28px;animation-name:pw-up}
+.pm-down{top:-28px;animation-name:pw-down}
+.pm-side{animation-name:pw-side;animation-timing-function:ease-in-out}
+.pm-blink{animation-name:pw-blink;animation-timing-function:ease-out}
+.pm-reach{top:auto;bottom:-6px;animation-name:pw-reach;animation-timing-function:ease-in-out;transform-origin:bottom}
+.pm-orbit{animation-name:pw-orbit;opacity:.85}
+@keyframes pw-up{0%{transform:none;opacity:0}15%{opacity:.8}100%{transform:translateY(-190px) rotate(25deg);opacity:0}}
+@keyframes pw-down{0%{transform:none;opacity:0}15%{opacity:.8}100%{transform:translateY(190px) rotate(-40deg);opacity:0}}
+@keyframes pw-side{0%,100%{transform:translateX(-24px) skewX(12deg);opacity:.1}50%{transform:translateX(24px) skewX(-12deg);opacity:.7}}
+@keyframes pw-blink{0%,100%{transform:scale(.3);opacity:0}20%{transform:scale(1.25);opacity:.9}45%{transform:scale(1);opacity:.4}}
+@keyframes pw-reach{0%,100%{transform:translateY(70%) scaleY(.6);opacity:.2}50%{transform:translateY(0) rotate(7deg);opacity:.8}}
+@keyframes pw-orbit{0%,100%{left:0;top:0}25%{left:calc(100% - var(--s));top:0}50%{left:calc(100% - var(--s));top:calc(100% - var(--s))}75%{left:0;top:calc(100% - var(--s))}}
+
+/* fundo e moldura de cada poder */
+.pw-descarga::before{background:linear-gradient(105deg,transparent 46%,#fff 49%,var(--a) 50%,transparent 53%);animation:au-zap 1.6s steps(1) infinite}
+.pw-ceu::before,.pw-grilhoes::before{background:repeating-linear-gradient(35deg,transparent 0 46px,var(--a) 46px 49px,transparent 49px 52px,var(--b) 52px 54px);-webkit-mask:linear-gradient(90deg,#000,transparent 30%,transparent 70%,#000);mask:linear-gradient(90deg,#000,transparent 30%,transparent 70%,#000)}
+.pw-abismo::before{background:radial-gradient(ellipse 30px 12px at 50% 0,transparent 60%,var(--a) 70%,transparent 80%) 0 0/60px 22px,linear-gradient(0deg,var(--b),transparent 75%);animation:pw-wave 3s linear infinite;opacity:.65}
+.pw-maos::before,.pw-manto::before{background:radial-gradient(ellipse at 50% 115%,var(--b) 30%,transparent 75%),linear-gradient(90deg,var(--b),transparent 30%,transparent 70%,var(--b));opacity:.85;animation:au-beat 3.5s infinite}
+.pw-divida::before{background:linear-gradient(45deg,transparent 49%,var(--a) 50%,transparent 51%),linear-gradient(-45deg,transparent 49%,var(--b) 50%,transparent 51%);animation:au-beat 2s infinite}
+.pw-raizes::before,.pw-vinhas::before{background:radial-gradient(circle at 0 50%,transparent 11px,var(--b) 12px 15px,transparent 16px) 0 0/28px 44px repeat-y,radial-gradient(circle at 100% 50%,transparent 11px,var(--a) 12px 14px,transparent 15px) 100% 22px/28px 44px repeat-y;opacity:.85}
+.pw-furia{animation:au-heart .9s infinite}.pw-furia::before{background:repeating-linear-gradient(115deg,transparent 0 38px,var(--a) 39px,transparent 42px),linear-gradient(0deg,var(--b),transparent 65%)}
+.pw-bastiao{border:4px double var(--a)}.pw-bastiao::before{background:repeating-linear-gradient(0deg,transparent 0 17px,var(--b) 17px 19px),repeating-linear-gradient(90deg,transparent 0 33px,var(--b) 33px 35px);opacity:.35}
+.pw-solar::before{inset:-60%;background:repeating-conic-gradient(var(--a) 0 6deg,transparent 6deg 24deg);-webkit-mask:radial-gradient(#000,transparent 65%);mask:radial-gradient(#000,transparent 65%);animation:pw-spin 14s linear infinite;opacity:.35}
+.pw-refracao::before,.pw-passagem::before{background:linear-gradient(115deg,#ff5a5a,#ffb52e,#ffee55,#55e07a,#4aa8ff,#a86bff,#ff5a5a) 0 0/200% 100%;animation:pw-slide 4s linear infinite;opacity:.22}
+.pw-passagem{animation:au-ghost 2.8s ease-in-out infinite}
+.pw-bicho::before,.pw-circe::before{inset:-40%;background:conic-gradient(transparent,var(--a),transparent 30%,var(--b),transparent 65%);animation:pw-spin 5s linear infinite;opacity:.25}
+.pw-forja::before{background:linear-gradient(0deg,var(--a),transparent 42%);animation:au-beat 1.2s infinite}
+.pw-magneto::before{background:repeating-radial-gradient(ellipse at 50% 50%,transparent 0 17px,var(--a) 18px,transparent 20px);animation:au-beat 2.4s infinite;opacity:.25}
+.pw-encanto::before,.pw-fios::before{background:radial-gradient(ellipse at 50% 120%,var(--a),transparent 65%);animation:au-beat 2.2s infinite}
+.pw-fios{border:1px dashed var(--a)}
+.pw-partido::before{background:linear-gradient(100deg,transparent 48%,var(--a) 49%,var(--b) 51%,transparent 52%),linear-gradient(60deg,transparent 71%,var(--a) 72%,transparent 73%)}
+.pw-mercurio::before,.pw-ligeiras::before{background:repeating-linear-gradient(0deg,transparent 0 13px,var(--a) 14px,transparent 15px) 0 0/100% 100%;-webkit-mask:linear-gradient(90deg,transparent,#000,transparent) 0 0/50% 100%;mask:linear-gradient(90deg,transparent,#000,transparent) 0 0/50% 100%;animation:pw-speed .7s linear infinite;opacity:.35}
+.pw-delirio::before{background:radial-gradient(circle at 25% 30%,var(--a),transparent 45%),radial-gradient(circle at 75% 70%,var(--b),transparent 45%);animation:pw-trip 5s ease-in-out infinite;opacity:.35}
+.pw-analise::before{background:repeating-linear-gradient(0deg,transparent 0 23px,var(--a) 24px),repeating-linear-gradient(90deg,transparent 0 23px,var(--a) 24px);opacity:.2}
+.pw-analise::after,.pw.pw-analise::after{content:"";position:absolute;left:0;right:0;height:2px;background:var(--a);box-shadow:0 0 12px var(--a);animation:pw-scan 2.6s linear infinite}
+.pw-arsenal{border:3px ridge var(--a)}.pw-coruja::before{background:radial-gradient(circle at 38% 12%,var(--a) 7px,#000 8px 11px,transparent 13px),radial-gradient(circle at 62% 12%,var(--a) 7px,#000 8px 11px,transparent 13px);animation:pw-wink 4s infinite}
+.pw-sonolencia::before,.pw-ilusao::before,.pw-onirica::before{background:radial-gradient(ellipse at 20% 0,var(--b),transparent 60%),radial-gradient(ellipse at 80% 100%,var(--a),transparent 60%);animation:pw-trip 8s ease-in-out infinite}
+.pw-arquitetura::before{background:repeating-linear-gradient(30deg,transparent 0 27px,var(--a) 28px),repeating-linear-gradient(150deg,transparent 0 27px,var(--a) 28px),repeating-linear-gradient(90deg,transparent 0 27px,var(--a) 28px);opacity:.25}
+.aura-badge svg{width:1em;height:1em;fill:var(--a);vertical-align:-.12em;margin-right:5px}
+@keyframes pw-spin{to{transform:rotate(360deg)}}
+@keyframes pw-wave{to{background-position:60px 0,0 0}}
+@keyframes pw-slide{to{background-position:200% 0}}
+@keyframes pw-speed{from{-webkit-mask-position:-100% 0;mask-position:-100% 0}to{-webkit-mask-position:100% 0;mask-position:100% 0}}
+@keyframes pw-trip{50%{transform:scale(1.25) rotate(6deg);filter:hue-rotate(60deg)}}
+@keyframes pw-scan{from{top:0}to{top:100%}}
+@keyframes pw-wink{0%,44%,50%,100%{opacity:.6}47%{opacity:.05}}
+@media (prefers-reduced-motion:reduce){.pw,.pw::before,.pw::after,.pp{animation:none!important}.pm-up,.pm-down,.pm-reach{top:var(--y);bottom:auto}}
+
+/* ultimates: moldura dupla e brilho pulsante */
+.aura.pw.ult{border:3px double var(--a);animation:pw-ult 1.6s ease-in-out infinite}
+@keyframes pw-ult{50%{box-shadow:inset 0 0 0 3px var(--b),inset 0 0 55px -2px var(--a)}}
+/* estados gerais */
+.pw-gelo::before{background:linear-gradient(135deg,#dff6ffaa,transparent 28%),linear-gradient(315deg,#dff6ffaa,transparent 28%),repeating-linear-gradient(60deg,transparent 0 21px,#fff3 22px,transparent 23px)}
+.pw-escudo::before{background:radial-gradient(circle,transparent 9px,var(--a) 10px,transparent 11px) 0 0/22px 24px;-webkit-mask:linear-gradient(90deg,#000,transparent 35%,transparent 65%,#000);mask:linear-gradient(90deg,#000,transparent 35%,transparent 65%,#000);animation:au-beat 2.4s infinite}
+.pw-cura::before{background:linear-gradient(0deg,var(--a),transparent 55%);animation:au-beat 2s infinite;opacity:.35}
+.pw-infectado::before{background:radial-gradient(circle at 20% 70%,var(--a) 0 9px,transparent 18px),radial-gradient(circle at 85% 25%,var(--b) 0 14px,transparent 28px),radial-gradient(circle at 60% 90%,var(--a) 0 6px,transparent 14px);animation:au-beat 1.8s infinite}
+.a-kind-pedra{backdrop-filter:grayscale(.85)}
