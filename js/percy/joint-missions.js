@@ -113,4 +113,191 @@ export const JOINT_MISSIONS = [
     ["Sul", "Suporte o calor e acalme o segundo."],
     ["Leste", "Convença o terceiro com um acordo."],
     ["Oeste", "Feche o odre antes que todos fujam."]]),
+  m("zeus", "rara", "Para-raios humano", "Um raio perdido pula de chalé em chalé procurando onde cair.", [
+    ["A isca", "Atraia o raio para longe dos campistas."],
+    ["O condutor", "Improvise um para-raios e diga o que deu errado."],
+    ["O evacuador", "Tire do caminho alguém que se recusa a sair."]]),
+  m("zeus", "lendaria", "A águia sem coroa", "A águia de Zeus sumiu com um raio no bico, e ele não admite que perdeu.", [
+    ["O olheiro", "Siga a águia pelas nuvens e descubra o ninho."],
+    ["A distração", "Mantenha Zeus ocupado sem ele perceber o motivo."],
+    ["O escalador", "Alcance o ninho e negocie com a ave."],
+    ["O portador", "Traga o raio de volta sem se achar digno de usá-lo."]]),
+  m("poseidon", "comum", "Garrafa na maré", "Uma garrafa chegou à praia com metade de uma mensagem.", [
+    ["Quem acha", "Recupere a garrafa e descreva o que há nela."],
+    ["Quem completa", "Adivinhe a outra metade e responda ao remetente."]]),
+  m("poseidon", "lendaria", "O leilão do naufrágio", "Fantasmas marinheiros estão leiloando um tridente falso como verdadeiro.", [
+    ["O comprador", "Dê um lance usando algo que não seja dinheiro."],
+    ["O perito", "Prove que a peça é falsa."],
+    ["O capitão", "Acalme a tripulação quando a fraude vier à tona."]]),
+  m("hades", "comum", "Passeio com o filhote", "Um filhote de cão infernal escapou e está cavando o acampamento inteiro.", [
+    ["Quem atrai", "Invente uma brincadeira para chamar o filhote."],
+    ["Quem conserta", "Tape os buracos e conte o que ele desenterrou."]]),
+  m("hades", "rara", "Achados e perdidos dos mortos", "Três sombras não lembram a quem pertencem os objetos que carregam.", [
+    ["O ouvinte", "Arranque uma lembrança de uma das sombras."],
+    ["O arquivista", "Ligue a lembrança ao objeto certo."],
+    ["O portador", "Entregue o objeto a alguém vivo."]]),
+  m("hecate", "rara", "Troca de sombras", "Ao pôr do sol, as sombras de dois campistas trocaram de dono.", [
+    ["A sombra errada", "Narre os hábitos estranhos que você herdou."],
+    ["O desfazedor", "Capture as duas sombras e devolva cada uma."]]),
+  m("hecate", "lendaria", "A encruzilhada de quatro portas", "Quatro portas surgiram, e só abrem se forem atravessadas ao mesmo tempo.", [
+    ["Porta do passado", "Encare uma escolha que já fez."],
+    ["Porta do medo", "Atravesse o que mais evita."],
+    ["Porta do desejo", "Recuse o que mais quer."],
+    ["Porta do futuro", "Conte o que viu e avise o grupo."]]),
+  m("demeter", "comum", "A abóbora fujona", "Uma abóbora encantada ganhou pernas na véspera da colheita.", [
+    ["O perseguidor", "Corra atrás dela pelo acampamento."],
+    ["O armador", "Monte uma armadilha que não a machuque."]]),
+  m("demeter", "lendaria", "O banquete da última semente", "Só restou uma semente e o acampamento inteiro vai depender dela.", [
+    ["Quem planta", "Escolha o solo e defenda a escolha."],
+    ["Quem vigia", "Passe a noite afastando pragas monstruosas."],
+    ["Quem invoca a chuva", "Ofereça algo seu em troca de água."],
+    ["Quem divide", "Reparta a colheita quando não há para todos."]]),
+  m("ares", "comum", "Queda de braço diplomática", "Dois chalés vão brigar por causa do último banco da fogueira.", [
+    ["O campeão", "Dispute por um dos lados, sem golpe baixo."],
+    ["O juiz", "Imponha regras e lide com a torcida."]]),
+  m("ares", "rara", "O javali de guerra", "O javali de estimação de Ares invadiu o refeitório usando um elmo.", [
+    ["O toureiro", "Desvie as investidas para longe das mesas."],
+    ["O laçador", "Prenda o javali com o que houver por perto."],
+    ["O corajoso", "Tire o elmo e explique a Ares por que ele amassou."]]),
+  m("apolo", "rara", "Banda de última hora", "O Oráculo só vai falar se houver trilha sonora.", [
+    ["O letrista", "Escreva o refrão que faz a pergunta."],
+    ["O ritmo", "Invente um instrumento e marque o compasso."],
+    ["O intérprete", "Decifre a resposta rimada."]]),
+  m("apolo", "lendaria", "O sol emperrado", "O carro do Sol parou no céu e o acampamento está assando.", [
+    ["Quem dirige", "Assuma as rédeas e narre o primeiro solavanco."],
+    ["Quem doma", "Acalme os cavalos em chamas."],
+    ["Quem conserta", "Repare a roda sem se queimar."],
+    ["Quem refresca", "Proteja os campistas enquanto o conserto não acaba."]]),
+  m("iris", "comum", "Cores trocadas", "O arco-íris saiu cinza e Íris pede tinta de emergência.", [
+    ["Quem coleta", "Ache três cores em coisas do acampamento."],
+    ["Quem pinta", "Devolva as cores ao céu e conte onde borrou."]]),
+  m("iris", "lendaria", "A mensagem interceptada", "Um monstro está imitando vozes nas Mensagens de Íris.", [
+    ["Quem chama", "Faça a ligação sabendo que há um intruso."],
+    ["Quem desconfia", "Descubra a voz falsa com uma pergunta que só amigos responderiam."],
+    ["Quem rastreia", "Siga o arco até o esconderijo do impostor."]]),
+  m("circe", "comum", "Porquinhos-da-índia demais", "Alguém espirrou numa poção e agora há seis porquinhos-da-índia.", [
+    ["O pastor", "Reúna os bichos e descubra qual deles era gente."],
+    ["O boticário", "Prepare o antídoto e narre o primeiro efeito errado."]]),
+  m("circe", "rara", "O spa suspeito", "Um spa de Circe abriu ao lado do acampamento com massagem grátis.", [
+    ["O cliente", "Entre como isca e resista ao conforto."],
+    ["O bisbilhoteiro", "Revire o depósito atrás da fórmula."],
+    ["O resgate", "Crie um pretexto para tirar todos de lá."]]),
+  m("hefesto", "rara", "Galinha de bronze", "Uma galinha mecânica está botando ovos que explodem.", [
+    ["O pegador", "Capture a galinha sem sacudir os ovos."],
+    ["O mecânico", "Abra o mecanismo e ache o parafuso culpado."]]),
+  m("hefesto", "lendaria", "O dragão de sucata acorda", "Peças do ferro-velho se juntaram num dragão que não sabe quem é.", [
+    ["Quem distrai", "Converse com o dragão antes que ele cuspa fogo."],
+    ["Quem escala", "Suba nas costas dele e alcance o núcleo."],
+    ["Quem reprograma", "Dê a ele um novo propósito."],
+    ["Quem contém", "Apague os incêndios e proteja a oficina."]]),
+  m("afrodite", "comum", "Carta sem remetente", "Uma carta de admiração foi parar no chalé errado.", [
+    ["Quem investiga", "Use pistas da letra e do perfume."],
+    ["Quem devolve", "Entregue a carta sem constranger ninguém."]]),
+  m("afrodite", "lendaria", "O baile das verdades", "Um encanto faz todos no baile dizerem o que sentem.", [
+    ["O anfitrião", "Impeça que o salão vire confusão."],
+    ["Quem confessa", "Revele algo que seu personagem guardava."],
+    ["Quem acolhe", "Cuide de quem ouviu uma verdade difícil."],
+    ["Quem quebra o encanto", "Ache a fonte e decida quando desfazê-lo."]]),
+  m("hermes", "comum", "Pegadinha com devolução", "Alguém trocou os sapatos de um chalé inteiro.", [
+    ["O detetive", "Siga o rastro e aponte o autor."],
+    ["O devolvedor", "Devolva os pares antes da inspeção."]]),
+  m("hermes", "rara", "O pacote que não pode parar", "Uma encomenda explode se ficar parada por mais de um minuto.", [
+    ["Primeiro trecho", "Saia correndo e passe o pacote adiante."],
+    ["Atalho", "Enfrente um obstáculo no caminho proibido."],
+    ["Entrega", "Convença o destinatário a assinar o recibo."]]),
+  m("dionisio", "rara", "Teatro improvisado", "Dionísio quer uma peça em uma hora, ou transforma o elenco em golfinhos.", [
+    ["O autor", "Escreva a cena central."],
+    ["O ator", "Atue quando tudo sair do roteiro."],
+    ["O contrarregra", "Resolva o cenário que desabou."]]),
+  m("dionisio", "lendaria", "A vinha que não para", "Uma videira festiva está engolindo a Casa Grande, com o diretor dentro.", [
+    ["O podador", "Abra caminho entre os galhos."],
+    ["O músico", "Faça a planta dormir ou dançar."],
+    ["O batedor", "Ache Quíron no labirinto de folhas."],
+    ["O raizeiro", "Encontre a raiz e decida se a arranca ou a doma."]]),
+  m("atena", "comum", "Enigma em duas metades", "Uma coruja deixou um enigma rasgado ao meio.", [
+    ["Primeira metade", "Decifre sua parte e passe a pista."],
+    ["Segunda metade", "Junte as pistas e dê a resposta."]]),
+  m("atena", "lendaria", "O museu à meia-noite", "Uma estátua de Atena vai ser levada embora ao amanhecer.", [
+    ["O planejador", "Desenhe o plano e o plano reserva."],
+    ["O disfarce", "Engane o guarda sem violência."],
+    ["O acrobata", "Passe pelas armadilhas do salão."],
+    ["O curador", "Prove que a estátua está no lugar errado."]]),
+  m("hipnos", "comum", "Operação despertador", "O instrutor dormiu em pé no meio da aula.", [
+    ["Quem faz barulho", "Tente acordá-lo de um jeito criativo."],
+    ["Quem substitui", "Toque a aula sem deixar ninguém perceber."]]),
+  m("hipnos", "rara", "Sonâmbulos em marcha", "Campistas dormindo estão caminhando em fila para o lago.", [
+    ["O pastor", "Desvie a fila sem acordar ninguém de susto."],
+    ["O leitor de sonhos", "Descubra quem está chamando por eles."],
+    ["O porteiro", "Bloqueie o caminho do lago."]]),
+  m("morfeu", "rara", "Sonho em capítulos", "Três campistas sonham pedaços da mesma história.", [
+    ["O começo", "Narre o sonho e deixe uma porta aberta."],
+    ["O meio", "Continue de onde parou e complique."],
+    ["O fim", "Feche a história e traga algo dela ao acordar."]]),
+  m("morfeu", "lendaria", "O ladrão de sonhos", "Alguém está engarrafando os sonhos do acampamento.", [
+    ["A isca", "Sonhe algo valioso de propósito."],
+    ["O vigia", "Flagre o ladrão no momento do furto."],
+    ["O perseguidor", "Persiga-o por cenários que mudam."],
+    ["O devolvedor", "Descubra de quem é cada frasco."]]),
+  m("hera", "comum", "Foto de chalé", "Hera quer todos juntos e ninguém quer posar.", [
+    ["Quem convence", "Traga o mais teimoso."],
+    ["Quem eterniza", "Descreva o retrato, com o imprevisto e tudo."]]),
+  m("hera", "lendaria", "O pavão de cem olhos", "Um pavão sagrado viu um segredo de cada um e ameaça espalhar.", [
+    ["O calmo", "Aproxime-se sem assustá-lo."],
+    ["O penitente", "Conte o próprio segredo antes dele."],
+    ["O guardião", "Impeça que o resto do acampamento escute."]]),
+  m("artemis", "comum", "Pegadas misteriosas", "Algo deixou pegadas de três patas perto dos chalés.", [
+    ["O rastreador", "Siga a trilha e descreva os sinais."],
+    ["O observador", "Espere à noite e revele o que é a criatura."]]),
+  m("artemis", "rara", "A corça de prata", "Caçadores estranhos cercam a corça sagrada.", [
+    ["A batedora", "Ache a corça antes deles."],
+    ["O despistador", "Plante uma trilha falsa."],
+    ["O protetor", "Guie o animal até a lua nascer."]]),
+  m("hestia", "rara", "Sopa para o acampamento", "Uma frente fria pegou todos desprevenidos.", [
+    ["O cozinheiro", "Invente a sopa com o que sobrou."],
+    ["O acendedor", "Mantenha o fogo vivo no vento."],
+    ["O entregador", "Leve a tigela a quem está isolado e fique um pouco."]]),
+  m("hestia", "lendaria", "A casa que esqueceu", "A Névoa fez um chalé inteiro esquecer que se conhece.", [
+    ["Quem acende", "Recupere a chama da lareira do chalé."],
+    ["Quem lembra", "Traga um objeto que desperte uma memória."],
+    ["Quem narra", "Conte uma história que seja de todos."],
+    ["Quem protege", "Enfrente o que se alimenta do esquecimento."]]),
+  m("nemesis", "comum", "O último biscoito", "Um crime gravíssimo: o último biscoito azul desapareceu.", [
+    ["A acusação", "Apresente o suspeito e as migalhas."],
+    ["A defesa", "Desmonte a acusação e proponha a reparação."]]),
+  m("nemesis", "lendaria", "A balança partida", "A balança de Nêmesis quebrou e a sorte de uns pesa sobre os outros.", [
+    ["O prejudicado", "Narre a injustiça que caiu sobre você."],
+    ["O beneficiado", "Abra mão de uma vantagem que não merecia."],
+    ["O ferreiro", "Refaça a haste da balança."],
+    ["O fiel", "Decida o que é equilíbrio quando os dois lados discordam."]]),
+  m("nike", "comum", "Corrida de três pernas", "Nike exige uma vitória, por mais ridícula que seja a prova.", [
+    ["Perna esquerda", "Narre a largada e o primeiro tropeço."],
+    ["Perna direita", "Recupere o ritmo e cruze a linha."]]),
+  m("nike", "rara", "A torcida virada", "O time do acampamento desistiu no intervalo.", [
+    ["O capitão", "Faça o discurso da virada."],
+    ["A torcida", "Levante o ânimo com um grito inventado."],
+    ["O reserva", "Entre em campo e faça a jogada decisiva."]]),
+  m("tique", "rara", "Dia do azar", "Um espelho quebrado está distribuindo azar em cadeia.", [
+    ["O azarado", "Narre três desastres seguidos."],
+    ["O colador", "Junte os cacos sem se cortar na própria sorte."],
+    ["O trevo", "Use um golpe de sorte para salvar o grupo."]]),
+  m("tique", "lendaria", "O cassino sem relógios", "Semideuses presos num cassino já não sabem que dia é.", [
+    ["O jogador", "Ganhe a atenção da casa sem se perder no jogo."],
+    ["A memória", "Lembre os outros de quem eles são."],
+    ["O sabotador", "Emperre a roleta principal."],
+    ["O porteiro", "Ache a saída e não deixe ninguém voltar."]]),
+  m("persefone", "comum", "Buquê das duas estações", "Perséfone quer um arranjo metade primavera, metade inverno.", [
+    ["A primavera", "Colha algo vivo e conte por que escolheu."],
+    ["O inverno", "Ache beleza em algo seco e complete o buquê."]]),
+  m("persefone", "lendaria", "O julgamento das romãs", "Uma alma comeu seis sementes e contesta a sentença.", [
+    ["A alma", "Conte por que quer voltar."],
+    ["O advogado", "Ache uma brecha no acordo."],
+    ["A testemunha", "Traga uma prova do mundo dos vivos."],
+    ["O preço", "Aceite pagar parte da sentença."]]),
+  m("pa", "comum", "Sinfonia desafinada", "Um sátiro perdeu a flauta e as plantas estão murchando.", [
+    ["Quem procura", "Siga as folhas secas até a flauta."],
+    ["Quem toca", "Improvise uma melodia até o bosque reagir."]]),
+  m("pa", "rara", "Mudança da colmeia", "Uma colmeia gigante se instalou no arco da arena.", [
+    ["O diplomata", "Negocie com a abelha rainha."],
+    ["O carregador", "Leve a colmeia sem derramar o mel."],
+    ["O anfitrião", "Prepare o novo lar no bosque."]]),
 ];

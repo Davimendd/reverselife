@@ -14,6 +14,14 @@ import { isPercy, isHunger } from "../percy/percy.js";
 
 export const UPDATES = [
   {
+    id: "mais-missoes-em-grupo", sistemas: ["percy"], tag: "Missões Divinas",
+    titulo: "Muito mais missões em grupo",
+    texto: [
+      "A maioria das Missões Divinas agora é para duplas, trios ou quartetos, com dezenas de aventuras novas.",
+      "Ainda saem algumas missões individuais, uma por divindade."
+    ]
+  },
+  {
     id: "missao-grupo-tempo-extra", sistemas: ["percy"], tag: "Missões Divinas",
     titulo: "Missão em grupo ganha tempo extra",
     texto: [
