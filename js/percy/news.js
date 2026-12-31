@@ -2,9 +2,9 @@
 import { SPECIAL_ITEMS, upgradeText, specialIcon, domIcon, domColor } from "./upgrades.js";
 import { PERKS, LEVELS } from "../base/rules.js";
 
-export function showLevelNews(uid){
+export function showLevelNews(uid, { force = false } = {}){
   const key = `rl_news_niveis_guiados_v2:${uid || "local"}`;
-  try { if (localStorage.getItem(key)) return; } catch (e) { /* sem armazenamento: mostra mesmo assim */ }
+  try { if (!force && localStorage.getItem(key)) return; } catch (e) { /* sem armazenamento: mostra mesmo assim */ }
   if (document.querySelector(".news-veil")) return;
   const veil = document.createElement("div");
   veil.className = "news-veil";

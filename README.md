@@ -108,27 +108,359 @@ Passo a passo:
 
    ```
    rules_version = '2';
-   service cloud.firestore {
-     match /databases/{database}/documents {
-       match /rolls/{roll} {
-         allow read: if true;
-         allow create: if request.auth != null;
-         allow update, delete: if false;
-       }
-       match /usernames/{username} {
-         allow read: if true;
-         allow create: if request.auth != null
-                       && !exists(/databases/$(database)/documents/usernames/$(username));
-         allow update, delete: if false;
-       }
-       match /users/{uid} {
-         allow read: if request.auth != null && request.auth.uid == uid;
-         allow create: if request.auth != null && request.auth.uid == uid;
-         allow update, delete: if false;
-       }
-     }
-   }
-   ```
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Relógios da arena: o intervalo e o estado do relógio não podem ser alterados por jogadores.
+    function onlyTick(campaignId, field) {
+      let k = request.resource.data.diff(resource.data).affectedKeys();
+      let b = resource.data[field];
+      let a = request.resource.data[field];
+      return k.hasOnly([field])
+        && a.diff(b).affectedKeys().hasOnly(['nextAt'])
+        && b.on == true
+        && b.nextAt <= request.time.toMillis()
+        && a.nextAt >= request.time.toMillis() + b.everyMin * 60000 - 120000
+        && a.nextAt <= request.time.toMillis() + b.everyMin * 60000 + 120000
+        && (field != 'hgAuto'
+            || existsAfter(/databases/$(database)/documents/campaigns/$(campaignId)/drops/$('auto_' + string(b.nextAt))));
+    }
+
+    function autoDropOk(campaignId, dropId) {
+      let c = /databases/$(database)/documents/campaigns/$(campaignId);
+      let b = get(c).data.hgAuto;
+      let a = getAfter(c).data.hgAuto;
+      let d = request.resource.data;
+      return b.on == true
+        && dropId == 'auto_' + string(b.nextAt)
+        && b.nextAt <= request.time.toMillis()
+        && a.nextAt >= request.time.toMillis() + b.everyMin * 60000 - 120000
+        && a.nextAt <= request.time.toMillis() + b.everyMin * 60000 + 120000
+        && a.everyMin == b.everyMin && a.on == b.on
+        && d.get('auto', false) == true && d.get('source', '') == 'sponsor' && d.get('kind', '') == 'item'
+        && d.get('hidden', false) == false && d.get('qty', 0) == 1
+        && d.get('key', '') in ['erva_verde', 'erva_vermelha', 'erva_azul', 'erva_preta', 'garrafa', 'garrafa_1l', 'racao', 'barra', 'carne_seca', 'frutas', 'fruta_suculenta', 'biscoito_proteico', 'suco_energetico', 'cha_calmante', 'garrafa_purificada_1l', 'barra_purificada', 'vasilha_improvisada'];
+    }
+
+    // Uma missão nova só pode ser publicada no primeiro acesso ou após o horário previsto.
+    // A frequência configurada fica preservada durante as rotações feitas por jogadores.
+    function rotateDivineMission() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let before = resource.data.get('divineMission', {});
+      let after = request.resource.data.get('divineMission', {});
+      let mission = after.get('mission', {});
+      let interval = after.get('intervalMinutes', 0);
+      return changed.hasOnly(['divineMission'])
+        && (!before.keys().hasAny(['mission']) || before.get('nextAt', 0) <= request.time.toMillis())
+        && after.keys().hasOnly(['mission', 'intervalMinutes', 'postedAt', 'nextAt', 'completed', 'done', 'recent'])
+        && after.get('recent', []) is list && after.get('recent', []).size() <= 20
+        && mission.keys().hasOnly(['id', 'godId', 'godName', 'icon', 'tier', 'title', 'task', 'guide', 'parts'])
+        && after.get('done', {}).size() == 0
+        && (!('parts' in mission) || (mission.parts.size() >= 2 && mission.parts.size() <= 4))
+        && mission.get('id', '') is string && mission.get('id', '').size() > 0
+        && mission.get('godId', '') is string && mission.get('godName', '') is string
+        && mission.get('icon', '') is string
+        && mission.get('tier', '') in ['comum', 'rara', 'lendaria']
+        && mission.get('title', '') is string && mission.get('task', '') is string && mission.get('guide', '') is string
+        && interval is int && interval >= 1 && interval <= 43200
+        && (!before.keys().hasAny(['mission']) || interval == before.get('intervalMinutes', interval))
+        && after.get('postedAt', 0) >= request.time.toMillis() - 120000
+        && after.get('postedAt', 0) <= request.time.toMillis() + 120000
+        && after.get('nextAt', 0) == after.get('postedAt', 0) + interval * 60000
+        && after.get('completed', true) == false;
+    }
+
+    // Missão em conjunto começada e incompleta: metade do intervalo a mais, uma única vez.
+    function extendJointMission() {
+      let before = resource.data.get('divineMission', {});
+      let after = request.resource.data.get('divineMission', {});
+      let end = request.time.toMillis() + before.get('intervalMinutes', 0) * 30000;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['divineMission'])
+        && 'parts' in before.get('mission', {})
+        && before.get('completed', false) == false && before.get('done', {}).size() >= 1
+        && before.get('extended', false) == false && before.get('nextAt', 0) <= request.time.toMillis()
+        && after.diff(before).affectedKeys().hasOnly(['nextAt', 'extended'])
+        && after.get('extended', false) == true
+        && after.get('nextAt', 0) >= end - 120000 && after.get('nextAt', 0) <= end + 120000;
+    }
+
+    // Chamado de sangue: metade a mais quando a missão é do parente divino da ficha.
+    function bloodBonus(character, mission, reward) {
+      return character.get('percy', null) != null && character.percy.get('god', '') == mission.godId ? reward / 2 : 0;
+    }
+
+    // Uma parte livre por jogador; a ficha recebe o valor da raridade (+ bônus se fechar o grupo).
+    function jointPartOk(before, after) {
+      let part = after.get('last', '');
+      let done = before.get('done', {});
+      return after.diff(before).affectedKeys().hasOnly(['done', 'last', 'completed'])
+        && part in ['p0', 'p1', 'p2', 'p3']
+        && !(part in done)
+        && after.done.diff(done).affectedKeys().hasOnly([part])
+        && after.done.size() == done.size() + 1
+        && after.done.size() <= before.mission.parts.size()
+        && after.completed == (after.done.size() == before.mission.parts.size())
+        && after.done[part].uid == request.auth.uid
+        && done.get('p0', {}).get('uid', '') != request.auth.uid
+        && done.get('p1', {}).get('uid', '') != request.auth.uid
+        && done.get('p2', {}).get('uid', '') != request.auth.uid
+        && done.get('p3', {}).get('uid', '') != request.auth.uid;
+    }
+
+    function claimJointPart(campaignId) {
+      let before = resource.data.get('divineMission', {});
+      let after = request.resource.data.get('divineMission', {});
+      return request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['divineMission'])
+        && before.get('nextAt', 0) > request.time.toMillis()
+        && jointPartOk(before, after)
+        && jointPaid(campaignId, before.mission, after.done, after.done[after.last].characterId);
+    }
+
+    function jointPaid(campaignId, mission, done, characterId) {
+      let path = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId);
+      let reward = mission.tier == 'comum' ? 10 : mission.tier == 'rara' ? 30 : 50;
+      let bonus = done.size() < mission.parts.size() ? 0 : mission.tier == 'comum' ? 5 : mission.tier == 'rara' ? 15 : 25;
+      let gain = getAfter(path).data.drachmas - get(path).data.get('drachmas', 0) - bonus;
+      return get(path).data.creatorUid == request.auth.uid
+        && getAfter(path).data.diff(get(path).data).affectedKeys().hasOnly(['drachmas'])
+        && (gain == reward || gain == reward + bloodBonus(get(path).data, mission, reward));
+    }
+
+    // A nova leva do Empório só pode ser criada no início ou depois de vencer o relógio, com a duração (hermesInterval, em minutos; padrão 300) definida pelo narrador.
+    function rotateHermesShop() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let before = resource.data.get('hermesShop', {});
+      let after = request.resource.data.get('hermesShop', {});
+      let nextAt = after.get('nextAt', 0);
+      let interval = resource.data.get('hermesInterval', 300);
+      let ms = interval * 60000;
+      return changed.hasOnly(['hermesShop'])
+        && interval is int && interval >= 1 && interval <= 43200
+        && (!before.keys().hasAny(['nextAt']) || before.get('nextAt', 0) <= request.time.toMillis())
+        && after.keys().hasOnly(['items', 'nextAt'])
+        && after.get('items', []).size() >= 7 && after.get('items', []).size() <= 10
+        && nextAt >= request.time.toMillis() + ms - 120000
+        && nextAt <= request.time.toMillis() + ms + 120000;
+    }
+
+    // A compra deve esgotar uma única oferta e debitar o preço publicado do personagem do comprador.
+    function buyHermesItem(campaignId) {
+      let after = request.resource.data.get('hermesShop', {});
+      let sale = after.get('lastSale', {});
+      let beforeItems = resource.data.get('hermesShop', {}).get('items', []);
+      let afterItems = after.get('items', []);
+      let newOffer = afterItems[sale.get('offerIndex', -1)];
+      // O Firestore aceita no máximo 10 variáveis por função (contando os parâmetros); por isso chave, preço e id da ficha são lidos direto de "sale".
+      let characterBefore = get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(sale.get('characterId', ''))).data;
+      let characterAfter = getAfter(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(sale.get('characterId', ''))).data;
+      return request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hermesShop'])
+        && after.diff(resource.data.get('hermesShop', {})).affectedKeys().hasOnly(['items', 'lastSale'])
+        && resource.data.get('hermesShop', {}).get('nextAt', 0) > request.time.toMillis()
+        && after.get('nextAt', 0) == resource.data.get('hermesShop', {}).get('nextAt', 0)
+        && beforeItems.size() == afterItems.size()
+        && sale.get('offerIndex', -1) is int && sale.get('offerIndex', -1) >= 0 && sale.get('offerIndex', -1) < beforeItems.size()
+        && sale.get('key', '') is string && sale.get('key', '').size() > 0
+        && sale.keys().hasOnly(['key', 'characterId', 'price', 'offerIndex', 'soldAt'])
+        && sale.get('price', 0) is int && sale.get('price', 0) > 0
+        && sale.get('soldAt', 0) >= request.time.toMillis() - 120000
+        && sale.get('soldAt', 0) <= request.time.toMillis() + 120000
+        && beforeItems[sale.get('offerIndex', -1)].get('key', '') == sale.get('key', '')
+        && beforeItems[sale.get('offerIndex', -1)].get('sold', false) == false
+        && beforeItems[sale.get('offerIndex', -1)].get('price', 0) == sale.get('price', 0)
+        && newOffer.get('key', '') == sale.get('key', '')
+        && newOffer.get('sold', false) == true
+        && newOffer.get('soldTo', '') == sale.get('characterId', '')
+        && newOffer.get('price', 0) == sale.get('price', 0)
+        && newOffer.diff(beforeItems[sale.get('offerIndex', -1)]).affectedKeys().hasOnly(['sold', 'soldTo'])
+        && afterItems.toSet() == beforeItems.toSet().difference([beforeItems[sale.get('offerIndex', -1)]].toSet()).union([newOffer].toSet())
+        && characterBefore.creatorUid == request.auth.uid
+        && characterBefore.get('drachmas', 0) >= sale.get('price', 0)
+        && characterAfter.diff(characterBefore).affectedKeys().hasOnly(['drachmas', 'items'])
+        && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) - sale.get('price', 0);
+    }
+
+    // Missão, crédito de dracmas e marcação de conclusão precisam ocorrer na mesma transação.
+    function claimDivineMission(campaignId) {
+      let before = resource.data.get('divineMission', {});
+      let after = request.resource.data.get('divineMission', {});
+      let mission = before.get('mission', {});
+      let characterPath = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(after.get('completedByCharacter', ''));
+      let characterBefore = get(characterPath).data;
+      let characterAfter = getAfter(characterPath).data;
+      let reward = mission.get('tier', '') == 'comum' ? 10
+        : mission.get('tier', '') == 'rara' ? 30
+        : mission.get('tier', '') == 'lendaria' ? 50 : 0;
+      return request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['divineMission'])
+        && before.get('completed', false) == false
+        && !('parts' in mission)
+        && after.get('completed', false) == true
+        && after.diff(before).affectedKeys().hasOnly(['completed', 'completedAt', 'completedByCharacter', 'completedByName', 'reward'])
+        && after.get('mission', {}).get('id', '') == mission.get('id', '')
+        && reward > 0
+        && (after.get('reward', 0) == reward || after.get('reward', 0) == reward + bloodBonus(characterBefore, mission, reward))
+        && after.get('completedByName', '') is string
+        && after.get('completedAt', 0) >= request.time.toMillis() - 120000
+        && after.get('completedAt', 0) <= request.time.toMillis() + 120000
+        && characterBefore.creatorUid == request.auth.uid
+        && characterAfter.diff(characterBefore).affectedKeys().hasOnly(['drachmas'])
+        && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) + after.get('reward', 0);
+    }
+
+    // Transferência de dracmas entre fichas: o destinatário só pode ganhar dracmas se, na mesma operação,
+    // a ficha de origem (do próprio usuário) perder exatamente o mesmo valor.
+    function drachmaTransferOk(campaignId) {
+      let after = request.resource.data;
+      let before = resource.data;
+      let t = after.get('lastTransfer', {});
+      let fromId = t.get('from', '');
+      let fromPath = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(fromId);
+      let amount = after.get('drachmas', 0) - before.get('drachmas', 0);
+      return request.auth != null
+        && after.diff(before).affectedKeys().hasOnly(['drachmas', 'lastTransfer'])
+        && fromId is string && fromId.size() > 0
+        && amount is int && amount > 0
+        && t.get('amount', 0) == amount
+        && t.get('at', 0) >= request.time.toMillis() - 120000
+        && t.get('at', 0) <= request.time.toMillis() + 120000
+        && get(fromPath).data.get('creatorUid', '') == request.auth.uid
+        && getAfter(fromPath).data.diff(get(fromPath).data).affectedKeys().hasOnly(['drachmas'])
+        && getAfter(fromPath).data.get('drachmas', 0) == get(fromPath).data.get('drachmas', 0) - amount
+        && getAfter(fromPath).data.get('drachmas', 0) >= 0;
+    }
+
+    function isNarrator(campaignId) {
+      let c = get(/databases/$(database)/documents/campaigns/$(campaignId)).data;
+      return request.auth != null && (request.auth.uid == c.creatorUid || request.auth.uid in c.get('narratorUids', []));
+    }
+
+    match /rolls/{roll} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if false;
+    }
+    match /usernames/{username} {
+      allow read: if true;
+      allow create: if request.auth != null && !exists(/databases/$(database)/documents/usernames/$(username));
+      allow update, delete: if false;
+    }
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid;
+      allow update, delete: if false;
+    }
+
+    match /campaigns/{campaignId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null && (
+        !('creatorUid' in resource.data)
+        || request.auth.uid == resource.data.creatorUid
+        // Co-narradores podem editar a campanha, exceto dono e lista de narradores.
+        || (request.auth.uid in resource.data.get('narratorUids', [])
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['narratorUids', 'coNarrators', 'creatorUid', 'creator']))
+        // Co-narrador pode remover apenas a si mesmo da lista.
+        || (request.auth.uid in resource.data.get('narratorUids', [])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['narratorUids', 'coNarrators'])
+          && !(request.auth.uid in request.resource.data.narratorUids)
+          && request.resource.data.narratorUids.size() == resource.data.narratorUids.size() - 1)
+        // Relógios e missões divinas com validações de horário e conteúdo.
+        || onlyTick(campaignId, 'hgNeeds') || onlyTick(campaignId, 'hgAuto')
+        || rotateDivineMission()
+        || extendJointMission()
+        || claimDivineMission(campaignId)
+        || claimJointPart(campaignId)
+        || rotateHermesShop()
+        || buyHermesItem(campaignId)
+      );
+      allow delete: if request.auth != null && request.auth.uid == resource.data.get('creatorUid', '');
+
+      match /characters/{characterId} {
+        allow read: if true;
+        allow create: if request.auth != null;
+        allow update: if request.auth != null && (
+          !('creatorUid' in resource.data)
+          || request.auth.uid == resource.data.creatorUid
+          || isNarrator(campaignId)
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items'])
+          || drachmaTransferOk(campaignId)
+          // Percy Jackson: recompensa de monstro (só pode aumentar o saldo, com teto).
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['drachmas'])
+              && request.resource.data.drachmas > resource.data.get('drachmas', 0)
+              && request.resource.data.drachmas - resource.data.get('drachmas', 0) <= 12000)
+          // Jogos Vorazes: ataques e efeitos aplicados imediatamente.
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'damage', 'fx', 'bleeding', 'sanity', 'infection', 'hunger', 'thirst', 'energy', 'hitBy', 'drained', 'omens'])
+        );
+        allow delete: if request.auth != null && (isNarrator(campaignId) || request.auth.uid == resource.data.get('creatorUid', ''));
+      }
+
+      match /champChoices/{characterId} {
+        allow read: if request.auth != null && (isNarrator(campaignId) || resource == null || resource.data.uid == request.auth.uid);
+        allow create, update: if isNarrator(campaignId) || request.auth != null && request.resource.data.uid == request.auth.uid
+          && get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId)).data.creatorUid == request.auth.uid;
+      }
+
+      match /impostor/{characterId} {
+        function ownsChar() {
+          return request.auth != null && get(/databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId)).data.creatorUid == request.auth.uid;
+        }
+        allow read, update: if isNarrator(campaignId) || ownsChar();
+        allow create, delete: if isNarrator(campaignId);
+      }
+
+      match /events/{eventId} {
+        allow read: if true;
+        allow create: if request.auth != null;
+        allow update: if false;
+        allow delete: if request.auth != null && isNarrator(campaignId);
+      }
+      match /monsters/{monsterId} {
+        allow read: if true;
+        // Convocados (ex.: guerreiros espectrais de Hades) têm um dono que pode criá-los, usá-los e dispensá-los.
+        allow create: if request.auth != null && (isNarrator(campaignId)
+          || (request.resource.data.get('summon', null) != null && request.resource.data.summon.ownerUid == request.auth.uid));
+        allow delete: if request.auth != null && (isNarrator(campaignId)
+          || (resource.data.get('summon', null) != null && resource.data.summon.ownerUid == request.auth.uid));
+        allow update: if request.auth != null && (isNarrator(campaignId)
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained', 'fellAt', 'killer', 'lootPaid', 'loot', 'rewards'])
+          || (resource.data.get('summon', null) != null && resource.data.summon.ownerUid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['damage', 'fx', 'items', 'hitBy', 'drained', 'cds', 'actsLeft', 'turn', 'fellAt', 'killer'])));
+      }
+      match /arena/{docId} {
+        allow read: if true;
+        allow create, delete: if request.auth != null && isNarrator(campaignId);
+        allow update: if request.auth != null && (isNarrator(campaignId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
+      }
+      match /drops/{dropId} {
+        allow read: if true;
+        allow delete: if request.auth != null && isNarrator(campaignId);
+        allow create: if request.auth != null && (isNarrator(campaignId) || autoDropOk(campaignId, dropId));
+        allow update: if request.auth != null && (isNarrator(campaignId) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qty']));
+      }
+      match /hits/{hitId} {
+        allow read: if true;
+        allow create: if request.auth != null;
+        // Qualquer jogador conectado pode aplicar um hit pendente (a campanha não trava sem narrador online).
+        allow update: if request.auth != null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['applied', 'appliedBy', 'appliedAt']);
+        allow delete: if request.auth != null && isNarrator(campaignId);
+      }
+    }
+
+    match /presence/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow delete: if false;
+    }
+    match /campaignStats/{campaignId} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.resource.data.keys().hasOnly(['chars', 'players', 'updatedAt']);
+      allow delete: if request.auth != null && isNarrator(campaignId);
+    }
+  }
+}
+```
 
    A coleção `usernames` é o que garante que duas contas não consigam escolher o mesmo handle: cada nome vira o ID de um documento, e só é possível criar o documento se ele ainda não existir. A coleção `users` guarda, para cada conta logada (`uid`), qual é o seu handle.
 
@@ -891,7 +1223,14 @@ Antes, ataques do Percy Jackson contra a ficha de outro jogador ficavam "aguarda
 
 ## Missões divinas em conjunto (Percy Jackson)
 
-- Saem no mesmo quadro e no mesmo sorteio das missões individuais: cada missão tem a mesma chance.
+- Saem no mesmo quadro e sorteio das individuais. Primeiro sorteia a raridade (60% comum, 30% rara, 10% lendária), pulando os 20 últimos títulos.
+- Chamado de sangue: +50% quando a missão é do parente divino da ficha (nas em conjunto, sobre a parte; o bônus de grupo não muda).
 - Para dupla, trio ou quarteto. Quem faz a sua parte recebe o valor da raridade (10 / 30 / 50 dracmas); com todas feitas, cada um ganha um bônus (5 / 15 / 25).
-- Uma parte por conta. Ao expirar incompleta, quem já fez a parte mantém o que recebeu.
+- Uma parte por conta. Se expirar começada e incompleta, ganha metade do intervalo a mais, uma única vez; depois disso, quem já fez mantém o que recebeu.
 - **Publique novamente o `firestore.rules` no console do Firebase.**
+
+## Notificações da campanha
+
+O botão **notificações**, no topo da campanha aberta, lista as atualizações do sistema daquela campanha. O número no botão mostra quantas a conta ainda não viu neste aparelho. O aviso de níveis e dons pode ser reaberto por ali.
+
+A lista fica em `js/campanha/updates.js` (não usa o Firestore). Para anunciar uma novidade, acrescente um item no começo de `UPDATES` com um `id` novo e aumente o `CACHE_NAME` no `sw.js`.

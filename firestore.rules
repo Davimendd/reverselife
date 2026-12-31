@@ -42,7 +42,8 @@ service cloud.firestore {
       let interval = after.get('intervalMinutes', 0);
       return changed.hasOnly(['divineMission'])
         && (!before.keys().hasAny(['mission']) || before.get('nextAt', 0) <= request.time.toMillis())
-        && after.keys().hasOnly(['mission', 'intervalMinutes', 'postedAt', 'nextAt', 'completed', 'done'])
+        && after.keys().hasOnly(['mission', 'intervalMinutes', 'postedAt', 'nextAt', 'completed', 'done', 'recent'])
+        && after.get('recent', []) is list && after.get('recent', []).size() <= 20
         && mission.keys().hasOnly(['id', 'godId', 'godName', 'icon', 'tier', 'title', 'task', 'guide', 'parts'])
         && after.get('done', {}).size() == 0
         && (!('parts' in mission) || (mission.parts.size() >= 2 && mission.parts.size() <= 4))
@@ -57,6 +58,25 @@ service cloud.firestore {
         && after.get('postedAt', 0) <= request.time.toMillis() + 120000
         && after.get('nextAt', 0) == after.get('postedAt', 0) + interval * 60000
         && after.get('completed', true) == false;
+    }
+
+    // Missão em conjunto começada e incompleta: metade do intervalo a mais, uma única vez.
+    function extendJointMission() {
+      let before = resource.data.get('divineMission', {});
+      let after = request.resource.data.get('divineMission', {});
+      let end = request.time.toMillis() + before.get('intervalMinutes', 0) * 30000;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['divineMission'])
+        && 'parts' in before.get('mission', {})
+        && before.get('completed', false) == false && before.get('done', {}).size() >= 1
+        && before.get('extended', false) == false && before.get('nextAt', 0) <= request.time.toMillis()
+        && after.diff(before).affectedKeys().hasOnly(['nextAt', 'extended'])
+        && after.get('extended', false) == true
+        && after.get('nextAt', 0) >= end - 120000 && after.get('nextAt', 0) <= end + 120000;
+    }
+
+    // Chamado de sangue: metade a mais quando a missão é do parente divino da ficha.
+    function bloodBonus(character, mission, reward) {
+      return character.get('percy', null) != null && character.percy.get('god', '') == mission.godId ? reward / 2 : 0;
     }
 
     // Uma parte livre por jogador; a ficha recebe o valor da raridade (+ bônus se fechar o grupo).
@@ -91,9 +111,10 @@ service cloud.firestore {
       let path = /databases/$(database)/documents/campaigns/$(campaignId)/characters/$(characterId);
       let reward = mission.tier == 'comum' ? 10 : mission.tier == 'rara' ? 30 : 50;
       let bonus = done.size() < mission.parts.size() ? 0 : mission.tier == 'comum' ? 5 : mission.tier == 'rara' ? 15 : 25;
+      let gain = getAfter(path).data.drachmas - get(path).data.get('drachmas', 0) - bonus;
       return get(path).data.creatorUid == request.auth.uid
         && getAfter(path).data.diff(get(path).data).affectedKeys().hasOnly(['drachmas'])
-        && getAfter(path).data.drachmas == get(path).data.get('drachmas', 0) + reward + bonus;
+        && (gain == reward || gain == reward + bloodBonus(get(path).data, mission, reward));
     }
 
     // A nova leva do Empório só pode ser criada no início ou depois de vencer o relógio, com a duração (hermesInterval, em minutos; padrão 300) definida pelo narrador.
@@ -168,13 +189,14 @@ service cloud.firestore {
         && after.get('completed', false) == true
         && after.diff(before).affectedKeys().hasOnly(['completed', 'completedAt', 'completedByCharacter', 'completedByName', 'reward'])
         && after.get('mission', {}).get('id', '') == mission.get('id', '')
-        && reward > 0 && after.get('reward', 0) == reward
+        && reward > 0
+        && (after.get('reward', 0) == reward || after.get('reward', 0) == reward + bloodBonus(characterBefore, mission, reward))
         && after.get('completedByName', '') is string
         && after.get('completedAt', 0) >= request.time.toMillis() - 120000
         && after.get('completedAt', 0) <= request.time.toMillis() + 120000
         && characterBefore.creatorUid == request.auth.uid
         && characterAfter.diff(characterBefore).affectedKeys().hasOnly(['drachmas'])
-        && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) + reward;
+        && characterAfter.get('drachmas', 0) == characterBefore.get('drachmas', 0) + after.get('reward', 0);
     }
 
     // Transferência de dracmas entre fichas: o destinatário só pode ganhar dracmas se, na mesma operação,
@@ -237,6 +259,7 @@ service cloud.firestore {
         // Relógios e missões divinas com validações de horário e conteúdo.
         || onlyTick(campaignId, 'hgNeeds') || onlyTick(campaignId, 'hgAuto')
         || rotateDivineMission()
+        || extendJointMission()
         || claimDivineMission(campaignId)
         || claimJointPart(campaignId)
         || rotateHermesShop()

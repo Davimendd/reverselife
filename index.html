@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="css/combat.css">
   <link rel="stylesheet" href="css/char-toolbar.css">
   <link rel="stylesheet" href="css/champ-arena.css">
+<link rel="stylesheet" href="css/updates.css">
 </head>
 <body>
 
@@ -434,7 +435,13 @@
 
     <!-- detalhe de uma campanha -->
     <section id="campaignDetailView" hidden>
-      <button class="link-btn back-btn" id="backToCampaigns">&larr; voltar às campanhas</button>
+      <div class="campaign-topbar">
+        <button class="link-btn back-btn" id="backToCampaigns">&larr; voltar às campanhas</button>
+        <button type="button" class="btn-mini updates-btn" id="updatesBtn" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v3h3l9 5V6l-9 5zM18 9a4 4 0 0 1 0 7M7 14l1 6h3l-1-5"/></svg>
+          notificações <span class="updates-badge" hidden></span>
+        </button>
+      </div>
 
       <div class="campaign-header" id="campaignHeader"></div>
 

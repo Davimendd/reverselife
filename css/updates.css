@@ -1,0 +1,21 @@
+/* Notificações da campanha */
+.campaign-topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.campaign-topbar .back-btn{margin:0}
+.updates-btn{display:inline-flex;align-items:center;gap:8px}
+.updates-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.updates-btn.has-new{border-color:var(--c-accent)}
+.updates-badge{min-width:18px;padding:0 5px;border-radius:9px;background:var(--c-accent);color:#000;font:700 11px/18px var(--font-read);text-align:center}
+.updates-badge[hidden]{display:none}
+.updates-card{display:flex;flex-direction:column;width:min(520px,100%);max-height:85vh;max-height:85dvh;overflow:hidden}
+.updates-card .terminal-bar{justify-content:space-between}
+.updates-list{overflow-y:auto;overscroll-behavior:contain;padding:12px;display:grid;gap:8px}
+.updates-item{border:1px solid var(--c-border);background:var(--c-surface-1);padding:0 12px}
+.updates-item.is-new{border-color:var(--c-accent)}
+.updates-item summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;cursor:pointer;list-style:none}
+.updates-item summary::-webkit-details-marker{display:none}
+.updates-title{display:grid;gap:2px}
+.updates-title small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.7}
+.updates-new{font:700 11px var(--font-read);text-transform:uppercase;color:var(--c-accent)}
+.updates-item p{margin:0 0 10px;font-size:14px;line-height:1.5}
+.updates-item .btn-mini{margin-bottom:12px}
+.updates-empty{margin:0;text-align:center;opacity:.7}
