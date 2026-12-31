@@ -1,3 +1,4 @@
+import { showLevelNews } from "../percy/news.js";
 import { initImpostor, syncImpostor, stopImpostor, impostorTab, impostorPane, bindImpostor, omensHtml } from "../percy/impostor.js";
 import { initBonds, bondsHtml, waitHtml } from "../percy/bonds.js";
 import { showAlert, showConfirm } from "../base/dialogs.js";
@@ -21,7 +22,7 @@ import { initArena, setArenaData, resetArenaData, renderArena, refreshMap } from
 import { renderCounter, fallenTributeFx, popDamages } from "../hunger/hunger-fx.js";
 import * as HE from "../hunger/hunger-engine.js";
 import { DISTRICT_BY_N } from "../hunger/hunger-data.js";
-import { specialIcon, lookOf, upgradeText } from "../percy/upgrades.js";
+import { specialIcon, lookOf, upgradeText, levelChip } from "../percy/upgrades.js";
 import { sellValue, itemEffects, percyPresetOptions, percyItemInfo, buildPercyItem, addPercyItem, PERCY_BY_KEY, PERCY_CATALOG, TIER_LABEL } from "../percy/percy-items.js";
 import { DIVINE_MISSIONS, MISSION_TIERS, MISSION_GODS } from "../percy/divine-missions.js";
 import { JOINT_MISSIONS } from "../percy/joint-missions.js";
@@ -2213,6 +2214,7 @@ function openCampaign(campaign){
   resetArenaData();
   renderCampaignHeader(campaign);
   renderNarratorsPanel(campaign);
+  if (isPercy(campaign)) showLevelNews(getCurrentUid());
   attrRollResults.clear();
   attrMenu = null;
   renderRulesPanel(campaign);
@@ -3074,6 +3076,7 @@ function renderCharacterCard(character){
       <div class="character-head-info">
         <div class="character-name-row">
           <span class="character-name">${escapeHtml(character.fullName)}${nameSuffix}</span>
+          ${percyOn ? levelChip(character) : ""}
           ${isCharCreator ? `<button class="btn-mini" data-action="edit-char">✎</button>` : ""}
           ${(isCampaignCreator || isCharCreator) ? `<button class="btn-mini btn-mini-danger" data-action="delete-char" title="Excluir ficha" aria-label="Excluir ficha">🗑</button>` : ""}
         </div>
@@ -3100,6 +3103,7 @@ function renderCharacterCard(character){
 
     ${waitHtml(character)}
     <div class="character-card-details" ${isExpanded ? "" : "hidden"}>
+      ${percyOn ? percyDrachmas(character, isCharCreator || isCampaignCreator) : ""}
       ${percyOn ? percyPurse(character) : ""}
       <div class="ctl-tabs sheet-tabs" role="tablist" aria-label="Seções da ficha">
         ${sheetTabList.map(([id, label]) => `<button type="button" class="ctl-tab ${id === sheetTab ? "on" : ""}" role="tab" aria-selected="${id === sheetTab}" data-sheet-tab="${id}">${label}</button>`).join("")}
@@ -3225,7 +3229,6 @@ function renderCharacterCard(character){
         </section>
       ` : ""}
 
-      ${percyOn ? percyDrachmas(character) : ""}
       </div>
 
       ${combatMode ? `<div class="sheet-pane" role="tabpanel" ${sheetPaneAttr("sistema")}>

@@ -1,3 +1,4 @@
+import { LEVELS, PERKS, PAIRS, levelPerks, levelTitle } from "../base/rules.js";
 // Itens especiais: consumíveis de uso único que sobem o nível da ficha (regras puras + janela + animação)
 const ATR = { forca: "Força", agilidade: "Agilidade", vigor: "Vigor", carisma: "Carisma", intelecto: "Intelecto" };
 const item = (key, price, name, upgrade, desc) => ({ key, group: "especial", tier: 4, price, name, category: "magico", upgrade, desc });
@@ -43,7 +44,7 @@ export function applyUpgrade(ch, itemId, target){
   const it = (ch.items || []).find((i) => i.id === itemId && i.upgrade && i.quantity > 0);
   if (!it) return null;
   const prev = ch.upgrades || {};
-  const up = { level: (prev.level || 0) + 1, hp: prev.hp || 0, attrs: { ...prev.attrs }, powers: { ...prev.powers } };
+  const up = { picks: { ...prev.picks }, level: (prev.level || 0) + 1, hp: prev.hp || 0, attrs: { ...prev.attrs }, powers: { ...prev.powers } };
   let items = ch.items.map((i) => i.id === itemId ? { ...i, quantity: i.quantity - 1 } : i).filter((i) => i.quantity > 0);
   const { kind, attr } = it.upgrade;
   if (kind === "attr") up.attrs[attr] = (up.attrs[attr] || 0) + 1;
@@ -95,7 +96,7 @@ export function openUpgrade({ character, itemId, powers, save }){
       const bits = (n, cls) => Array.from({ length: n }, (_, i) => `<i class="${cls}" style="--a:${Math.round(i * 360 / n + Math.random() * 20)}deg;--r:${Math.round(110 + Math.random() * 170)}px;--d:${(Math.random() * .7).toFixed(2)}s"></i>`).join("");
       veil.innerHTML = `<div class="up-show" role="status"><div class="up-rays"></div>${bits(22, "up-in")}<div class="up-charge">${specialIcon(it.upgrade)}</div>
         <div class="up-flash"></div><div class="up-ring"></div><div class="up-ring two"></div>${bits(34, "up-out")}
-        <div class="up-reveal"><small>Nível da ficha</small><div class="up-num"><span>${done - 1}</span><span>${done}</span></div><b>${h(upgradeText(it.upgrade))}${label ? `: ${h(label)}` : ""}</b><em>toque para fechar</em></div></div>`;
+        <div class="up-reveal"><small>Nível da ficha</small><div class="up-num"><span>${done - 1}</span><span>${done}</span></div><h3>${levelTitle(done)}</h3>${done <= LEVELS.length ? "<p>Um novo dom espera sua escolha na ficha.</p>" : ""}<b>${h(upgradeText(it.upgrade))}${label ? `: ${h(label)}` : ""}</b><em>toque para fechar</em></div></div>`;
       veil.onclick = () => veil.remove();
       setTimeout(() => veil.remove(), 6500);
     } catch (err) { console.error(err); yes.disabled = false; yes.textContent = "erro, tentar de novo"; }
@@ -119,14 +120,44 @@ export function specialIcon(u){
   return `<span class="up-gem" style="--c:${c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span>`;
 }
 
-// selo de nível da ficha, com o resumo do que já foi ganho
-export function levelBadge(ch){
-  const u = ch.upgrades || {}, lv = u.level || 0;
-  const got = Object.entries(u.attrs || {}).map(([k, n]) => `+${n} ${ATR[k]}`);
-  if (u.hp) got.push(`+${u.hp} de vida`);
-  const pw = Object.values(u.powers || {}).reduce((a, b) => a + b, 0);
-  const wp = (ch.items || []).reduce((a, i) => a + (i.upLvl || 0), 0);
-  if (wp) got.push(`Armas +${wp}`);
-  if (pw) got.push(`Poderes +${pw}`);
-  return `<div class="up-level${lv ? " on" : ""}"><span class="up-hex"><b>${lv}</b></span><div><strong>Nível ${lv}</strong>${got.length ? `<ul>${got.map((g) => `<li>${g}</li>`).join("")}</ul>` : "<small>Consuma um item especial para subir de nível.</small>"}</div></div>`;
+// faixa de nível no topo da ficha: medalhão, título, trilha e todos os marcos
+const tier = (lv) => (lv >= 40 ? "primordial" : lv >= 30 ? "cosmo" : lv >= 20 ? "apo" : lv >= 15 ? "icor" : lv >= 10 ? "ouro" : lv >= 5 ? "prata" : "bronze");
+const DOM = {
+  lamina: ["#ff7a6b", "M5 19l3-1L20 6V3h-3L5 15zM4 15l5 5"],
+  couraca: ["#8fb8ff", "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"],
+  mira: ["#ffd25e", "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 1v6M12 17v6M1 12h6M17 12h6"],
+  esquiva: ["#6fe0d0", "M4 7h11M2 12h14M6 17h9M15 7l6 5-6 5"],
+  foco: ["#c9a0ff", "M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"],
+  ritmo: ["#ff9ed6", "M2 12h5l2-6 4 13 3-9 2 2h4"],
+  cura: ["#8fe38a", "M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"],
+  nemesis: ["#ff5470", "M12 2c2 6 7 7 7 13a7 7 0 0 1-14 0c0-6 5-7 7-13zM9 16l6-5"],
+  abertura: ["#ff8fa3", "M12 3s6 7 6 12a6 6 0 0 1-12 0c0-5 6-12 6-12z"],
+  carrasco: ["#e6e6f0", "M6 6a2.5 2.5 0 1 0 .1 0zM6 18a2.5 2.5 0 1 0 .1 0zM8 8l12 11M8 16L20 5"],
+  gigantes: ["#d9a066", "M2 20l7-13 4 7 3-4 6 10z"],
+  muralha: ["#a8b8c8", "M3 21V7h4v3h3V7h4v3h3V7h4v14zM10 21v-5h4v5"],
+  veu: ["#b79cff", "M3 8c4-4 8 4 12 0s6 0 6 0M3 14c4-4 8 4 12 0s6 0 6 0M5 19c3-2 6 2 9 0"],
+  destino: ["#7df0b0", "M5 5h14v14H5zM8.5 8.5v.1M15.5 15.5v.1M12 12v.1M15.5 8.5v.1M8.5 15.5v.1"],
+  trovao: ["#ffe45e", "M14 1L5 14h6l-2 9 10-14h-6z"],
+};
+export const domColor = (k) => DOM[k][0];
+export const domIcon = (k) => `<svg class="dom-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${DOM[k][1]}"/></svg>`;
+
+export function levelBadge(ch, canChoose){
+  const u = ch.upgrades || {}, lv = u.level || 0, picks = u.picks || {};
+  const open = PAIRS.map((_, i) => i + 1).filter((n) => n <= lv && picks[n] == null), n = open[0];
+  const have = levelPerks(ch);
+  const got = Object.entries(PERKS).filter(([k]) => have[k]).map(([k, p]) => `<li style="--d:${DOM[k][0]}" title="${p.d}">${domIcon(k)}${p.n} <b>×${Math.round(have[k] / p.v)}</b></li>`);
+  const choice = !n ? "" : `<div class="lvl-choice"><h5>Escolha o dom do nível ${n}${open.length > 1 ? ` (${open.length} escolhas pendentes)` : ""}</h5>
+    <p>Todo nível abre uma bifurcação: o poder divino só desperta por um caminho. Você fica com um dom para sempre e o outro deste nível se perde. É assim que dois filhos do mesmo deus se tornam heróis diferentes.</p>
+    ${canChoose ? `<div class="lvl-opts">${PAIRS[n - 1].map((k, i) => `${i ? '<i class="lvl-or">ou</i>' : ""}<button type="button" style="--d:${DOM[k][0]}" data-lvl-pick="${n}:${i}">${domIcon(k)}<b>${PERKS[k].n}</b><span>${PERKS[k].d}</span><small>${have[k] ? `Você já tem ×${Math.round(have[k] / PERKS[k].v)}` : "Dom novo"}</small><em>Confirmar escolha</em></button>`).join("")}</div>` : "<p>Aguardando a escolha do dono da ficha.</p>"}</div>`;
+  return `<section class="lvl lvl-${tier(lv)}">
+    <div class="lvl-top"><span class="lvl-medal"><b>${lv}</b><small>nível</small></span>
+      <div><h4>${levelTitle(lv)}</h4><p>${lv ? (lv < LEVELS.length ? `Próximo título: ${levelTitle(lv + 1)}` : "O topo foi alcançado.") : "Consuma um item especial para subir de nível e ganhar seu primeiro dom."}</p></div></div>
+    <div class="lvl-track" aria-hidden="true">${LEVELS.map((_, i) => `<i class="${i < lv ? "on" : ""}"></i>`).join("")}</div>
+    ${choice}
+    ${got.length ? `<ul class="lvl-got">${got.join("")}</ul>` : ""}
+    <details><summary>Ver todos os níveis e dons</summary><ol>${LEVELS.map((t, i) => `<li class="${i < lv ? "on" : ""}"><span>${i + 1}</span><b>${t}</b><em>${PAIRS[i].map((k, s) => (picks[i + 1] === s ? `✓ ${PERKS[k].n}` : PERKS[k].n)).join(" ou ")}</em></li>`).join("")}</ol></details>
+  </section>`;
 }
+// selo curto ao lado do nome, visível com a ficha fechada
+export const levelChip = (ch) => { const lv = ch.upgrades?.level || 0; return `<span class="lvl-chip lvl-${tier(lv)}">Nv ${lv}, ${levelTitle(lv)}</span>`; };

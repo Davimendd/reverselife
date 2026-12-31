@@ -4,7 +4,7 @@
 // Convenção: 1 ponto de dano = 1% de dano na ficha.
 // ============================================================
 
-import { ATTRS, attrValue, activeAttrEffectBonus, D20_TESTS, rollD20, fxRollFlag, maxDamageOf, passiveOf, impPct, impDr, impStats } from "../base/rules.js";
+import { ATTRS, attrValue, activeAttrEffectBonus, D20_TESTS, rollD20, fxRollFlag, maxDamageOf, passiveOf, impPct, impDr, impStats, levelPerks } from "../base/rules.js";
 import { BLEED_CHANCE_CRIT_BONUS } from "../hunger/hunger-data.js";
 import { gainEnergy } from "./percy-energy.js";
 
@@ -405,6 +405,9 @@ export function resolveIncoming(char, amount, now = Date.now(), rng = Math.rando
     steps.push(`${it.name}: absorveu ${take}`);
     if (it.def.hp <= 0) { it.def.hp = 0; it.def.broken = true; it.def.equipped = false; steps.push(`💥 ${it.name} quebrou!`); }
   });
+  const lp = levelPerks(char);
+  const armor = lp.couraca + ((char.damage || 0) >= maxDamageOf(char, now) / 2 ? lp.muralha : 0) + (magic ? lp.veu : 0);
+  if (armor && left > 1) { const cut = Math.min(armor, left - 1); left -= cut; steps.push(`Dons de nível: -${cut}`); }
   // 4) vida reduzida (ex.: Metamorfose Forçada): o que passou pelas defesas é multiplicado.
   //    vuln 3 = o corpo tem só ⅓ da vida, então cada ponto que chega vale por três.
   const vuln = fx.reduce((m, f) => (live(f) && f.vuln > 1 ? Math.max(m, f.vuln) : m), 1);
@@ -559,13 +562,13 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
   // teste do conjurador: contra dificuldade em ações sem alvo; ataque em ações hostis
   if (act.t || opposed) {
     const atkBonus = (act.dmg || act.melee || act.ranged || opposed) ? fxMod(caster, "ataque", now) : 0;
-    const r = rollD20(opposed ? attackAttr : act.t, testAttr(caster, opposed ? attackAttr : act.t) + (act.tb || 0) + atkBonus, opposed ? null : dcKey, rng,
+    const r = rollD20(opposed ? attackAttr : act.t, testAttr(caster, opposed ? attackAttr : act.t) + (act.tb || 0) + atkBonus + (opposed ? levelPerks(caster).mira : 0), opposed ? null : dcKey, rng,
       disadv || fxRollFlag(caster, "dis", opposed ? ["ataque", attackAttr] : [act.t], now),
       (opposed && advMarked) || fxRollFlag(caster, "adv", opposed ? ["ataque", attackAttr] : [act.t], now));
     out.test = r;
     out.attackAttr = opposed ? attackAttr : null;
     out.failed = !opposed && r.success === false;
-    out.crit = r.die === 20;
+    out.crit = r.die >= 20 - (opposed ? levelPerks(caster).destino : 0);
     out.mult = out.crit ? (act.ranged ? 3 : 2) : 1;
   }
   if (out.failed) { out.lines.push("O teste falhou: o efeito não se concretizou."); return out; }
@@ -575,7 +578,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
   const extra = [];
   if (act.dmg || dmgDice) fxDmgBonus(caster, meleeLike, now).forEach((d) => extra.push(d));
   const forcaBonus = meleeLike ? effAttr(caster, "forca", now) : 0;
-  const passiveFlat = act.hg ? passiveWeaponBonus(caster, { range: act.ranged ? "ranged" : "melee", tags: act.tags }) : 0;
+  const passiveFlat = act.hg ? passiveWeaponBonus(caster, { range: act.ranged ? "ranged" : "melee", tags: act.tags }) : levelPerks(caster).lamina;
   out.passiveFlat = passiveFlat;
   const bleedChance = act.bleed > 0 ? Math.min(95, act.bleed + (out.crit ? BLEED_CHANCE_CRIT_BONUS : 0)) : 0;
 
@@ -593,7 +596,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     if (opposed) {
       const defenseAttr = act.def || (act.rs && act.rs.a) || "agilidade";
       const aegis = caster.isMonster && worn(foe, "egide") ? (caster.tier === "comum" ? 6 : 3) : 0;
-      const defenseBonus = testAttr(foe, defenseAttr) + rsPen + fxMod(foe, "defesa", now) + aegis;
+      const defenseBonus = testAttr(foe, defenseAttr) + rsPen + fxMod(foe, "defesa", now) + aegis + levelPerks(foe).esquiva;
       const edge = marksOn(foe).reduce((n, f) => n + (f.vs.atk || 0), 0);
       const r = rollD20(defenseAttr, defenseBonus, null, rng,
         fxRollFlag(foe, "dis", ["defesa", defenseAttr], now), fxRollFlag(foe, "adv", ["defesa", defenseAttr], now));
@@ -611,7 +614,9 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
       const marked = (caster.impostor?.marks || []).includes(foe.id) ? [impStats(caster.impostor.c || 0).marks] : [];
       const breach = marksOn(foe).filter((f) => f.vs.dmg && !out.usedFx.includes(f.id));
       breach.forEach((f) => { if (f.once) out.usedFx.push(f.id); });
-      const base = rollDice([dmgDice, ...extra, ...marked, ...breach.map((f) => f.vs.dmg)].join("+") + (forcaBonus ? `+${forcaBonus}` : "") + (passiveFlat ? `+${passiveFlat}` : ""), rng);
+      const lv = levelPerks(caster), half = (c) => (c.damage || 0) >= maxDamageOf(c, now) / 2;
+      const situ = (half(caster) ? lv.nemesis : 0) + (!(foe.damage > 0) ? lv.abertura : 0) + (half(foe) ? lv.carrasco : 0) + (foe.isMonster || foe.hpMax ? lv.gigantes : 0) + (out.crit ? lv.trovao : 0);
+      const base = rollDice([...(situ ? [String(situ)] : []), dmgDice, ...extra, ...marked, ...breach.map((f) => f.vs.dmg)].join("+") + (forcaBonus ? `+${forcaBonus}` : "") + (passiveFlat ? `+${passiveFlat}` : ""), rng);
       const total = Math.max(0, Math.round(base.total * mult * out.mult * pw));
       t.dmg = { total, text: base.text, mult: mult * out.mult };
       // traição: o primeiro golpe em alguém com vínculo sai dobrado
@@ -634,7 +639,7 @@ export function planAction({ caster, foes = [], allies = [], entry, act, dcKey =
     const healDice = (isSelf && act.healS) ? act.healS : act.heal;
     if (healDice) {
       const r = rollDice([healDice, ...healAdd].join("+"), rng);
-      t.heal = Math.round(r.total * pw);
+      t.heal = Math.round(r.total * pw) + levelPerks(caster).cura;
       t.healText = r.text;
     }
     (act.apAlly || []).forEach((d) => t.fx.push(makeFx(d, src, now)));

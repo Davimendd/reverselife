@@ -30,7 +30,11 @@ export function puppetPanel(caster, writable){
   }).join("")}</div>`;
 }
 
-// ataques que a marionete sabe fazer: os dela (monstro) ou as armas e o soco (ficha)
+// poder de semideus que a marionete consegue usar: precisa ferir ou marcar um inimigo sem depender de mecânica própria do dono
+const canPuppet = (a) => !!a.foe && !!(a.dmg || a.ap) && !(a.note || a.move || a.summon || a.pull || a.mark || a.needFx || a.needSelf || a.needGroup || a.needOwl || a.needDefeated || (a.ap || []).some((d) => d.puppet));
+
+// ataques que a marionete sabe fazer: os dela (monstro) ou os poderes comuns, as armas e o soco (ficha)
+// ultimate e presente ficam com o dono, como os golpes únicos dos monstros
 function arsenal(t){
   const out = [];
   if (t.isMonster) (t.attacks || []).forEach((a) => {
@@ -38,10 +42,13 @@ function arsenal(t){
     const act = H.monsterAct(a);
     if (act.dmg || act.ap) out.push({ name: a.name, act });
   });
-  else (t.items || []).forEach((it) => {
-    if (!it.atk || it.broken || it.atk.ammo === 0) return;
-    out.push({ name: it.name, itemId: it.id, act: { id: "use", l: it.name, t: it.atk.attr, [it.atk.range === "ranged" ? "ranged" : "melee"]: true, foe: 1, dmg: it.atk.dmg } });
-  });
+  else {
+    H.powers(t).forEach(({ entry, act }) => { if (canPuppet(act)) out.push({ name: `${entry.n}: ${act.l}`, act }); });
+    (t.items || []).forEach((it) => {
+      if (!it.atk || it.broken || it.atk.ammo === 0) return;
+      out.push({ name: it.name, itemId: it.id, act: { id: "use", l: it.name, t: it.atk.attr, [it.atk.range === "ranged" ? "ranged" : "melee"]: true, foe: 1, dmg: it.atk.dmg } });
+    });
+  }
   if (!out.length || !t.isMonster) out.push({ name: "Soco", act: EN.PUNCH });
   return out;
 }
@@ -144,6 +151,8 @@ async function command(caster, targetId, move, moves, victimId){
   const plan = EN.planAction({ caster: actor, foes: [H.fresh(victim)], entry: { n: pick.name }, act, autoDefense: !self });
   const hit = plan.targets[0];
   const landed = !plan.failed && hit && (self || hit.hit !== false);
+  // encantos usados pela marionete protegem ela, não quem segura os fios
+  (hit?.fx || []).forEach((x) => { if (x.noHarm){ x.charm = puppet.id; x.l = `💘 Fascinado por ${puppet.fullName} (não pode atacar)`; } });
   const rows = [];
   if (plan.test) rows.push(`<div class="pz-line">${esc(d20Message(plan.test))}</div>`);
   if (landed){

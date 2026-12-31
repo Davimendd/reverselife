@@ -1,3 +1,4 @@
+import { levelPerks, PERKS, PAIRS } from "../base/rules.js";
 import { ARES_HELP } from "./ares-help.js";
 import { rewardSupport } from "./bounty.js";
 import { useSlot, isHostile, costBadge } from "../campanha/combat.js";
@@ -45,7 +46,7 @@ export const combatOn = (campaign) => isPercy(campaign) || isHunger(campaign);
 const HG_WEAPON_LINES = (n, ranged) => ranged
   ? [`${n} corta o ar e o silêncio da arena.`, `O disparo de ${n} ecoa entre as árvores.`, `Um tributo mira com ${n}, e o canhão do Capitólio ameaça soar.`]
   : [`${n} cai sobre o inimigo sem piedade.`, `O golpe de ${n} é seco e certeiro.`, `Na arena, só sobrevive quem acerta primeiro: ${n} faz o seu trabalho.`];
-const cdf = (c, kind) => (c.impostor && /^(comum|ultimate|presente)$/.test(kind) ? 0.5 : 1);
+const cdf = (c, kind) => (c.impostor && /^(comum|ultimate|presente)$/.test(kind) ? 0.5 : 1) * (1 - levelPerks(c).ritmo);
 export const godOf = (c) => (c && c.percy && GOD_BY_ID[c.percy.god]) || null;
 export { EN };
 
@@ -65,7 +66,7 @@ const isDead = (c) => (c.damage || 0) >= maxDamageOf(c);
 
 export function initPercy(c){
   ctx = c;
-  initMarionete({ all: allTargets, fresh, mutate: mutateT, deliver, monsterAct, ensureModal, closeModal,
+  initMarionete({ all: allTargets, powers: commonPowers, fresh, mutate: mutateT, deliver, monsterAct, ensureModal, closeModal,
     log: (...a) => ctx.log(...a), describeError: (e, m) => ctx.describeError(e, m) });
   setInterval(tick, 1000);
 }
@@ -583,7 +584,7 @@ export function percyPurse(character){
 }
 
 // na aba Resumo fica só o nível
-export function percyDrachmas(character){ return levelBadge(character); }
+export function percyDrachmas(character, canChoose){ return levelBadge(character, canChoose); }
 
 // bônus/penalidade de efeitos ao lado do atributo
 export function attrBadge(character, key){
@@ -620,7 +621,7 @@ function itemTags(item, character){
     }
   }
   if (item.mg) {
-    const en = NRG.energyCost("item", null, null, item);
+    const en = NRG.energyCost("item", null, null, item, character);
     if (en && isPercy(ctx.campaign())) chip("mute", `⚡ ${en} de energia`, "Energia Divina gasta ao usar");
     {
       const raw = String(item.mg.text || ""), cut = raw.indexOf(": ");
@@ -704,6 +705,14 @@ export function bindCard(card, character){
     circeTab.set(chId, id);
     card.querySelectorAll("[data-ctab]").forEach((x) => x.classList.toggle("on", x === b));
     card.querySelectorAll("[data-cpage]").forEach((x) => { x.hidden = x.dataset.cpage !== id; });
+  }));
+  card.querySelectorAll("[data-lvl-pick]").forEach((b) => b.addEventListener("click", async () => {
+    if (!b.classList.contains("armed")) { b.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("armed", x === b)); return; }
+    b.disabled = true;
+    const [n, side] = b.dataset.lvlPick.split(":").map(Number), ch = fresh(character);
+    let done = false;
+    await mutateT(ch, (data) => { const u = data.upgrades || {}; done = n <= (u.level || 0) && u.picks?.[n] == null; return done ? { upgrades: { ...u, picks: { ...u.picks, [n]: side } } } : null; });
+    if (done) ctx.log("💠", `<b>${esc(ch.fullName)}</b> escolheu o dom <b>${PERKS[PAIRS[n - 1][side]].n}</b> no nível ${n}.`);
   }));
   card.querySelectorAll("[data-pitem-upgrade]").forEach((b) => b.addEventListener("click", () => {
     const ch = fresh(character), god = godOf(ch), itemId = b.dataset.pitemUpgrade;
@@ -820,6 +829,12 @@ function ensureModal(){
   return modalEl;
 }
 const closeModal = () => { if (modalEl) { modalEl.classList.add("hidden"); modalEl.innerHTML = ""; } };
+
+// poderes comuns de um semideus, já com o nível das melhorias (usados pela marionete)
+function commonPowers(c){
+  const god = godOf(c);
+  return god ? god.powers.flatMap((entry) => entry.acts.map((act) => ({ entry, act: boostAct(act, c.upgrades?.powers?.[entry.id] || 0) }))) : [];
+}
 
 export function monsterAct(atk){
   const targets = atk.targets === 0 ? 0 : (atk.targets || 1);

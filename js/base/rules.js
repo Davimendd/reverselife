@@ -29,6 +29,34 @@ export function passiveAttrBonus(character, key){
   const p = passiveOf(character);
   return (p && p.attr && p.attr[key]) || 0;
 }
+// níveis (Percy Jackson): um título por nível e uma escolha permanente entre 2 dons
+export const LEVELS = ["Campista","Iniciado do Chalé","Aprendiz de Quíron","Escudeiro","Herói","Caçador de Monstros","Guardião da Colina","Veterano do Labirinto","Argonauta","Campeão do Olimpo","Flagelo de Titãs","Portador do Icor","Andarilho do Submundo","Voz do Oráculo","Lenda Viva","Escolhido dos Deuses","Constelação","Herdeiro do Olimpo","Semideus Supremo","Apoteose","Desperto","Guardião do Fogo de Héstia","Sentinela do Olimpo","Herói das Constelações","Domador de Quimeras","Matador de Hidras","Andarilho do Tártaro","Tecelão do Destino","Arauto das Moiras","Lâmina Celestial","Conquistador do Labirinto","Coroado de Louros","Herdeiro de Héracles","Sombra de Cronos","Guardião das Eras","Soberano dos Heróis","Eleito do Conselho","Quase Olimpiano","Imortal em Vigília","Lenda Primordial"];
+export const levelTitle = (lv = 0) => (lv ? LEVELS[Math.min(lv, LEVELS.length) - 1] : "Recém-chegado");
+export const PERKS = {
+  lamina: { n: "Lâmina afiada", d: "+2 de dano nos seus golpes", v: 2 },
+  couraca: { n: "Couraça", d: "-2 de dano em cada golpe recebido (mínimo 1)", v: 2 },
+  mira: { n: "Olho de caçador", d: "+1 nas rolagens de ataque", v: 1 },
+  esquiva: { n: "Pés ligeiros", d: "+1 nas rolagens de defesa", v: 1 },
+  foco: { n: "Mente focada", d: "poderes e presentes custam 5% menos energia", v: 0.05 },
+  ritmo: { n: "Sangue pulsante", d: "recargas 5% mais curtas", v: 0.05 },
+  cura: { n: "Mãos de Apolo", d: "+3 nas curas dos seus poderes e itens mágicos", v: 3 },
+  nemesis: { n: "Fúria de Nêmesis", d: "+4 de dano enquanto você estiver com metade da vida ou menos", v: 4, novo: true },
+  abertura: { n: "Primeiro sangue", d: "+5 de dano contra um alvo ainda ileso", v: 5, novo: true },
+  carrasco: { n: "Fio das Moiras", d: "+4 de dano contra um alvo com metade da vida ou menos", v: 4, novo: true },
+  gigantes: { n: "Matador de gigantes", d: "+3 de dano contra monstros", v: 3, novo: true },
+  muralha: { n: "Última muralha", d: "com metade da vida ou menos, -3 de dano por golpe recebido", v: 3, novo: true },
+  veu: { n: "Véu da Névoa", d: "-3 de dano de golpes mágicos", v: 3, novo: true },
+  destino: { n: "Dado viciado de Tique", d: "seu acerto crítico nos ataques começa 1 número antes (19, 18...)", v: 1, novo: true },
+  trovao: { n: "Golpe trovejante", d: "+6 de dano nos seus acertos críticos", v: 6, novo: true },
+};
+export const PAIRS = ("lamina/couraca mira/esquiva foco/ritmo cura/lamina couraca/mira esquiva/foco ritmo/cura lamina/mira couraca/esquiva mira/foco esquiva/ritmo foco/cura ritmo/lamina cura/couraca lamina/esquiva couraca/foco mira/ritmo esquiva/cura foco/lamina ritmo/couraca" + " nemesis/muralha abertura/carrasco veu/gigantes destino/trovao nemesis/abertura muralha/veu carrasco/gigantes trovao/nemesis abertura/muralha destino/carrasco veu/nemesis gigantes/abertura muralha/trovao carrasco/veu nemesis/gigantes destino/abertura trovao/veu muralha/carrasco gigantes/trovao abertura/nemesis").split(" ").map((p) => p.split("/"));
+export function levelPerks(ch){
+  const out = Object.fromEntries(Object.keys(PERKS).map((k) => [k, 0]));
+  const u = ch?.upgrades || {};
+  PAIRS.forEach((pair, i) => { const k = pair[(u.picks || {})[i + 1]]; if (k && i < (u.level || 0)) out[k] += PERKS[k].v; });
+  return out;
+}
+
 export function maxExtra(character){
   const p = passiveOf(character);
   return ((p && p.maxDmg) || 0) + (character && !character.hpMax ? medalBonus(character).hp + (character.upgrades?.hp || 0) : 0);
