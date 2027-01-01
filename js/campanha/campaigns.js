@@ -23,7 +23,7 @@ import { initArena, setArenaData, resetArenaData, renderArena, refreshMap } from
 import { renderCounter, fallenTributeFx, popDamages } from "../hunger/hunger-fx.js";
 import * as HE from "../hunger/hunger-engine.js";
 import { DISTRICT_BY_N } from "../hunger/hunger-data.js";
-import { specialIcon, lookOf, upgradeText, levelChip } from "../percy/upgrades.js";
+import { specialIcon, lookOf, upgradeText, levelSeal, levelName } from "../percy/upgrades.js";
 import { sellValue, itemEffects, percyPresetOptions, percyItemInfo, buildPercyItem, addPercyItem, PERCY_BY_KEY, PERCY_CATALOG, TIER_LABEL } from "../percy/percy-items.js";
 import { DIVINE_MISSIONS, MISSION_TIERS, MISSION_GODS, pickMission, recentTitles, extendedState, isBloodCall, bloodBonus, bloodCallText } from "../percy/divine-missions.js";
 import { JOINT_MISSIONS } from "../percy/joint-missions.js";
@@ -3086,16 +3086,17 @@ function renderCharacterCard(character){
       ${hasPhoto
         ? `<img class="character-thumb" src="${character.photoUrl}" alt="${escapeHtml(character.fullName)}">`
         : `<div class="character-thumb character-thumb-placeholder">${icon("user", 24)}</div>`
-      }${hgOn ? hungerSeal(character) : ""}
+      }${hgOn ? hungerSeal(character) : ""}${percyOn ? levelSeal(character) : ""}
       </div>
       <div class="character-head-info">
         <div class="character-name-row">
           <span class="character-name">${escapeHtml(character.fullName)}${nameSuffix}</span>
-          ${percyOn ? levelChip(character) : ""}
+
           ${isCharCreator ? `<button class="btn-mini" data-action="edit-char">✎</button>` : ""}
           ${(isCampaignCreator || isCharCreator) ? `<button class="btn-mini btn-mini-danger" data-action="delete-char" title="Excluir ficha" aria-label="Excluir ficha">🗑</button>` : ""}
         </div>
         <div class="character-head-meta">
+          ${percyOn ? levelName(character) : ""}
           <span class="damage-status-pill ${status.cls}">${status.label} · ${damage}%${maxDmg !== 100 ? ` / ${maxDmg}%` : ""}</span>
           ${bleedNow ? `<span class="state-pill state-bleeding">${icon("droplet")} <span class="pill-text">sangrando</span></span>` : ""}
           ${insane && !dead ? `<span class="state-pill state-insane">${icon("spiral")} <span class="pill-text">insano</span></span>` : ""}

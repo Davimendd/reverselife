@@ -205,8 +205,13 @@ export function openPerkChoice(ch, n, save){
   cards[0].focus();
 }
 
-// selo curto ao lado do nome, visível com a ficha fechada
-export const levelChip = (ch) => {
+// ficha fechada: o nível vira um selo no canto da foto e o título vai para a linha de status,
+// para não disputar espaço com o nome
+export const levelSeal = (ch) => {
   const u = ch.upgrades || {}, lv = u.level || 0, wait = pending(u).length;
-  return `<span class="lvl-chip lvl-${tier(lv)}"><b>${lv}</b>${levelTitle(lv)}${wait ? '<i title="Dom esperando escolha">dom!</i>' : ""}</span>`;
+  return `<span class="lvl-chip lvl-${tier(lv)} ${wait ? "wait" : ""}" title="Nível ${lv}${wait ? " · dom esperando escolha" : ""}">${lv}</span>`;
+};
+export const levelName = (ch) => {
+  const u = ch.upgrades || {}, lv = u.level || 0, wait = pending(u).length;
+  return `<span class="lvl-name"><span class="lvl-name-n">Nv. ${lv} </span>${levelTitle(lv)}${wait ? " <em>escolher dom</em>" : ""}</span>`;
 };

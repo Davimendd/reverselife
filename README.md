@@ -13,7 +13,6 @@ Site de apoio a mesas de RPG de terror: campanhas com fichas de personagem, inve
 - `js/champ/` — competições do acampamento
 - `js/hunger/` — Jogos Vorazes
 - `icons/` — ícones do app
-- `tools/` — geração de ícones e guia de estilo
 
 ## Arquivos
 
