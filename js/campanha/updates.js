@@ -16,7 +16,7 @@ export const UPDATES = [
   {
     id: "apolo-sinfonia", sistemas: ["percy"], tag: "Apolo",
     titulo: "Apolo afinou a lira",
-    texto: ["Novo poder: Sinfonia do Sol, um combo em três movimentos.", "Novas ações na Flecha, no Toque de Asclépio, no Arco, na Lira e no Laurel.", "Apoteose Solar: cura de 6d10 para 5d10, mas os aliados ganham um manto que queima atacantes.", "Visual novo: cada carta de Apolo ganhou uma arte animada, e os efeitos dele têm auras próprias nas fichas."]
+    texto: ["Novo poder: Sinfonia do Sol, um combo em três movimentos.", "Novas ações na Flecha, no Toque de Asclépio, no Arco, na Lira e no Laurel.", "Apoteose Solar: cura de 6d10 para 5d10, mas os aliados ganham um manto que queima atacantes.", "Visual novo: cada carta de Apolo ganhou uma arte animada, e os efeitos dele têm auras próprias nas fichas.", "Corrigido: a Sinfonia do Sol agora aparece em Apolo, e as descrições dos poderes e presentes foram reescritas.", "Os presentes de Apolo ganharam cartas de relíquia, com cores próprias e arte maior."]
   },
   {
     id: "emporio-banca", sistemas: ["percy"], tag: "Empório de Hermes",

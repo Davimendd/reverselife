@@ -718,3 +718,21 @@ article.pz-card.afrodite .pz-relic span{ font-size:40px; line-height:1; }
 .aura.apo-arco{box-shadow:inset 3px 0 0 #ffe6a0aa,inset -3px 0 0 #ffe6a0aa}
 .aura.apo-laurel{border:2px dashed #cdb94a99;border-radius:inherit}
 @media (prefers-reduced-motion:reduce){.ap-art *{animation:none!important}}
+
+/* presentes de Apolo: relíquias */
+.pz-card.apolo.kind-presente{position:relative;border:2px solid transparent;border-radius:18px;background:linear-gradient(var(--c1,#241505),var(--c2,#0f0a04)) padding-box,linear-gradient(135deg,#fff3c4,#a8741c 28%,#ffd36b 52%,#6e4a10 76%,#ffe9a8) border-box;box-shadow:0 0 22px #f2a93b55,inset 0 0 30px #f2a93b1f}
+.pz-card.apolo.kind-presente::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 42%,#fff6cc2e 50%,transparent 58%) 200% 0/250% 100% no-repeat;animation:apReflexo 5s ease-in-out infinite}
+.pz-card.apolo.apolo-arco_delfos{--c1:#122038;--c2:#0b0d14}
+.pz-card.apolo.apolo-lira{--c1:#2b1538;--c2:#120a14}
+.pz-card.apolo.apolo-laurel{--c1:#14280f;--c2:#0a1007}
+.pz-card.apolo.kind-presente .ap-art{height:96px;padding:6px 0;border-block:1px solid #ffd36b55;background:radial-gradient(closest-side,#ffd36b2e,transparent)}
+.ap-art .grosso{stroke-width:3.5}
+.ap-art .halo{stroke:#ffd36b55;stroke-width:1;stroke-dasharray:3 5;transform-origin:center;animation:apGira 24s linear infinite}
+.ap-art .nota{fill:#ffe9a8;stroke:none;font-size:15px;animation:apNota 3s ease-in-out calc(var(--i)*.6s) infinite}
+.ap-art .brilho{stroke:#fff8dc;animation:apBrilho 2.2s ease-in-out infinite}
+.apolo-laurel .ap-art{stroke:#d8c85a}
+.apolo-laurel .ap-art .folha{fill:#7fa83c77}
+@keyframes apReflexo{55%,100%{background-position:-100% 0}}
+@keyframes apNota{0%{opacity:0;transform:translateY(6px)}50%{opacity:1}100%{opacity:0;transform:translateY(-12px)}}
+@keyframes apBrilho{50%{opacity:.15}}
+@media (prefers-reduced-motion:reduce){.pz-card.apolo.kind-presente::after{display:none}}

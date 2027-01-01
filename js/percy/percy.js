@@ -188,9 +188,9 @@ const APOLO_ART = {
   asclepio: `<path d="M100 6v48"/><path class="voo" d="M88 52c30-6 30-14 12-18s-18-12 0-16 14-10 6-12"/><circle class="sol" cx="100" cy="7" r="4"/>`,
   sinfonia: [0,1,2].map((i) => `<path class="onda" style="--i:${i}" d="M4 ${18+i*12}q24-16 48 0t48 0t48 0t48 0"/>`).join(""),
   apoteose_solar: `<g class="raios">${Array.from({length:16},(_, i)=>`<path d="M100 30v-${i%2?20:28}" transform="rotate(${i*22.5} 100 30)"/>`).join("")}</g><circle class="sol" cx="100" cy="30" r="12"/>`,
-  arco_delfos: `<path d="M70 4q66 26 0 52"/><path class="onda" d="M70 4L96 30 70 56"/><path class="voo" d="M96 30h62m0 0l-10-6m10 6l-10 6"/>`,
-  lira: `<path d="M74 6c-18 30 0 48 26 48s44-18 26-48M76 16h48"/>${[0,1,2,3].map((i)=>`<path class="corda" style="--i:${i}" d="M${88+i*8} 16v36"/>`).join("")}`,
-  laurel: [-1,1].map((s)=>[0,1,2,3,4].map((i)=>`<ellipse class="folha" style="--i:${i}" cx="${100+s*(14+i*9)}" cy="${50-i*i*2.4}" rx="8" ry="3.5" transform="rotate(${-s*(15+i*14)} ${100+s*(14+i*9)} ${50-i*i*2.4})"/>`).join("")).join(""),
+  arco_delfos: `<circle class="halo" cx="96" cy="30" r="27"/><path class="grosso" d="M62 3q10 2 12 8q50 19 0 38q-2 6-12 8"/><path class="onda" d="M74 11L100 30 74 49"/><path class="voo" d="M52 30h112m0 0l-11-6m11 6l-11 6M52 30l-9-7m9 7l-9 7"/><path class="brilho" d="M176 12v10m-5-5h10M30 40v8m-4-4h8"/>`,
+  lira: `<circle class="halo" cx="100" cy="30" r="28"/><path class="grosso" d="M78 4c-10 0-8 9-1 8c-20 24-4 42 23 42s43-18 23-42c7 1 9-8-1-8M74 17h52M86 54l-4 5h36l-4-5"/>${[0,1,2,3,4].map((i)=>`<path class="corda" style="--i:${i}" d="M${86+i*7} 17v33"/>`).join("")}${[[40,40,"♪"],[158,32,"♫"],[54,22,"♬"],[144,52,"♪"]].map(([x,y,n],i)=>`<text class="nota" style="--i:${i}" x="${x}" y="${y}">${n}</text>`).join("")}`,
+  laurel: `<circle class="halo" cx="100" cy="30" r="24"/>`+[-1,1].map((s)=>`<path d="M100 55Q${100+s*50} 50 ${100+s*36} 5"/>`+[[12,52],[25,46],[34,37],[39,26],[39,15]].map(([dx,y],i)=>[-1,1].map((o)=>`<ellipse class="folha" style="--i:${i}" cx="${100+s*(dx+o*3)}" cy="${y+o*3}" rx="8" ry="3" transform="rotate(${-s*(20+i*16)+o*28} ${100+s*(dx+o*3)} ${y+o*3})"/>`).join("")).join("")).join("")+`<path class="brilho" d="M100 22v16m-8-8h16"/>`,
 };
 const apoloArt = (id) => `<svg class="ap-art" viewBox="0 0 200 60" aria-hidden="true">${APOLO_ART[id] || ""}</svg>`;
 
