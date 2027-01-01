@@ -749,4 +749,11 @@ article.pz-card.afrodite .pz-relic span{ font-size:40px; line-height:1; }
 /* ícones dos itens */
 .pj-ico{ width:32px; height:32px; vertical-align:middle; flex:none; }
 .item-icon:has(.pj-ico){ width:32px; }
-.hermes-icon .pj-ico{ width:60px; height:60px; filter:drop-shadow(0 3px 6px rgba(0,0,0,.5)); }
+/* no Empório a moldura é a do próprio card: só o desenho, sempre dentro dela */
+.hermes-icon .pj-ico{ width:48px; height:48px; max-width:100%; max-height:100%; filter:drop-shadow(0 3px 6px rgba(0,0,0,.5)); }
+.hermes-icon .pj-ico > rect, .hermes-icon .pj-ico > path{ display:none; }
+#hermesShop .hermes-card:not(.tier-4) .hermes-icon .pj-ico{ width:62px; height:62px; }
+@media(max-width:640px){
+  .hermes-icon .pj-ico{ width:36px; height:36px; }
+  #hermesShop .hermes-card:not(.tier-4) .hermes-icon .pj-ico{ width:48px; height:48px; }
+}

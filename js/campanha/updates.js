@@ -14,6 +14,11 @@ import { isPercy, isHunger } from "../percy/percy.js";
 
 export const UPDATES = [
   {
+    id: "icones-emporio-celular", sistemas: ["percy"], tag: "Empório",
+    titulo: "Ícones ajustados no celular",
+    texto: ["Corrigido: os ícones dos itens não passam mais da moldura no Empório de Hermes."],
+  },
+  {
     id: "icones-itens-percy", sistemas: ["percy"], tag: "Itens",
     titulo: "Cada item com seu ícone",
     texto: ["Os itens de Percy Jackson agora têm um desenho próprio no inventário, no Empório de Hermes e nos drops de monstros.", "Cada ícone tem a cor do material, e a moldura indica a raridade: cinza (comum), bronze (raro) e dourada com gemas (lendário)."],
