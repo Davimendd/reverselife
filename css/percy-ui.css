@@ -683,3 +683,38 @@ article.pz-card.afrodite .pz-relic span{ font-size:40px; line-height:1; }
 .pk-box footer [data-yes]:not(:disabled){background:var(--d);border-color:var(--d);color:#08111d;font-weight:700}
 @media (max-width:460px){.pk-cards{grid-template-columns:1fr}.pk-card{border-radius:40px 40px 14px 14px;padding:14px 12px}}
 @media (prefers-reduced-motion:reduce){.lvl-path i,.lvl-call,.lvl-chip i,.pk-card{animation:none!important;transition:none!important}}
+
+/* Apolo: mármore aquecido pelo sol */
+.pz-card.apolo{border:1px solid #f2a93b99;background:radial-gradient(120% 70% at 100% 0,#ffcf5a38,transparent 60%),repeating-conic-gradient(from 200deg at 100% 0,#ffd36b12 0 5deg,transparent 5deg 13deg),linear-gradient(165deg,#2a1806,#120b05 70%);box-shadow:inset 0 1px 0 #ffe6a066,0 0 18px #f2a93b26}
+.pz-card.apolo .pz-name{color:#ffe3a1;text-shadow:0 0 12px #f2a93baa}
+.pz-card.apolo .pz-act:not(:disabled){border-color:#f2a93b;background:linear-gradient(180deg,#f2a93b40,#a3480f30)}
+.pz-card.apolo.kind-ultimate{border-width:2px;border-radius:90px 90px 10px 10px;padding-top:22px;text-align:center}
+.pz-card.apolo-lira,.pz-card.apolo-sinfonia{background-image:repeating-linear-gradient(0deg,transparent 0 13px,#ffe6a014 13px 14px),linear-gradient(165deg,#33200a,#140c06)}
+.ap-pauta{display:flex;justify-content:space-around;align-items:center;margin:8px 0;padding:6px;background:repeating-linear-gradient(180deg,transparent 0 7px,#ffd36b55 7px 8px)}
+.ap-pauta i{font-style:normal;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#1b1006;border:1px solid #6b4a18;color:#8a6a34;font-size:20px}
+.ap-pauta i.on{background:#ffcf5a;color:#3a1c00;box-shadow:0 0 14px #ffb52e}
+.ap-pauta i.next{border:2px dashed #ffe3a1;color:#ffe3a1;animation:apPulso 1.4s ease-in-out infinite}
+@keyframes apPulso{50%{transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.ap-pauta i.next{animation:none}}
+
+.ap-art{display:block;width:100%;height:60px;margin:6px 0;fill:none;stroke:#ffcf5a;stroke-width:2;stroke-linecap:round;filter:drop-shadow(0 0 5px #f2a93b)}
+.ap-art .sol,.ap-art .folha{fill:#ffcf5a66}
+.ap-art .voo{stroke:#fff0bd;stroke-dasharray:220;animation:apVoo 4s ease-in-out infinite}
+.ap-art .onda{opacity:.75;stroke-dasharray:14 6;animation:apOnda 2.4s linear infinite;animation-delay:calc(var(--i,0)*-.5s)}
+.ap-art .raios{transform-origin:100px 30px;animation:apGira 30s linear infinite}
+.ap-art .corda{animation:apCorda .5s ease-in-out calc(var(--i)*.1s) 3}
+.pz-card.apolo:hover .ap-art .corda{animation:apCorda .25s ease-in-out calc(var(--i)*.06s) infinite}
+.ap-art .folha{animation:apFolha 3s ease-in-out calc(var(--i)*.2s) infinite}
+@keyframes apVoo{0%{stroke-dashoffset:220}45%,100%{stroke-dashoffset:0}}
+@keyframes apOnda{to{stroke-dashoffset:-40}}
+@keyframes apGira{to{transform:rotate(360deg)}}
+@keyframes apCorda{50%{transform:translateX(2px)}}
+@keyframes apFolha{50%{fill:#fff0bdcc}}
+/* auras de Apolo nas fichas: discretas e só na borda, para não cobrir botões */
+.aura.apo-flecha{box-shadow:inset 0 0 0 2px #ffb52e88,inset 0 0 20px #ffb52e44}
+.aura.apo-asclepio{box-shadow:inset 0 -18px 24px -14px #9dffb088,inset 0 0 0 1px #ffe27a88}
+.aura.apo-sinfonia,.aura.apo-lira{background:repeating-linear-gradient(180deg,transparent 0 11px,#ffe27a30 11px 12px) top/100% 60px no-repeat}
+.aura.apo-apoteose{opacity:.55;background:repeating-conic-gradient(from 0deg at 100% 0,#ffd23c40 0 6deg,transparent 6deg 15deg)}
+.aura.apo-arco{box-shadow:inset 3px 0 0 #ffe6a0aa,inset -3px 0 0 #ffe6a0aa}
+.aura.apo-laurel{border:2px dashed #cdb94a99;border-radius:inherit}
+@media (prefers-reduced-motion:reduce){.ap-art *{animation:none!important}}

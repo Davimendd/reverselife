@@ -14,6 +14,11 @@ import { isPercy, isHunger } from "../percy/percy.js";
 
 export const UPDATES = [
   {
+    id: "apolo-sinfonia", sistemas: ["percy"], tag: "Apolo",
+    titulo: "Apolo afinou a lira",
+    texto: ["Novo poder: Sinfonia do Sol, um combo em três movimentos.", "Novas ações na Flecha, no Toque de Asclépio, no Arco, na Lira e no Laurel.", "Apoteose Solar: cura de 6d10 para 5d10, mas os aliados ganham um manto que queima atacantes.", "Visual novo: cada carta de Apolo ganhou uma arte animada, e os efeitos dele têm auras próprias nas fichas."]
+  },
+  {
     id: "emporio-banca", sistemas: ["percy"], tag: "Empório de Hermes",
     titulo: "O Empório ganhou uma banca nova",
     texto: ["Toldo, balcão e mercadorias com visual novo, com a raridade destacada em cada peça."]

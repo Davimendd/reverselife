@@ -182,6 +182,18 @@ const HK_SEAL = {
 };
 const hecateSeal = (id) => `<div class="hk-seal" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="ring" cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="39"/><path d="${HK_SEAL[id] || ""}"/></svg><i></i><i></i></div>`;
 
+// Arte própria de cada carta de Apolo (traço dourado, só decoração).
+const APOLO_ART = {
+  flecha: `<circle class="sol" cx="160" cy="30" r="14"/><path class="voo" d="M8 46L138 32M138 32l-13-6m13 6l-11 9M8 46l-2-9m2 9l-4 8"/>`,
+  asclepio: `<path d="M100 6v48"/><path class="voo" d="M88 52c30-6 30-14 12-18s-18-12 0-16 14-10 6-12"/><circle class="sol" cx="100" cy="7" r="4"/>`,
+  sinfonia: [0,1,2].map((i) => `<path class="onda" style="--i:${i}" d="M4 ${18+i*12}q24-16 48 0t48 0t48 0t48 0"/>`).join(""),
+  apoteose_solar: `<g class="raios">${Array.from({length:16},(_, i)=>`<path d="M100 30v-${i%2?20:28}" transform="rotate(${i*22.5} 100 30)"/>`).join("")}</g><circle class="sol" cx="100" cy="30" r="12"/>`,
+  arco_delfos: `<path d="M70 4q66 26 0 52"/><path class="onda" d="M70 4L96 30 70 56"/><path class="voo" d="M96 30h62m0 0l-10-6m10 6l-10 6"/>`,
+  lira: `<path d="M74 6c-18 30 0 48 26 48s44-18 26-48M76 16h48"/>${[0,1,2,3].map((i)=>`<path class="corda" style="--i:${i}" d="M${88+i*8} 16v36"/>`).join("")}`,
+  laurel: [-1,1].map((s)=>[0,1,2,3,4].map((i)=>`<ellipse class="folha" style="--i:${i}" cx="${100+s*(14+i*9)}" cy="${50-i*i*2.4}" rx="8" ry="3.5" transform="rotate(${-s*(15+i*14)} ${100+s*(14+i*9)} ${50-i*i*2.4})"/>`).join("")).join(""),
+};
+const apoloArt = (id) => `<svg class="ap-art" viewBox="0 0 200 60" aria-hidden="true">${APOLO_ART[id] || ""}</svg>`;
+
 function entryCard(character, kind, entry, writable, now, god){
   const kindLabel = kind === "ultimate" ? "Ultimate" : kind === "presente" ? "Presente divino" : "Poder comum";
   let anyReady = !entry.acts.length;
@@ -229,7 +241,9 @@ function entryCard(character, kind, entry, writable, now, god){
     pool = `<span class="pz-pool" aria-label="${left} de ${entry.pool.n} cargas"><b aria-hidden="true">${"●".repeat(left)}${"○".repeat(entry.pool.n - left)}</b> recarrega em ${entry.pool.rec} min</span>`;
   }
   const relic = kind === "presente" && god.id !== "poseidon" ? `<div class="pz-relic" aria-hidden="true">${giftIcon(entry.id)}<i></i></div>` : "";
-  return `<article class="pz-card kind-${kind} ${god.id === "zeus" ? `zeus zeus-${entry.id}` : ""} ${help ? `circe circe-${entry.id}` : ""} ${god.id === "poseidon" ? `poseidon poseidon-${entry.id}` : ""} ${god.id === "hecate" ? `hecate hk-${entry.id}` : ""} ${god.id === "atena" ? `atena atena-${entry.id}` : ""} ${god.id === "afrodite" ? `afrodite afrodite-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
+  const nota = entry.id === "sinfonia" ? (EN.liveFx(character, now).some((f) => String(f.l).startsWith("♫")) ? 2 : EN.liveFx(character, now).some((f) => String(f.l).startsWith("♪")) ? 1 : 0) : -1;
+  const pauta = nota < 0 ? "" : `<div class="ap-pauta" role="img" aria-label="${nota} de 3 movimentos tocados">${["♪","♫","𝄞"].map((n, i) => `<i class="${i < nota ? "on" : i === nota ? "next" : ""}">${n}</i>`).join("")}</div>`;
+  return `<article class="pz-card kind-${kind} ${god.id === "apolo" ? `apolo apolo-${entry.id}` : ""} ${god.id === "zeus" ? `zeus zeus-${entry.id}` : ""} ${help ? `circe circe-${entry.id}` : ""} ${god.id === "poseidon" ? `poseidon poseidon-${entry.id}` : ""} ${god.id === "hecate" ? `hecate hk-${entry.id}` : ""} ${god.id === "atena" ? `atena atena-${entry.id}` : ""} ${god.id === "afrodite" ? `afrodite afrodite-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
     ${entry.corrupt ? cracksSvg() : ""}
     <span class="pz-mark" aria-hidden="true">${god.ico}</span>
     ${relic}
@@ -237,7 +251,7 @@ function entryCard(character, kind, entry, writable, now, god){
     ${god.id === "hecate" ? hecateSeal(entry.id) : ""}
     <header><b class="pz-name">${esc(entry.n)}${character.upgrades?.powers?.[entry.id] ? ` <small>nv ${character.upgrades.powers[entry.id]}</small>` : ""}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span>${costBadge(entry)}</header>
     ${entry.corrupt ? `<span class="corr-tag">⚠ Poder corrompido</span>${correioSeal}` : ""}
-    <span class="pz-tags">${esc(entry.tags)}</span>
+    <span class="pz-tags">${esc(entry.tags)}</span>${god.id === "apolo" ? apoloArt(entry.id) : ""}${pauta}
     ${help && entry.id !== "frasco" ? `<div class="circe-orb" aria-hidden="true">${help.i}</div>` : ""}
     <p class="pz-desc">${esc(EN.asRounds(entry.d))}</p>
     ${help && entry.id === "frasco" ? flaskArt(entry, face) : ""}
