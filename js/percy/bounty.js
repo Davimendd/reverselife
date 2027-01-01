@@ -1,5 +1,6 @@
 // Recompensas do sistema Percy Jackson: dracmas por abate, ajuda e suporte + itens largados.
 import { maxDamageOf } from "../base/rules.js";
+import { percyIcon } from "../ui/percy-item-icons.js";
 import { PERCY_CATALOG, PERCY_BY_KEY, TIER_LABEL, buildPercyItem, addPercyItem } from "./percy-items.js";
 
 // golpe = prêmio de quem dá o golpe final · ajuda = bolo dividido conforme o dano · drop = chance de item
@@ -100,7 +101,7 @@ export function lootHtml(m, mine){
   if (!m.lootPaid) return `<p class="bounty-line">🪙 Golpe final ${fmt(t.golpe)} + bolo de ${fmt(t.ajuda)} dracmas</p>`;
   const paid = (m.rewards || []).map((r) => `<li>${esc(r.name)}: <b>+${fmt(r.amount)}</b>${r.final ? " (golpe final)" : ""}</li>`).join("");
   const c = m.loot && PERCY_BY_KEY[m.loot.key];
-  const drop = !c ? `<p>Nenhum item caiu.</p>` : `<p>🎁 <b>${esc(c.name)}</b> (${TIER_LABEL[c.tier]})<br><small>${esc(c.desc)}</small></p>${m.loot.takenBy
+  const drop = !c ? `<p>Nenhum item caiu.</p>` : `<p>${percyIcon(c, "🎁")} <b>${esc(c.name)}</b> (${TIER_LABEL[c.tier]})<br><small>${esc(c.desc)}</small></p>${m.loot.takenBy
     ? `<p>Pego por <b>${esc(m.loot.takenName)}</b>.</p>`
     : mine.map((ch) => `<button type="button" class="btn-mini bounty-take" data-loot-take="${m.id}|${ch.id}">Pegar com ${esc(ch.fullName)}</button>`).join("")}`;
   return `<div class="bounty-box"><ul>${paid}</ul>${drop}</div>`;

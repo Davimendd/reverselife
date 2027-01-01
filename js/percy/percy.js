@@ -16,6 +16,7 @@ import { atenaRoost } from "./atena.js";
 import { SUMMON_TEMPLATES } from "../campanha/bestiary-data.js";
 import * as EN from "./percy-engine.js";
 import { openUpgrade, boostAct, canBoost, applyUpgrade as EU, levelBadge, openPerkChoice } from "./upgrades.js";
+import { percyIcon } from "../ui/percy-item-icons.js";
 import { migrateNarrativeItems, kitRepair, KIT_KEY, kitUsable, findKit, repairable, kitRepairRoll, spendKitCharge, refundKitCharge, applyRepair, wears, durMax, durLeft, isWorn, addWear, isBrokenPiece, repairCost, fixTargets, spendFixItem, applyFix, isAntidote, ANTIDOTE_NAMES } from "./percy-items.js";
 import { resultCardHtml, repairCardHtml, fxChip } from "../ui/result-card.js";
 import { icon } from "../ui/icons.js";
@@ -240,7 +241,7 @@ function entryCard(character, kind, entry, writable, now, god){
     const left = Math.max(0, entry.pool.n - used);
     pool = `<span class="pz-pool" aria-label="${left} de ${entry.pool.n} cargas"><b aria-hidden="true">${"●".repeat(left)}${"○".repeat(entry.pool.n - left)}</b> recarrega em ${entry.pool.rec} min</span>`;
   }
-  const relic = kind === "presente" && god.id !== "poseidon" ? `<div class="pz-relic" aria-hidden="true">${giftIcon(entry.id)}<i></i></div>` : "";
+  const relic = kind === "presente" && god.id === "apolo" ? apoloArt(entry.id) : kind === "presente" && god.id !== "poseidon" ? `<div class="pz-relic" aria-hidden="true">${giftIcon(entry.id)}<i></i></div>` : "";
   const nota = entry.id === "sinfonia" ? (EN.liveFx(character, now).some((f) => String(f.l).startsWith("♫")) ? 2 : EN.liveFx(character, now).some((f) => String(f.l).startsWith("♪")) ? 1 : 0) : -1;
   const pauta = nota < 0 ? "" : `<div class="ap-pauta" role="img" aria-label="${nota} de 3 movimentos tocados">${["♪","♫","𝄞"].map((n, i) => `<i class="${i < nota ? "on" : i === nota ? "next" : ""}">${n}</i>`).join("")}</div>`;
   return `<article class="pz-card kind-${kind} ${god.id === "apolo" ? `apolo apolo-${entry.id}` : ""} ${god.id === "zeus" ? `zeus zeus-${entry.id}` : ""} ${help ? `circe circe-${entry.id}` : ""} ${god.id === "poseidon" ? `poseidon poseidon-${entry.id}` : ""} ${god.id === "hecate" ? `hecate hk-${entry.id}` : ""} ${god.id === "atena" ? `atena atena-${entry.id}` : ""} ${god.id === "afrodite" ? `afrodite afrodite-${entry.id}` : ""} ${ARES_HELP[entry.id] ? `ares ares-${entry.id}` : ""} ${anyReady ? "is-ready" : "is-spent"}${entry.corrupt ? " corrupted" : ""}">
@@ -251,7 +252,7 @@ function entryCard(character, kind, entry, writable, now, god){
     ${god.id === "hecate" ? hecateSeal(entry.id) : ""}
     <header><b class="pz-name">${esc(entry.n)}${character.upgrades?.powers?.[entry.id] ? ` <small>nv ${character.upgrades.powers[entry.id]}</small>` : ""}</b><span class="pz-kind">${kind === "presente" ? "único na campanha" : kindLabel}</span>${costBadge(entry)}</header>
     ${entry.corrupt ? `<span class="corr-tag">⚠ Poder corrompido</span>${correioSeal}` : ""}
-    <span class="pz-tags">${esc(entry.tags)}</span>${god.id === "apolo" ? apoloArt(entry.id) : ""}${pauta}
+    <span class="pz-tags">${esc(entry.tags)}</span>${god.id === "apolo" && kind !== "presente" ? apoloArt(entry.id) : ""}${pauta}
     ${help && entry.id !== "frasco" ? `<div class="circe-orb" aria-hidden="true">${help.i}</div>` : ""}
     <p class="pz-desc">${esc(EN.asRounds(entry.d))}</p>
     ${help && entry.id === "frasco" ? flaskArt(entry, face) : ""}
@@ -1158,7 +1159,7 @@ function openKitRepair(holder, presetItemId){
     const pctHp = top ? Math.round((cur / top) * 100) : 0;
     const sel = presetItemId ? (it.id === presetItemId && c.id === h.id) : pieces.length === 1;
     return `<label class="kit-piece ${isBrokenPiece(it) ? "broken" : ""}"><input type="radio" name="kitpiece" value="${esc(c.id)}|${esc(it.id)}" ${sel ? "checked" : ""}>
-      <span class="kp-ico">${it.atk ? "⚔️" : !it.def ? "✨" : it.category === "escudo" ? "🔰" : "🛡️"}</span>
+      <span class="kp-ico">${percyIcon(it, it.atk ? "⚔️" : !it.def ? "✨" : it.category === "escudo" ? "🔰" : "🛡️")}</span>
       <span class="kp-main"><b>${esc(it.name)}</b><small>${esc(c.fullName)}${c.id === h.id ? " (você)" : ""}</small>
         <span class="kp-bar"><i style="width:${pctHp}%"></i></span></span>
       <span class="kp-hp">${isBrokenPiece(it) ? "💥 quebrada · 2 usos" : `${cur}/${top}`}</span></label>`;

@@ -14,9 +14,14 @@ import { isPercy, isHunger } from "../percy/percy.js";
 
 export const UPDATES = [
   {
+    id: "icones-itens-percy", sistemas: ["percy"], tag: "Itens",
+    titulo: "Cada item com seu ícone",
+    texto: ["Os itens de Percy Jackson agora têm um desenho próprio no inventário, no Empório de Hermes e nos drops de monstros.", "Cada ícone tem a cor do material, e a moldura indica a raridade: cinza (comum), bronze (raro) e dourada com gemas (lendário)."],
+  },
+  {
     id: "apolo-sinfonia", sistemas: ["percy"], tag: "Apolo",
     titulo: "Apolo afinou a lira",
-    texto: ["Novo poder: Sinfonia do Sol, um combo em três movimentos.", "Novas ações na Flecha, no Toque de Asclépio, no Arco, na Lira e no Laurel.", "Apoteose Solar: cura de 6d10 para 5d10, mas os aliados ganham um manto que queima atacantes.", "Visual novo: cada carta de Apolo ganhou uma arte animada, e os efeitos dele têm auras próprias nas fichas.", "Corrigido: a Sinfonia do Sol agora aparece em Apolo, e as descrições dos poderes e presentes foram reescritas.", "Os presentes de Apolo ganharam cartas de relíquia, com cores próprias e arte maior."]
+    texto: ["Novo poder: Sinfonia do Sol, um combo em três movimentos.", "Novas ações na Flecha, no Toque de Asclépio, no Arco, na Lira e no Laurel.", "Apoteose Solar: cura de 6d10 para 5d10, mas os aliados ganham um manto que queima atacantes.", "Visual novo: cada carta de Apolo ganhou uma arte animada, e os efeitos dele têm auras próprias nas fichas.", "Corrigido: a Sinfonia do Sol agora aparece em Apolo, e as descrições dos poderes e presentes foram reescritas.", "Os presentes de Apolo ganharam cartas de relíquia, com cores próprias e arte maior.", "Botões das cartas de Apolo mais legíveis, e cada presente agora tem um único desenho."]
   },
   {
     id: "emporio-banca", sistemas: ["percy"], tag: "Empório de Hermes",

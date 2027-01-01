@@ -736,3 +736,17 @@ article.pz-card.afrodite .pz-relic span{ font-size:40px; line-height:1; }
 @keyframes apNota{0%{opacity:0;transform:translateY(6px)}50%{opacity:1}100%{opacity:0;transform:translateY(-12px)}}
 @keyframes apBrilho{50%{opacity:.15}}
 @media (prefers-reduced-motion:reduce){.pz-card.apolo.kind-presente::after{display:none}}
+
+/* botões de Apolo: texto claro sobre bronze, para leitura fácil */
+.pz-card.apolo button.pz-act{min-height:44px;color:#fffaea;background:linear-gradient(180deg,#8a4a0c,#5c2e06);border:1px solid #ffcf5a;border-radius:12px;font-weight:700;text-shadow:0 1px 2px #000;box-shadow:inset 0 1px 0 #ffe9a866,0 2px 8px #0008}
+.pz-card.apolo button.pz-act *{color:inherit}
+.pz-card.apolo button.pz-act .pz-cost{color:#ffe28a}
+.pz-card.apolo button.pz-act:not(:disabled):hover{background:linear-gradient(180deg,#a65a10,#733a08);box-shadow:0 0 14px #ffb52e99}
+.pz-card.apolo button.pz-act:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.pz-card.apolo button.pz-act:disabled{opacity:1;color:#e6d6b4;background:#33271a;border:1px dashed #a48a55;box-shadow:none}
+.pz-card.apolo button.pz-act:disabled .pz-cost{color:#e6d6b4}
+
+/* ícones dos itens */
+.pj-ico{ width:32px; height:32px; vertical-align:middle; flex:none; }
+.item-icon:has(.pj-ico){ width:32px; }
+.hermes-icon .pj-ico{ width:60px; height:60px; filter:drop-shadow(0 3px 6px rgba(0,0,0,.5)); }
