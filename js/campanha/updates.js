@@ -14,6 +14,11 @@ import { isPercy, isHunger } from "../percy/percy.js";
 
 export const UPDATES = [
   {
+    id: "precos-15", sistemas: ["percy"], tag: "Empório",
+    titulo: "Preços reajustados",
+    texto: ["Os itens do Empório ficaram cerca de 15% mais caros, e os baratos muito úteis (curas, antídotos, controle e itens de uso repetível) subiram mais, a partir da próxima leva. A venda continua pagando metade do preço do catálogo, então também rende um pouco mais."],
+  },
+  {
     id: "arsenal-rodizio", sistemas: ["percy"], tag: "Empório",
     titulo: "Arsenal novo e prateleiras mais variadas",
     texto: ["8 armas, 5 armaduras e 5 escudos novos. As defesas novas mudam atributos enquanto equipadas.", "O Empório agora faz rodízio: um item só repete depois que todos os da mesma raridade passaram por lá.", "A romã virou o Pacto de Tânatos."],

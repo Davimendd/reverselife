@@ -396,6 +396,11 @@ PERCY_CATALOG.push(
   R("martelo_bolso", 2, 24, "Martelo de Ciclope de Bolso", { on: "any", amount: 7 }, "Devolve 7 de durabilidade a qualquer peça que ainda não quebrou. 3 usos.", 3),
 );
 for (const c of PERCY_CATALOG) PERCY_BY_KEY[c.key] = c;
+// segundo reajuste: +15% em todo o catálogo (inclusive reparos), subindo pelo menos 1 dracma
+for (const c of PERCY_CATALOG) if (c.price > 0) c.price = Math.max(c.price + 1, Math.round(c.price * 1.15));
+// balanceamento pela utilidade: cura, antídoto, controle, efeito em grupo e uso repetível valem mais
+const PRICE_BY_USE = { atadura: 10, unguento_ninfas: 18, kit_socorros: 30, ambrosia: 55, nectar: 48, bolo_hestia: 22, infusao_louro: 48, uvas_olimpo: 70, po_sono: 60, fogo_grego: 75, bomba_fumaca: 26, rede_arremesso: 18, repelente_monstros: 24, vinho_dionisio: 30, corda_seda: 22, pergaminho_mapa: 75, colar_contas: 55, ferramentas_hefesto: 60, mochila_acampamento: 25, bolsa_viagem: 75, pedra_amolar: 12, rebites_couro: 12, graxa_forja: 18, solda_celestial: 30, martelo_bolso: 42, funda: 8, espada_treino: 10, lanca_treino: 12, clava_bronze: 16, porrete_oliveira: 20, cestus: 16, azagaias: 18, arco_caca: 22, facas_bronze: 20, sarissa: 26, adaga_bc: 28, xifos: 38, arco_composto: 44, kopis: 52, dory: 54, espada_longa_bc: 68, labrys: 74, foice_ceifeira: 52, chakram: 52, chicote_bc: 50, besta_bronze: 66, tridente_guerra: 80, marreta_forjas: 78, arco_minotauro: 70, arco_cacadoras: 85, couro_fervido: 14, escudo_madeira: 12, broquel: 18, colete_kevlar: 24, linotorax: 26, casco_tartaruga: 30, aspis_bronze: 40, peitoral_bronze: 48, vestes_oraculo: 65, manto_sombras: 75, pelta_amazonas: 68, escudo_espelhado: 65, escudo_bc: 78, couro_erimanto: 72, hoplita_completa: 90, escudo_torre: 95, lanterna_hefesto: 60, frasco_lete: 60, roma_persefone: 75, dentes_drakon: 65, multivitaminas_hermes: 75, contas_energia: 55 };
+for (const [key, price] of Object.entries(PRICE_BY_USE)) PERCY_BY_KEY[key].price = price;
 export const fixTargets = (items, fix) => (items || []).filter((it) => {
   if (!fix.broken && isBrokenPiece(it)) return false;
   if (fix.on === "wear") return wears(it) && (it.wear || 0) >= 0;
