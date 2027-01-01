@@ -1618,25 +1618,35 @@ function stopLive(){
 startLive();
 let hermesTimer = null;
 let hermesAsked = { id: "", at: 0 };
-function drawHermesStock(){
+function drawHermesStock(previous){
   const pool = PERCY_CATALOG.filter(x => x.price > 0), used = new Set(), items = [];
+  // rodízio por raridade: um item só repete depois que todos os da mesma raridade já apareceram.
+  // A lista fica dentro da 1ª oferta (as regras do Firestore não aceitam campo novo em hermesShop).
+  const seen = new Set(previous?.items?.[0]?.seen || (previous?.items || []).map(o => o.key));
+  const pick = (list) => {
+    let choices = list.filter(x => !used.has(x.key) && !seen.has(x.key));
+    if (!choices.length) { list.forEach(x => seen.delete(x.key)); choices = list.filter(x => !used.has(x.key)); }
+    const base = choices[Math.floor(Math.random() * choices.length)];
+    used.add(base.key); seen.add(base.key);
+    return base;
+  };
   const count = 7 + Math.floor(Math.random()*4);
-  for(let i=0;i<count && used.size<pool.length;i++){
+  for(let i=0;i<count;i++){
     const roll=Math.random(), tier=roll<.60?1:roll<.87?2:roll<.95?3:4;
-    let choices=pool.filter(x=>x.tier===tier&&!used.has(x.key));
-    if(!choices.length) choices=pool.filter(x=>!used.has(x.key));
-    const base=choices[Math.floor(Math.random()*choices.length)]; used.add(base.key);
+    const base=pick(pool.filter(x=>x.tier===tier));
     // 10% de chance por item de SUPER OFERTA (30% a 45% off); o resto varia de -15% a +25%.
     // O teto de 45% mantém o preço acima da metade paga na revenda (sellValue), sem lucro infinito.
     const change=Math.random()<.10 ? -(30+Math.floor(Math.random()*16)) : Math.floor(Math.random()*41)-15, price=Math.max(1,Math.round(base.price*(100+change)/100));
     items.push({key:base.key,price,basePrice:base.price,discount:price<base.price,markup:price>base.price,sold:false});
   }
-  // toda leva traz pelo menos um item de reparo (ou o próprio Kit de Hefesto)
+  // toda leva traz pelo menos um item de reparo: troca a última oferta (a leva não pode passar de 10)
   const repairs = pool.filter(x => x.fix || x.mg?.repair);
   if (!items.some(o => repairs.some(x => x.key === o.key))) {
-    const base = repairs[Math.floor(Math.random()*repairs.length)];
+    const out = items.pop(); seen.delete(out.key);
+    const base = pick(repairs);
     items.push({key:base.key,price:base.price,basePrice:base.price,discount:false,markup:false,sold:false});
   }
+  items[0].seen = [...seen];
   return { items };
 }
 function offerBadge(offer){
@@ -1654,7 +1664,7 @@ function renderHermesShop(){
   if(!shop || shop.nextAt<=Date.now()){
     hermesHost.innerHTML='<div class="hermes-loading">🌀 Os mensageiros de Hermes estão trazendo uma nova leva…</div>';
     const cid=currentCampaign.id;
-    if(hermesAsked.id!==cid||Date.now()-hermesAsked.at>15000){ hermesAsked={id:cid,at:Date.now()}; campaignsAPI.ensureHermesStock?.(cid,Date.now(),drawHermesStock()).catch(err=>{console.error(err);setTimeout(()=>{if(currentCampaign?.id===cid)renderHermesShop();},16000);}); }
+    if(hermesAsked.id!==cid||Date.now()-hermesAsked.at>15000){ hermesAsked={id:cid,at:Date.now()}; campaignsAPI.ensureHermesStock?.(cid,Date.now(),drawHermesStock(shop)).catch(err=>{console.error(err);setTimeout(()=>{if(currentCampaign?.id===cid)renderHermesShop();},16000);}); }
     return;
   }
   const own=lastCharacterList.filter(ch=>isMineForNotify(ch));

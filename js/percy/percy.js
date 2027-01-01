@@ -674,7 +674,7 @@ export function itemActions(item, character){
     const out0 = item.broken || (item.mg.charges != null && item.mg.charges <= 0);
     out.push(out0 ? `<button class="btn-mini pz-use" disabled title="o kit se esgotou">🔧 esgotado</button>`
       : `<button class="btn-mini pz-use" data-kit-open="${item.id}" title="consertar uma peça (sua ou de um aliado)">🔧 consertar</button><button class="btn-mini" data-pitem-use="${item.id}" title="improvisar uma engenhoca: +3 Intelecto por 10 min (gasta 1 uso)">⚙ engenhoca</button>`);
-  } else if (item.mg) out.push(item.broken || (item.mg.charges != null && item.mg.charges <= 0) ? `<button class="btn-mini pz-use" disabled title="sem cargas">${item.mg.recharge ? "⏳ recarregando" : "💥 quebrado"}</button>` : `<button class="btn-mini pz-use" data-pitem-use="${item.id}">✨ usar</button>`);
+  } else if (item.mg) out.push(item.broken || (item.mg.charges != null && item.mg.charges <= 0) ? `<button class="btn-mini pz-use" disabled title="sem cargas">${item.mg.recharge ? "⏳ recarregando" : "💥 quebrado"}</button>` : (item.mg.modes || [{ id: "use", l: "usar" }]).map((m) => `<button class="btn-mini pz-use" data-pitem-use="${item.id}" data-mode="${m.id}" title="${esc(m.text || "")}">✨ ${esc(m.l)}</button>`).join(""));
   if (item.atk && item.atk.ammo != null && ctx.isNarrator() && item.atk.ammo < (item.atk.ammoMax ?? item.atk.ammo)) out.push(`<button class="btn-mini" data-pitem-reload="${item.id}" title="repõe a munição desta arma">↻ repor munição</button>`);
   if (item.def && !item.def.broken) out.push(`<button class="btn-mini" data-pitem-equip="${item.id}" title="uma armadura e um escudo; equipar outra peça do mesmo tipo substitui a atual">${EN.isDefenseEquipped(item, character.items || []) ? "tirar" : "equipar"}</button>`);
   if (ctx.isNarrator() && repairable(item)) out.push(`<button class="btn-mini" data-pitem-repair="${item.id}" title="narrador: restaura toda a durabilidade, sem gastar o kit">reparar tudo</button>`);
@@ -761,7 +761,7 @@ export function bindCard(card, character){
     openAction(fresh(character), kind, entryId, actId);
   }));
   card.querySelectorAll("[data-pitem-use]").forEach((b) => b.addEventListener("click", () => {
-    openAction(fresh(character), "item", b.dataset.pitemUse, "use");
+    openAction(fresh(character), "item", b.dataset.pitemUse, b.dataset.mode || "use");
   }));
   const mut = (fn) => ctx.api.mutateCharacter(ctx.campaign().id, character.id, fn).catch((e) => console.error("percy:", e));
   card.querySelectorAll("[data-pcd-reset]").forEach((b) => b.addEventListener("click", () => {
@@ -903,6 +903,11 @@ function resolveAction(character, kind, entryId, actId){
     else if (it.atk) act = { id: "use", l: `Atacar com ${it.name}`, t: it.atk.attr, [it.atk.range === "ranged" ? "ranged" : "melee"]: true, foe: 1, dmg: it.atk.coated ? coatDice(it.atk.dmg) : it.atk.dmg, ...(isHunger(ctx.campaign()) ? { hg: true, tags: it.atk.tags || [], coated: !!it.atk.coated, ammo: it.atk.ammo != null } : {}), ...(it.atk.dt ? { dt: it.atk.dt } : {}), bleed: it.atk.bleed || 0,
       ...(it.atk.fx ? { ap: [{ ...it.atk.fx, bad: 1 }] } : {}), ...(it.atk.crit ? { apCrit: [{ ...it.atk.crit, bad: 1 }] } : {}), ...(it.atk.selfFx ? { apSelf: [it.atk.selfFx] } : {}) };
     else if (it.category === "cura" && isPercy(ctx.campaign())) act = EN.cureAct(it, ctx.campaign().curePercent ?? 30);
+    else if (it.mg?.modes) {
+      // item de dois modos: junta a base (cargas, consumo) com o modo escolhido
+      const mode = it.mg.modes.find((m) => m.id === actId) || it.mg.modes[0];
+      act = { ...EN.magicAct({ ...it, mg: { ...it.mg, ...mode } }), id: mode.id, l: `${it.name}: ${mode.l}` };
+    }
     else act = EN.magicAct(it);
     entry.acts = [act];
     return { entry, act, label: act.l, item: it };

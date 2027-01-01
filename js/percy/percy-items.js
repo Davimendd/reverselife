@@ -285,6 +285,97 @@ PERCY_CATALOG.push(
   relic("coroa_olimpo", 3, 220, "Coroa de Louros do Olimpo", 80, "Folhas de ouro abençoadas pelos doze."),
 );
 
+// ───────────── itens com DOIS MODOS de uso (mg.modes) ─────────────
+const debuff = (l, m, o = {}) => B(l, m, { min: 10, bad: 1, ...o });
+const stun = (l) => E(l, { acts: 1, blockAction: true, bad: 1 });
+const M = (id, l, text, o) => ({ id, l, text, ...o });
+const withModes = (base, a, b) => ({ ...base, text: `escolha o modo. ${a.l}: ${a.text}. ${b.l}: ${b.text}`, modes: [a, b] });
+
+const REWORK = {
+  pergaminho_mapa: [{ free: true },
+    M("atalho", "Atalho", "até 4 semideuses ganham +2 Agilidade e +2 defesa por 3 rodadas", { allies: 4, ally: [B("Rota conhecida (+2 Agilidade, +2 defesa)", { agilidade: 2, defesa: 2 }, { min: 10 })] }),
+    M("emboscada", "Emboscada", "até 3 semideuses atacam com vantagem na próxima ação", { allies: 3, ally: [E("Em posição de emboscada (vantagem no ataque)", { adv: ["ataque"], acts: 1, min: 30 })] })],
+  lanterna_hefesto: [{ charges: 3, chargesMax: 3 },
+    M("revelar", "Iluminar", "até 4 aliados ganham +2 Intelecto e +2 no ataque por 3 rodadas", { allies: 4, ally: [B("Visão clara (+2 Intelecto, +2 ataque)", { intelecto: 2, ataque: 2 }, { min: 10 })] }),
+    M("ofuscar", "Facho concentrado", "1d10 de fogo em até 2 alvos e -4 no ataque deles por 2 rodadas", { attr: "intelecto", dmg: "1d10", dt: "fogo", foes: 2, foe: [debuff("Ofuscado (-4 ataque)", { ataque: -4 })] })],
+  flauta_pa: [{ charges: 3, chargesMax: 3 },
+    M("panico", "Pânico", "até 3 alvos com -3 Agilidade e -3 no ataque por 2 rodadas", { attr: "carisma", foes: 3, foe: [debuff("Em pânico (-3 Agilidade, -3 ataque)", { agilidade: -3, ataque: -3 })] }),
+    M("raizes", "Canção do Bosque", "raízes prendem até 2 alvos: perdem a próxima ação", { attr: "carisma", foes: 2, foe: [stun("Preso por raízes (perde a próxima ação)")] })],
+  colar_harmonia: [{ charges: 3, chargesMax: 3 },
+    M("graca", "Graça", "1 aliado ganha +4 Carisma e +2 defesa por 6 rodadas", { allies: 1, ally: [B("Irresistível (+4 Carisma, +2 defesa)", { carisma: 4, defesa: 2 }, { min: 60 })] }),
+    M("maldicao", "Maldição do Colar", "1 alvo com -5 defesa e -3 no ataque, mas a maldição cobra 8 de dano de você no fim", { attr: "carisma", foes: 1, foe: [debuff("Amaldiçoado (-5 defesa, -3 ataque)", { defesa: -5, ataque: -3 })], self: [E("Preço da maldição (8 de dano no fim)", { min: 5, bad: 1, end: { dmg: 8 } })] })],
+  tirso_dionisio: [{ charges: 3, chargesMax: 3 },
+    M("loucura", "Loucura", "até 2 alvos com -3 Intelecto e -4 defesa por 3 rodadas", { attr: "carisma", foes: 2, foe: [debuff("Enlouquecido (-3 Intelecto, -4 defesa)", { intelecto: -3, defesa: -4 })] }),
+    M("festa", "Bacanal", "até 4 aliados curam 1d8 e ganham +2 Força por 3 rodadas", { allies: 4, heal: "1d8", ally: [B("Em festa (+2 Força)", { forca: 2 }, { min: 10 })] })],
+  vinho_dionisio: [{ consume: true },
+    M("beber", "Beber", "+3 Força e Carisma, -2 Intelecto por 4 rodadas", { self: [B("Coragem divina (+3 Força/Carisma, -2 Intelecto)", { forca: 3, carisma: 3, intelecto: -2 }, { min: 15 })] }),
+    M("libacao", "Libação", "derrame aos deuses: até 4 aliados ganham barreira de 12", { allies: 4, ally: [E("Bênção da libação (barreira 12)", { absorb: 12, min: 30 })] })],
+  corda_seda: [{ free: true, charges: 4, chargesMax: 4 },
+    M("laco", "Laçar", "1 alvo com -3 Agilidade e -2 no ataque por 2 rodadas", { attr: "agilidade", foes: 1, foe: [debuff("Amarrado (-3 Agilidade, -2 ataque)", { agilidade: -3, ataque: -2 }, { min: 3 })] }),
+    M("resgate", "Resgate", "puxe 1 aliado do perigo: anula o próximo golpe contra ele (até 10 de dano)", { allies: 1, ally: [E("Puxado pela corda (barreira 10, 1 golpe)", { absorb: 10, hits: 1, min: 30 })] })],
+};
+for (const [key, [base, a, b]] of Object.entries(REWORK)) {
+  const c = PERCY_CATALOG.find((x) => x.key === key);
+  c.mg = withModes(base, a, b);
+  c.desc = `${c.desc.split(/ As cargas| Consome| Serve para| Quem consulta/)[0]} Dois modos de uso: ${a.l} ou ${b.l}.`;
+}
+
+// ───────────── relíquias novas ─────────────
+const relicNew = (key, tier, price, name, desc, base, a, b, group = "magico") =>
+  ({ key, group, tier, price, name, category: "magico", desc, mg: withModes(base, a, b) });
+PERCY_CATALOG.push(
+  relicNew("moeda_jano", 2, 55, "Moeda de Jano", "Duas faces: uma olha o que passou, outra o que vem.", { charges: 3, chargesMax: 3 },
+    M("passado", "Face do Passado", "1 aliado perde os efeitos ruins e cura 2d8", { allies: 1, heal: "2d8", cleanse: "tudo" }),
+    M("futuro", "Face do Futuro", "1 aliado ganha vantagem no ataque e na defesa nas próximas 2 ações", { allies: 1, ally: [E("Viu o futuro (vantagem no ataque e defesa)", { adv: ["ataque", "defesa"], acts: 2, min: 30 })] })),
+  relicNew("frasco_lete", 2, 30, "Frasco do Rio Lete", "Água do esquecimento. Uma gota basta.", { consume: true },
+    M("alivio", "Esquecer a dor", "até 2 aliados: solta medo, ilusão e hipnose e cura 2d6", { allies: 2, heal: "2d6", cleanse: "mente" }),
+    M("apagar", "Apagar a memória", "1 alvo esquece a luta: perde a próxima ação e fica com -4 defesa", { attr: "agilidade", foes: 1, foe: [stun("Sem memória (perde a próxima ação)"), debuff("Confuso (-4 defesa)", { defesa: -4 })] }), "consumivel"),
+  relicNew("dentes_drakon", 2, 34, "Dentes de Drakon", "Plante no chão e guerreiros de osso brotam, por um instante.", { consume: true },
+    M("ataque", "Semear guerra", "esqueletos causam 3d10 em até 2 alvos", { attr: "intelecto", dmg: "3d10", foes: 2 }),
+    M("muralha", "Semear escudo", "esqueletos protegem até 3 aliados: -4 por golpe em 3 golpes", { allies: 3, ally: [E("Guarda de ossos (-4 por golpe, 3 golpes)", { dr: 4, hits: 3, min: 30 })] }), "consumivel"),
+  relicNew("roma_persefone", 2, 28, "Pacto de Tânatos", "Um contrato em pergaminho negro. A morte espera, mas não esquece.", { consume: true },
+    M("pleno", "Pacto pleno", "1 semideus cura 8d8, mas Tânatos cobra 15 de dano no fim", { allies: 1, heal: "8d8", stopBleed: true, ally: [E("Dívida com Tânatos (cobra 15 no fim)", { min: 5, bad: 1, end: { dmg: 15 } })] }),
+    M("breve", "Pacto breve", "1 semideus cura 2d8, sem cobrança", { allies: 1, heal: "2d8" }), "consumivel"),
+  relicNew("asas_icaro", 2, 60, "Asas de Ícaro", "Cera e penas. Você sabe como a história termina.", { charges: 3, chargesMax: 3 },
+    M("baixo", "Voo prudente", "+3 Agilidade e +3 defesa por 3 rodadas", { self: [B("Voo baixo (+3 Agilidade, +3 defesa)", { agilidade: 3, defesa: 3 }, { min: 10 })] }),
+    M("sol", "Perto do sol", "+6 Agilidade, +5 ataque e +2d8 corpo a corpo, mas a queda cobra 20 de dano no fim", { self: [B("Perto do sol (+6 Agilidade, +5 ataque, +2d8)", { agilidade: 6, ataque: 5 }, { min: 10, dmgBonus: { melee: "2d8" } }), E("Queda de Ícaro (20 de dano no fim)", { min: 10, bad: 1, end: { dmg: 20 } })] })),
+  relicNew("espelho_narciso", 2, 52, "Espelho de Narciso", "Quem olha, não quer mais desviar.", { charges: 3, chargesMax: 3 },
+    M("encarar", "Fascinar", "1 alvo se perde no reflexo: perde a próxima ação", { attr: "carisma", foes: 1, foe: [stun("Fascinado pelo reflexo (perde a próxima ação)")] }),
+    M("refletir", "Devolver olhar", "reduz 8 de cada um dos próximos 2 golpes em você", { self: [E("Reflexo guardião (-8 por golpe, 2 golpes)", { dr: 8, hits: 2, min: 30 })] })),
+  relicNew("ampulheta_cronos", 3, 210, "Ampulheta de Cronos", "Areia negra do titã. Mexer no tempo tem preço. Recupera as cargas 5 h após o primeiro uso.", { charges: 2, chargesMax: 2, recharge: 300 },
+    M("parar", "Parar o tempo", "até 3 alvos perdem a próxima ação; o tempo cobra 10 de dano de você", { attr: "intelecto", foes: 3, foe: [stun("Congelado no tempo (perde a próxima ação)")], self: [E("Areia cobrando (10 de dano no fim)", { min: 2, bad: 1, end: { dmg: 10 } })] }),
+    M("voltar", "Voltar a areia", "até 3 semideuses curam 5d8, estancam sangramento e perdem efeitos ruins", { allies: 3, heal: "5d8", stopBleed: true, cleanse: "tudo" })),
+  { key: "presa_quimera", group: "corpo", tier: 3, price: 150, name: "Presa da Quimera", category: "arma",
+    atk: { attr: "agilidade", dmg: "4d8", range: "melee", bleed: 20, fx: { l: "Veneno da Quimera", min: 3, burn: { d: 2, g: 1, every: 45, poison: true } }, crit: { l: "Hálito de fera (-4 defesa)", m: { defesa: -4 }, min: 5 } },
+    passive: "Acerto envenena (dano crescente); 20 natural reduz -4 a defesa", desc: "Adaga feita da presa da cauda-serpente da Quimera. O veneno continua trabalhando depois do golpe." },
+);
+
+// ───────────── arsenal novo (def.m = bônus/penalidade enquanto equipado) ─────────────
+const W = (key, group, tier, price, name, atk, desc, passive) => ({ key, group, tier, price, name, category: "arma", atk, desc, ...(passive ? { passive } : {}) });
+const D = (key, group, tier, price, name, absorb, hp, m, desc) => ({ key, group, tier, price, name, category: group, def: { absorb, hp, m }, desc: `${desc} Absorve ${absorb} por golpe (durabilidade ${hp}).` });
+const melee = (attr, dmg, bleed, o = {}) => ({ attr, dmg, range: "melee", bleed, ...o });
+const ranged = (attr, dmg, bleed, ammo, o = {}) => ({ attr, dmg, range: "ranged", bleed, ammo, ammoMax: ammo, ...o });
+PERCY_CATALOG.push(
+  W("porrete_oliveira", "corpo", 1, 6, "Porrete de Oliveira", melee("forca", "1d10", 0, { crit: { l: "Atordoado (perde a próxima ação)", acts: 1, blockAction: true } }), "Galho sagrado e pesado.", "20 natural atordoa o alvo"),
+  W("sarissa", "corpo", 1, 11, "Sarissa Macedônica", melee("forca", "2d6", 5, { selfFx: { l: "Guarda longa (+2 defesa)", m: { defesa: 2 }, min: 5 } }), "Lança longuíssima que mantém o inimigo longe.", "Atacar dá +2 de defesa"),
+  W("marreta_forjas", "corpo", 2, 34, "Marreta das Forjas", melee("forca", "3d10", 0, { fx: { l: "Armadura amassada (-3 defesa)", m: { defesa: -3 }, min: 5 } }), "Feita para bigornas, ótima para costelas.", "Acerto reduz a defesa do alvo"),
+  W("foice_ceifeira", "corpo", 2, 26, "Foice da Ceifa", melee("agilidade", "2d10", 45), "Lâmina curva das colheitas de Deméter. Sangra muito."),
+  W("chakram", "distancia", 2, 28, "Chakram de Bronze (5)", ranged("agilidade", "2d10", 30, 5), "Discos afiados de arremesso. Cada ataque gasta 1."),
+  W("arco_minotauro", "distancia", 2, 32, "Arco de Chifre do Minotauro (5 flechas)", ranged("forca", "3d10", 20, 5, { fx: { l: "Abalado (-2 ataque)", m: { ataque: -2 }, min: 5 } }), "Tão duro que só a Força consegue armar.", "Usa Força; acerto reduz o ataque do alvo"),
+  W("harpe_perseu", "corpo", 3, 140, "Harpe de Perseu", melee("agilidade", "4d8", 35, { crit: { l: "Golpe do herói (perde a próxima ação)", acts: 1, blockAction: true } }), "A espada em gancho que decapitou a Medusa.", "20 natural faz o alvo perder a ação"),
+  W("corrente_tartaro", "corpo", 3, 155, "Corrente do Tártaro", melee("forca", "5d8", 15, { fx: { l: "Acorrentado (-4 Agilidade)", m: { agilidade: -4 }, min: 5 } }), "Elos que já seguraram titãs.", "Acerto acorrenta o alvo (-4 Agilidade)"),
+  D("linotorax", "armadura", 1, 12, "Linotórax", 3, 26, { agilidade: 1 }, "Linho prensado, leve e flexível."),
+  D("manto_sombras", "armadura", 2, 38, "Manto das Sombras", 3, 24, { agilidade: 3 }, "Quase não se vê quem o veste."),
+  D("vestes_oraculo", "armadura", 2, 36, "Vestes do Oráculo", 2, 22, { intelecto: 3 }, "Os bordados sussurram o próximo golpe."),
+  D("cota_ciclopes", "armadura", 2, 55, "Cota dos Ciclopes", 10, 65, { agilidade: -3 }, "Malha grossa das forjas submarinas."),
+  D("armadura_estigia", "armadura", 3, 180, "Armadura de Ferro Estígio", 12, 85, { forca: 2, agilidade: -1 }, "Negra, fria e quase indestrutível."),
+  D("broquel", "escudo", 1, 7, "Broquel de Duelo", 3, 18, { agilidade: 1 }, "Pequeno e rápido."),
+  D("casco_tartaruga", "escudo", 1, 12, "Escudo de Casco de Tartaruga", 5, 42, { agilidade: -1 }, "Pesado, mas aguenta muito."),
+  D("pelta_amazonas", "escudo", 2, 34, "Pelta das Amazonas", 5, 32, { forca: 2 }, "Meia-lua usada para golpear com a borda."),
+  D("escudo_torre", "escudo", 2, 48, "Escudo Torre de Ájax", 10, 70, { agilidade: -3 }, "Uma muralha de sete couros."),
+  D("escudo_aquiles", "escudo", 3, 185, "Escudo de Aquiles", 11, 95, { carisma: 3, forca: 1 }, "Forjado com o céu e a terra inteiros gravados."),
+);
+
 PERCY_CATALOG.push(...SPECIAL_ITEMS);
 
 // reajuste geral dos preços em dracmas: comum +25%, raro +30%, lendário +35%, especial +25%
@@ -368,7 +459,7 @@ export function buildPercyItem(key, quantity = 1){
   if (c.fix) it.fix = { ...c.fix };
   if (c.uses) it.uses = c.uses;
   if (c.atk) it.atk = { ...c.atk };
-  if (c.def) it.def = { absorb: c.def.absorb, hp: c.def.hp, hpMax: c.def.hp, equipped: false, broken: false };
+  if (c.def) it.def = { absorb: c.def.absorb, hp: c.def.hp, hpMax: c.def.hp, equipped: false, broken: false, ...(c.def.m ? { m: { ...c.def.m } } : {}) };
   if (c.mg) it.mg = clone(c.mg);
   if (c.healPct) it.healPct = c.healPct;
   if (c.cure) it.cure = { ...c.cure };
@@ -413,6 +504,7 @@ export function itemEffects(it){
     if (it.atk.ammo != null) out.push(`${it.atk.ammo} munições: cada ataque gasta 1 e o narrador repõe`);
   }
   if (it.def) out.push(`Equipado: reduz ${it.def.absorb} de dano por golpe (durabilidade ${it.def.hp})`);
+  if (it.def?.m) out.push(`Equipado: ${Object.entries(it.def.m).map(([k, n]) => `${n > 0 ? "+" : ""}${n} ${({ ...attr, vigor: "Vigor" })[k] || k}`).join(", ")}`);
   if (it.fix) out.push(it.desc || PERCY_BY_KEY[it.key]?.desc);
   if (it.healPct) out.push(`Cura ${it.healPct}% de dano e estanca sangramento (1 uso)`, "Pode ser usada em você ou num aliado");
   if (it.mg) {
@@ -434,7 +526,7 @@ export function itemEffects(it){
 
 // ───────────── itens narrativos que ganharam função ─────────────
 // Fichas com cópias antigas desses itens recebem a função nova (ou a versão atualizada), mantendo quantidade, id e cargas restantes.
-const NARRATIVE_KEYS = ["corda_seda", "colar_contas", "ferramentas_hefesto", "pergaminho_mapa", "velo_ouro", "multivitaminas_hermes", "perola_protecao", "varinha_circe", "fio_ariadne", "lanterna_hefesto", "bone_invisibilidade", "caduceu", "cinto_hipolita", "elmo_trevas"];
+const NARRATIVE_KEYS = ["roma_persefone", "flauta_pa", "colar_harmonia", "tirso_dionisio", "vinho_dionisio", "corda_seda", "colar_contas", "ferramentas_hefesto", "pergaminho_mapa", "velo_ouro", "multivitaminas_hermes", "perola_protecao", "varinha_circe", "fio_ariadne", "lanterna_hefesto", "bone_invisibilidade", "caduceu", "cinto_hipolita", "elmo_trevas"];
 // mudanças fora do "mg": cura com efeito extra, tipo de dano, espaço e energia
 const PATCH_KEYS = ["espada_caneta", "escudo_pulso", "lanca_eletrica", "arco_apolo", "colar_contas", "atadura", "unguento_ninfas", "kit_socorros", "ambrosia", "nectar", "elixir_asclepio", "lagrima_fenix", "lamina_estigia", "pele_leao", "egide", "coroa_olimpo"];
 function patchItem(it){
@@ -489,6 +581,7 @@ export function migrateNarrativeItems(items){
       }
     }
     const next = { ...it, mg: fresh };
+    if (it.key === "roma_persefone") next.name = c.name;
     if (fresh.charges === 0 && !next.broken) next.broken = true;
     if (fresh.charges > 0 && next.broken && !isWorn(next)) delete next.broken;
     if (it.description !== c.desc) next.description = c.desc;

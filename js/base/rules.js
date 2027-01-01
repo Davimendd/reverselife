@@ -70,7 +70,9 @@ export function attrValue(character, key){
 
 // Modificadores temporários de ficha também afetam os cálculos derivados do atributo.
 export function activeAttrEffectBonus(character, key, now = Date.now()){
-  return ((character && character.fx) || []).reduce((sum, fx) => {
+  // armaduras e escudos equipados (e inteiros) também somam ou tiram atributo
+  const gear = ((character && character.items) || []).reduce((sum, it) => sum + (it.def?.equipped && !it.def.broken ? Number(it.def.m?.[key]) || 0 : 0), 0);
+  return gear + ((character && character.fx) || []).reduce((sum, fx) => {
     if (!fx || (fx.until && fx.until <= now) || (fx.limit && fx.limit <= now)) return sum;
     const n = Number(fx.m && fx.m[key]);
     return sum + (Number.isFinite(n) ? n : 0);

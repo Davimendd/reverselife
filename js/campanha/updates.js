@@ -14,6 +14,16 @@ import { isPercy, isHunger } from "../percy/percy.js";
 
 export const UPDATES = [
   {
+    id: "arsenal-rodizio", sistemas: ["percy"], tag: "Empório",
+    titulo: "Arsenal novo e prateleiras mais variadas",
+    texto: ["8 armas, 5 armaduras e 5 escudos novos. As defesas novas mudam atributos enquanto equipadas.", "O Empório agora faz rodízio: um item só repete depois que todos os da mesma raridade passaram por lá.", "A romã virou o Pacto de Tânatos."],
+  },
+  {
+    id: "itens-dois-modos", sistemas: ["percy"], tag: "Itens",
+    titulo: "Itens com dois modos e 8 relíquias novas",
+    texto: ["Mapa do Acampamento, Lanterna de Hefesto, Flauta de Pã, Colar de Harmonia, Tirso, Cálice de Vinho e Corda de Seda agora têm dois modos: escolha no botão, na hora de usar. Quem já tinha o item recebe a novidade.", "Novos no Empório de Hermes e nos drops: Moeda de Jano, Frasco do Rio Lete, Dentes de Drakon, Romã de Perséfone, Asas de Ícaro, Espelho de Narciso, Ampulheta de Cronos e Presa da Quimera."],
+  },
+  {
     id: "icones-emporio-celular", sistemas: ["percy"], tag: "Empório",
     titulo: "Ícones ajustados no celular",
     texto: ["Corrigido: os ícones dos itens não passam mais da moldura no Empório de Hermes."],
