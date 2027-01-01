@@ -1625,6 +1625,12 @@ function drawHermesStock(){
     const change=Math.random()<.10 ? -(30+Math.floor(Math.random()*16)) : Math.floor(Math.random()*41)-15, price=Math.max(1,Math.round(base.price*(100+change)/100));
     items.push({key:base.key,price,basePrice:base.price,discount:price<base.price,markup:price>base.price,sold:false});
   }
+  // toda leva traz pelo menos um item de reparo (ou o próprio Kit de Hefesto)
+  const repairs = pool.filter(x => x.fix || x.mg?.repair);
+  if (!items.some(o => repairs.some(x => x.key === o.key))) {
+    const base = repairs[Math.floor(Math.random()*repairs.length)];
+    items.push({key:base.key,price:base.price,basePrice:base.price,discount:false,markup:false,sold:false});
+  }
   return { items };
 }
 function offerBadge(offer){

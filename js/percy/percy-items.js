@@ -224,11 +224,11 @@ export const PERCY_CATALOG = [
     mg: { text: "grito do acampamento: até 4 aliados ganham +2 Carisma e +2 na defesa por 2 rodadas", free: true, allies: 4,
       ally: [B("Orgulho do Acampamento (+2 Carisma, +2 defesa)", { carisma: 2, defesa: 2 }, { min: 5 })] },
     desc: "Uma conta por verão sobrevivido. Prova que você é do acampamento e lembra a quem olha de quem você é." },
-  { key: "ferramentas_hefesto", group: "equipamento", tier: 1, price: 15, name: "Kit de Ferramentas de Hefesto", category: "equipamento",
-    mg: { text: "engenhoca: +3 Intelecto por 3 rodadas", free: true, charges: 5, chargesMax: 5,
-      repair: { dice: "1d6", flat: 2, perInt: 2, min: 3 },
+  { key: "ferramentas_hefesto", group: "equipamento", tier: 1, price: 25, name: "Kit de Ferramentas de Hefesto", category: "equipamento",
+    mg: { text: "engenhoca: +3 Intelecto por 3 rodadas", free: true, charges: 8, chargesMax: 8,
+      repair: { dice: "1d6", flat: 4, perInt: 2, min: 3 },
       self: [B("Engenhoca improvisada (+3 Intelecto)", { intelecto: 3 }, { min: 10 })] },
-    desc: "Chaves, solda e engrenagens: 5 usos, depois o kit se esgota. Cada uso pode virar uma engenhoca (+3 Intelecto) ou conserto de uma armadura ou escudo (1d6 + 2 + 2×Intelecto de durabilidade), em você ou num aliado." },
+    desc: "Chaves, solda e engrenagens: 8 usos, depois o kit se esgota. Cada uso pode virar uma engenhoca (+3 Intelecto) ou conserto de arma, objeto mágico, armadura ou escudo (1d6 + 4 + 2×Intelecto de durabilidade), em você ou num aliado. Peça quebrada gasta 2 usos. 6 no dado é obra-prima: conserto total (filhos de Hefesto: 5 ou 6)." },
   { key: "pergaminho_mapa", group: "equipamento", tier: 1, price: 5, name: "Mapa do Acampamento Meio-Sangue", category: "equipamento",
     mg: { text: "rota conhecida: até 4 semideuses ganham +2 Agilidade e +2 na defesa por 3 rodadas", free: true, allies: 4,
       ally: [B("Rota conhecida (+2 Agilidade, +2 defesa)", { agilidade: 2, defesa: 2 }, { min: 10 })] },
@@ -295,6 +295,52 @@ export const PERCY_BY_KEY = Object.fromEntries(PERCY_CATALOG.map((c) => [c.key, 
 const iid = () => `i_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
+// ───────────── itens de reparo (todos mais fracos que o Kit de Hefesto) ─────────────
+const R = (key, tier, price, name, fix, desc, uses) => ({ key, group: "equipamento", category: "equipamento", tier, price, name, fix, desc, ...(uses ? { uses } : {}) });
+PERCY_CATALOG.push(
+  R("pedra_amolar", 1, 6, "Pedra de Amolar Espartana", { on: "atk", amount: 6 }, "Devolve 6 de durabilidade a uma arma que ainda não quebrou. Uso único."),
+  R("rebites_couro", 1, 7, "Rebites e Tiras de Couro", { on: "def", amount: 10 }, "Devolve 10 de durabilidade a uma armadura ou escudo que ainda não quebrou. Uso único."),
+  R("graxa_forja", 1, 9, "Graxa do Chalé Nove", { on: "wear", temper: 4 }, "Os próximos 4 usos de uma arma ou objeto mágico não gastam durabilidade. Não conserta nem acumula. Uso único."),
+  R("solda_celestial", 2, 18, "Solda de Bronze Celestial", { on: "any", amount: 9, broken: true }, "Devolve 9 de durabilidade a qualquer peça, até quebrada. Uso único."),
+  R("martelo_bolso", 2, 24, "Martelo de Ciclope de Bolso", { on: "any", amount: 7 }, "Devolve 7 de durabilidade a qualquer peça que ainda não quebrou. 3 usos.", 3),
+);
+for (const c of PERCY_CATALOG) PERCY_BY_KEY[c.key] = c;
+export const fixTargets = (items, fix) => (items || []).filter((it) => {
+  if (!fix.broken && isBrokenPiece(it)) return false;
+  if (fix.on === "wear") return wears(it) && (it.wear || 0) >= 0;
+  if (fix.on === "atk") return !!it.atk && repairable(it);
+  if (fix.on === "def") return !!it.def && repairable(it);
+  return repairable(it);
+});
+export function spendFixItem(items, id){
+  return (items || []).flatMap((i) => {
+    if (i.id !== id) return [i];
+    const left = (i.uses ?? 1) - 1;
+    if (left > 0 && (i.quantity || 1) === 1) return [{ ...i, uses: left }];
+    return i.quantity > 1 ? [{ ...i, quantity: i.quantity - 1 }] : [];
+  });
+}
+export function applyFix(items, itemId, fix){
+  const target = fixTargets(items, fix).find((i) => i.id === itemId);
+  if (!target) return { error: "essa peça não pode receber este item" };
+  if (fix.temper) return { items: items.map((i) => i.id === itemId ? { ...i, wear: -fix.temper, tempered: i.wear || 0 } : i), name: target.name };
+  return applyRepair(items, itemId, fix.amount);
+}
+
+// ───────────── desgaste das armas e objetos mágicos permanentes ─────────────
+// "wear" = desgaste acumulado (ausente = novo; negativo = têmpera, usos que não gastam)
+export const DUR_BY_TIER = { 1: 15, 2: 25, 3: 40 };
+export const wears = (it) => !!(it && !it.def && (it.atk || (it.mg && !it.mg.consume && !it.mg.repair && (it.mg.recharge || it.mg.charges == null))));
+export const durMax = (it) => DUR_BY_TIER[it.tier || PERCY_BY_KEY[it.key]?.tier || 2] || 25;
+export const durLeft = (it) => Math.max(0, durMax(it) - Math.max(0, (it.wear < 0 ? it.tempered : it.wear) || 0));
+export const isWorn = (it) => wears(it) && durLeft(it) <= 0;
+export const addWear = (it, natural1 = false) => {
+  if (!wears(it)) return it;
+  // engraxado: gasta a têmpera e, quando ela acaba, volta ao desgaste que tinha antes
+  if ((it.wear || 0) < 0) { const w = it.wear + 1; return { ...it, wear: w < 0 ? w : (it.tempered || 0), ...(w < 0 ? {} : { tempered: 0 }) }; }
+  return { ...it, wear: Math.min(durMax(it), (it.wear || 0) + (natural1 ? 3 : 1)) };
+};
+
 // Hermes compra por metade do preço original do catálogo (itens sem preço, como itens de missão ou personalizados, não são comprados)
 export function sellValue(it){
   const c = PERCY_BY_KEY[it && it.key];
@@ -303,6 +349,8 @@ export function sellValue(it){
   let left = 1;
   if (it.mg && it.mg.charges != null) left *= it.mg.charges / (it.mg.chargesMax || c.mg?.chargesMax || 1);
   if (it.def && it.def.hpMax) left *= it.def.hp / it.def.hpMax;
+  if (wears(it)) left *= durLeft(it) / durMax(it);
+  if (c.uses) left *= (it.uses ?? c.uses) / c.uses;
   return left > 0 ? Math.max(1, Math.floor((c.price / 2) * Math.min(1, left))) : 0;
 }
 
@@ -317,6 +365,8 @@ export function buildPercyItem(key, quantity = 1){
   if (!c) return null;
   const it = { id: iid(), key: c.key, name: c.name, description: c.desc, category: c.category, quantity };
   if (c.upgrade) it.upgrade = { ...c.upgrade };
+  if (c.fix) it.fix = { ...c.fix };
+  if (c.uses) it.uses = c.uses;
   if (c.atk) it.atk = { ...c.atk };
   if (c.def) it.def = { absorb: c.def.absorb, hp: c.def.hp, hpMax: c.def.hp, equipped: false, broken: false };
   if (c.mg) it.mg = clone(c.mg);
@@ -331,7 +381,7 @@ export function buildPercyItem(key, quantity = 1){
 }
 
 // só empilha itens iguais e "intactos" (sem arma, defesa nem cargas que variam)
-const stackable = (it) => !it.atk && !it.def && !(it.mg && it.mg.charges != null);
+const stackable = (it) => !it.atk && !it.def && !(it.mg && it.mg.charges != null) && !it.wear && !it.uses;
 export function addPercyItem(items, newItem){
   const list = [...(items || [])];
   const i = newItem.key && stackable(newItem) ? list.findIndex((x) => x.key === newItem.key && stackable(x)) : -1;
@@ -363,6 +413,7 @@ export function itemEffects(it){
     if (it.atk.ammo != null) out.push(`${it.atk.ammo} munições: cada ataque gasta 1 e o narrador repõe`);
   }
   if (it.def) out.push(`Equipado: reduz ${it.def.absorb} de dano por golpe (durabilidade ${it.def.hp})`);
+  if (it.fix) out.push(it.desc || PERCY_BY_KEY[it.key]?.desc);
   if (it.healPct) out.push(`Cura ${it.healPct}% de dano e estanca sangramento (1 uso)`, "Pode ser usada em você ou num aliado");
   if (it.mg) {
     out.push(it.mg.text.charAt(0).toUpperCase() + it.mg.text.slice(1));
@@ -377,7 +428,7 @@ export function itemEffects(it){
   if (it.capBonus) out.push(`Vestida: +${it.capBonus} de capacidade de carga e não ocupa espaço`);
   if (it.energyMax && !it.passive) out.push(`+${it.energyMax} de Energia Divina máxima enquanto estiver no inventário`);
   if (it.passive) out.push(it.passive);
-  if (it.mg && it.mg.repair) out.push("Conserta armadura ou escudo: 1d6 + 2 + 2×Intelecto de durabilidade (gasta 1 uso)");
+  if (it.mg && it.mg.repair) out.push("Conserta armas, objetos mágicos, armaduras e escudos: 1d6 + 4 + 2×Intelecto (1 uso; 2 se estiver quebrado)");
   return out.length ? out : ["Sem bônus na ficha: uso narrativo, o narrador decide o efeito"];
 }
 
@@ -439,7 +490,7 @@ export function migrateNarrativeItems(items){
     }
     const next = { ...it, mg: fresh };
     if (fresh.charges === 0 && !next.broken) next.broken = true;
-    if (fresh.charges > 0 && next.broken) delete next.broken;
+    if (fresh.charges > 0 && next.broken && !isWorn(next)) delete next.broken;
     if (it.description !== c.desc) next.description = c.desc;
     if (sameJson(next, it)) return it;
     changed = true;
@@ -460,16 +511,18 @@ export const KIT_KEY = "ferramentas_hefesto";
 export const kitUsable = (it) => !!(it && it.key === KIT_KEY && !it.broken && it.mg && (it.mg.charges == null || it.mg.charges > 0));
 export const findKit = (items) => (items || []).find(kitUsable) || null;
 // peças que o kit pode consertar: armadura ou escudo com durabilidade faltando (ou quebrado)
-export const repairable = (it) => !!(it && it.def && (it.def.broken || (it.def.hp || 0) < (it.def.hpMax || 0)));
+export const repairable = (it) => !!(it && ((it.def && (it.def.broken || (it.def.hp || 0) < (it.def.hpMax || 0))) || (wears(it) && durLeft(it) < durMax(it))));
+export const isBrokenPiece = (it) => !!(it && (it.def?.broken || isWorn(it)));
+export const repairCost = (it) => isBrokenPiece(it) ? 2 : 1;
 
 // rola o conserto: 1d6 + 2 + 2×Intelecto (mínimo 3). Devolve o detalhe para o painel de resultado.
-export function kitRepairRoll(intelecto = 0, rng = Math.random, kit = null){
-  const cfg = (kit && kit.mg && kit.mg.repair) || { flat: 2, perInt: 2, min: 3 };
+export function kitRepairRoll(intelecto = 0, rng = Math.random, kit = null, forge = false){
+  const cfg = (kit && kit.mg && kit.mg.repair) || { flat: 4, perInt: 2, min: 3 };
   const die = 1 + Math.floor(rng() * 6);
   const int = Math.max(0, Number(intelecto) || 0);
   const raw = die + (cfg.flat ?? 2) + (cfg.perInt ?? 2) * int;
   const restored = Math.max(cfg.min ?? 3, raw);
-  return { die, flat: cfg.flat ?? 2, intelecto: int, perInt: cfg.perInt ?? 2, restored, raw, minApplied: restored !== raw };
+  return { die, flat: cfg.flat ?? 2, intelecto: int, perInt: cfg.perInt ?? 2, restored, raw, minApplied: restored !== raw, masterwork: die >= (forge ? 5 : 6) };
 }
 
 // gasta 1 uso do kit (e marca como esgotado quando zera, como os demais objetos com cargas)
@@ -492,9 +545,16 @@ export function refundKitCharge(items, kitId){
   });
 }
 // aplica os pontos de durabilidade numa peça
-export function applyRepair(items, itemId, restored){
-  const target = (items || []).find((i) => i.id === itemId && i.def);
+export function applyRepair(items, itemId, restored, masterwork = false){
+  const target = (items || []).find((i) => i.id === itemId);
   if (!target || !repairable(target)) return { error: "nada para consertar" };
+  if (masterwork) restored = 9999;
+  if (!target.def) {
+    const max = durMax(target), before = durLeft(target), hp = Math.min(max, before + restored);
+    // obra-prima tempera a peça: os 3 próximos usos não gastam
+    const next = items.map((i) => i.id === itemId ? { ...i, wear: masterwork ? -3 : max - hp, tempered: 0 } : i);
+    return { items: next, name: target.name, before, hp, hpMax: max, gained: hp - before, wasBroken: before <= 0 };
+  }
   const before = target.def.hp || 0, hpMax = target.def.hpMax || before;
   const hp = Math.min(hpMax, before + restored);
   const next = items.map((i) => i.id === itemId ? { ...i, def: { ...i.def, hp, broken: false } } : i);

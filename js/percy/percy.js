@@ -16,7 +16,7 @@ import { atenaRoost } from "./atena.js";
 import { SUMMON_TEMPLATES } from "../campanha/bestiary-data.js";
 import * as EN from "./percy-engine.js";
 import { openUpgrade, boostAct, canBoost, applyUpgrade as EU, levelBadge, openPerkChoice } from "./upgrades.js";
-import { migrateNarrativeItems, kitRepair, KIT_KEY, kitUsable, findKit, repairable, kitRepairRoll, spendKitCharge, refundKitCharge, applyRepair, isAntidote, ANTIDOTE_NAMES } from "./percy-items.js";
+import { migrateNarrativeItems, kitRepair, KIT_KEY, kitUsable, findKit, repairable, kitRepairRoll, spendKitCharge, refundKitCharge, applyRepair, wears, durMax, durLeft, isWorn, addWear, isBrokenPiece, repairCost, fixTargets, spendFixItem, applyFix, isAntidote, ANTIDOTE_NAMES } from "./percy-items.js";
 import { resultCardHtml, repairCardHtml, fxChip } from "../ui/result-card.js";
 import { icon } from "../ui/icons.js";
 import { giftIcon } from "../ui/gift-icons.js";
@@ -614,6 +614,11 @@ function itemTags(item, character){
     if (a.ammo != null) chip(a.ammo <= 0 ? "bad" : "", `🏹 ${a.ammo}/${a.ammoMax ?? a.ammo}`, "munição");
     if (a.coated) chip("poison", "🖤 envenenada: +1 dado", "o próximo ataque causa +1 dado de dano");
   }
+  if (isPercy(ctx.campaign()) && wears(item)) {
+    const left = durLeft(item), max = durMax(item);
+    if (!left) chip("bad", "💥 quebrado: precisa de conserto");
+    else chip(left <= max * 0.25 ? "bad" : "", `🔧 ${left}/${max}${item.wear < 0 ? ` · ✨ têmpera ${-item.wear}` : ""}`, "durabilidade");
+  }
   if (item.def) {
     if (item.def.broken) chip("bad", "💥 quebrado");
     else {
@@ -633,7 +638,7 @@ function itemTags(item, character){
     }
     if (item.broken || (item.mg.charges != null && item.mg.charges <= 0)) chip("bad", item.mg.recharge ? "⏳ recarregando" : item.mg.repair ? "🪫 esgotado" : "💥 quebrado", item.mg.recharge ? "volta 5 h após o primeiro uso" : "os usos acabaram");
     else if (item.mg.charges != null) chip("", `🔋 ${item.mg.charges}/${item.mg.chargesMax ?? item.mg.charges} usos`, "usos restantes");
-    if (item.mg.repair && !(item.broken || (item.mg.charges != null && item.mg.charges <= 0))) chip("good", "🔧 conserta armadura e escudo", "1d6 + 2 + 2×Intelecto de durabilidade");
+    if (item.mg.repair && !(item.broken || (item.mg.charges != null && item.mg.charges <= 0))) chip("good", "🔧 conserta armas, magia e defesas", "1d6 + 4 + 2×Intelecto de durabilidade");
     else if (item.mg.consume) chip("mute", "uso único", "consome 1 unidade ao usar");
   }
   if (item.category === "cura" && item.healPct) chip("good", `💉 cura ${item.healPct}%`, "reduz este % de dano ao usar");
@@ -646,15 +651,19 @@ export function itemActions(item, character){
   const out = [];
   if (item.category === "cura" && isPercy(ctx.campaign()) && item.quantity > 0) out.push(`<button class="btn-mini pz-use" data-pitem-use="${item.id}">💉 usar</button>`);
   if (item.atk) out.push(item.atk.ammo != null && item.atk.ammo <= 0 ? `<button class="btn-mini pz-use" disabled title="sem munição">⚔ sem munição</button>` : `<button class="btn-mini pz-use" data-pitem-use="${item.id}">⚔ atacar</button>`);
+  if (item.fix) {
+    if (item.uses) out.push(`<span class="item-tag">🔧 ${item.uses} usos</span>`);
+    out.push(`<button class="btn-mini pz-use" data-fix-item="${item.id}">🔧 usar em…</button>`);
+  }
   if (item.mg && item.mg.repair) {
     const out0 = item.broken || (item.mg.charges != null && item.mg.charges <= 0);
     out.push(out0 ? `<button class="btn-mini pz-use" disabled title="o kit se esgotou">🔧 esgotado</button>`
-      : `<button class="btn-mini pz-use" data-kit-open="${item.id}" title="consertar uma armadura ou escudo (sua ou de um aliado)">🔧 consertar</button><button class="btn-mini" data-pitem-use="${item.id}" title="improvisar uma engenhoca: +3 Intelecto por 10 min (gasta 1 uso)">⚙ engenhoca</button>`);
+      : `<button class="btn-mini pz-use" data-kit-open="${item.id}" title="consertar uma peça (sua ou de um aliado)">🔧 consertar</button><button class="btn-mini" data-pitem-use="${item.id}" title="improvisar uma engenhoca: +3 Intelecto por 10 min (gasta 1 uso)">⚙ engenhoca</button>`);
   } else if (item.mg) out.push(item.broken || (item.mg.charges != null && item.mg.charges <= 0) ? `<button class="btn-mini pz-use" disabled title="sem cargas">${item.mg.recharge ? "⏳ recarregando" : "💥 quebrado"}</button>` : `<button class="btn-mini pz-use" data-pitem-use="${item.id}">✨ usar</button>`);
   if (item.atk && item.atk.ammo != null && ctx.isNarrator() && item.atk.ammo < (item.atk.ammoMax ?? item.atk.ammo)) out.push(`<button class="btn-mini" data-pitem-reload="${item.id}" title="repõe a munição desta arma">↻ repor munição</button>`);
   if (item.def && !item.def.broken) out.push(`<button class="btn-mini" data-pitem-equip="${item.id}" title="uma armadura e um escudo; equipar outra peça do mesmo tipo substitui a atual">${EN.isDefenseEquipped(item, character.items || []) ? "tirar" : "equipar"}</button>`);
-  if (item.def && ctx.isNarrator() && repairable(item)) out.push(`<button class="btn-mini" data-pitem-repair="${item.id}" title="narrador: restaura toda a durabilidade, sem gastar o kit">reparar tudo</button>`);
-  if (item.def && repairable(item) && (character.items || []).some(kitUsable))
+  if (ctx.isNarrator() && repairable(item)) out.push(`<button class="btn-mini" data-pitem-repair="${item.id}" title="narrador: restaura toda a durabilidade, sem gastar o kit">reparar tudo</button>`);
+  if (repairable(item) && (character.items || []).some(kitUsable))
     out.push(`<button class="btn-mini pz-use" data-pitem-fix="${item.id}" title="usa 1 uso do Kit de Ferramentas de Hefesto para restaurar durabilidade">🔧 consertar</button>`);
   return out.join("");
 }
@@ -756,12 +765,13 @@ export function bindCard(card, character){
     return { items: EN.setDefenseEquipped(items, b.dataset.pitemEquip, !EN.isDefenseEquipped(item, items)) };
   })));
   card.querySelectorAll("[data-pitem-repair]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
-    items: (d.items || []).map((i) => i.id === b.dataset.pitemRepair ? { ...i, def: { ...i.def, hp: i.def.hpMax, broken: false } } : i)
+    items: (d.items || []).map((i) => i.id === b.dataset.pitemRepair ? (i.def ? { ...i, def: { ...i.def, hp: i.def.hpMax, broken: false } } : { ...i, wear: 0 }) : i)
   }))));
   card.querySelectorAll("[data-pitem-fix]").forEach((b) => b.addEventListener("click", () => openKitRepair(fresh(character), b.dataset.pitemFix)));
   const lit = EN.liveFx(fresh(character), Date.now()).map((f) => String(f.l));
   card.classList.toggle("fx-brasa", lit.some((l) => /^(🔥|🛡️ Couraça|🌋|🥵)/u.test(l)));
   card.classList.toggle("fx-ferro", lit.some((l) => /^(🧲|⛓️|🕸️|🦉)/u.test(l)));
+  card.querySelectorAll("[data-fix-item]").forEach((b) => b.addEventListener("click", () => openFixItem(fresh(character), b.dataset.fixItem)));
   card.querySelectorAll("[data-kit-open]").forEach((b) => b.addEventListener("click", () => openKitRepair(fresh(character), null)));
   card.querySelectorAll("[data-pitem-reload]").forEach((b) => b.addEventListener("click", () => mut((d) => ({
     items: (d.items || []).map((i) => i.id === b.dataset.pitemReload && i.atk ? { ...i, atk: { ...i.atk, ammo: i.atk.ammoMax ?? i.atk.ammo } } : i)
@@ -895,6 +905,7 @@ export async function openAction(character, kind, entryId, actId){
   if (!r) return;
   const { entry, act } = r;
   if (act.pull) { openMagnet(character, kind, entry, act); return; }
+  if (r.item && isPercy(ctx.campaign()) && isWorn(r.item)) { showAlert("Quebrou pelo desgaste. Conserte com o Kit de Ferramentas de Hefesto."); return; }
   if (r.item && r.item.broken) { showAlert("Este item quebrou e não pode mais ser usado."); return; }
   if (r.item && r.item.atk && r.item.atk.ammo != null && r.item.atk.ammo <= 0) { showAlert("Sem munição: peça ao narrador para repor."); return; }
   if (r.item && r.item.mg && r.item.mg.charges != null && r.item.mg.charges <= 0) { showAlert(r.item.mg.recharge ? "Sem cargas: o item recarrega 5 h após o primeiro uso." : "As cargas acabaram e o item quebrou."); return; }
@@ -1079,6 +1090,45 @@ function openMagnet(holder, kind, entry, act){
   });
 }
 
+// itens de reparo menores: escolhe a peça (sua ou de um aliado) e aplica
+function openFixItem(holder, fixId){
+  const h = fresh(holder);
+  const item = (h.items || []).find((i) => i.id === fixId && i.fix);
+  if (!item) return;
+  const list = ctx.characters().filter((c) => !c.isMonster && (c.damage || 0) < maxDamageOf(c))
+    .flatMap((c) => fixTargets(c.items, item.fix).map((it) => ({ c, it })));
+  const m = ensureModal();
+  m.innerHTML = `<div class="modal-card"><div class="terminal-bar"><span class="terminal-title">/bin/reparo</span><button class="modal-close" data-pz-close aria-label="Fechar">✕</button></div>
+    <div class="modal-body kit-modal"><h3 class="pz-modal-title">🔧 ${esc(item.name)}</h3><p>${esc(item.description || "")}</p>
+    <div class="kit-list">${list.map(({ c, it }, i) => `<label class="kit-piece"><input type="radio" name="fix" value="${i}"><span class="kp-ico">${it.atk ? "⚔️" : it.def ? "🛡️" : "✨"}</span><span class="kp-main"><b>${esc(it.name)}</b><small>${esc(c.fullName)}</small></span><span class="kp-hp">${it.def ? `${it.def.hp}/${it.def.hpMax}` : `${durLeft(it)}/${durMax(it)}`}</span></label>`).join("") || `<p class="pz-warn">Nenhuma peça pode receber este item agora.</p>`}</div>
+    <p class="modal-error" data-pz-err></p><button class="roll-btn" data-pz-go ${list.length ? "" : "disabled"}><span class="roll-btn-text">USAR</span></button></div></div>`;
+  m.classList.remove("hidden");
+  m.querySelector("[data-pz-close]").addEventListener("click", closeModal);
+  const go = m.querySelector("[data-pz-go]"), err = m.querySelector("[data-pz-err]");
+  go.addEventListener("click", async () => {
+    const pick = list[m.querySelector('input[name="fix"]:checked')?.value];
+    if (!pick) { err.textContent = "Escolha uma peça."; return; }
+    go.disabled = true;
+    try {
+      if (!await checkActionAllowed(h, true) || !useSlot(h, "item")) { go.disabled = false; return; }
+      const self = pick.c.id === h.id;
+      let done = null, used = null;
+      // na própria ficha é uma gravação só; num aliado, aplica primeiro e só então gasta o item
+      await mutateT(self ? h : pick.c, (d) => {
+        done = applyFix(d.items, pick.it.id, item.fix);
+        if (done.error) return null;
+        return { items: self ? spendFixItem(done.items, fixId) : done.items };
+      });
+      if (!done || done.error) { err.textContent = done?.error || "não foi possível usar."; go.disabled = false; return; }
+      if (!self) await mutateT(h, (d) => { used = true; return { items: spendFixItem(d.items, fixId) }; });
+      const effect = item.fix.temper ? `${item.fix.temper} usos sem desgaste` : `durabilidade +${done.gained}`;
+      ctx.log("🔧", `<b>${esc(h.fullName)}</b> usou <b>${esc(item.name)}</b> em <b>${esc(done.name)}</b>${self ? "" : ` de <b>${esc(pick.c.fullName)}</b>`}: ${effect}.`);
+      closeModal();
+      showAlert(`${done.name}: ${effect}.`);
+    } catch (e) { console.error("reparo:", e); err.textContent = ctx.describeError(e, "erro ao usar o item."); go.disabled = false; }
+  });
+}
+
 function openKitRepair(holder, presetItemId){
   const h = fresh(holder);
   if (!findKit(migrateNarrativeItems(h.items) || h.items)) { showAlert("O kit de ferramentas está esgotado."); return; }
@@ -1088,24 +1138,25 @@ function openKitRepair(holder, presetItemId){
   const left = kit.mg.charges, max = kit.mg.chargesMax ?? left;
   const pips = Array.from({ length: max }, (_, i) => `<i class="${i < left ? "on" : ""}"></i>`).join("");
   const int = EN.effAttr(h, "intelecto", Date.now());
-  const lo = Math.max(3, 1 + 2 + 2 * Math.max(0, int)), hi = Math.max(3, 6 + 2 + 2 * Math.max(0, int));
+  const lo = 5 + 2 * Math.max(0, int), hi = 10 + 2 * Math.max(0, int), forge = godOf(h)?.id === "hefesto";
   const rows = pieces.map(({ c, it }) => {
-    const pctHp = it.def.hpMax ? Math.round(((it.def.hp || 0) / it.def.hpMax) * 100) : 0;
+    const cur = it.def ? (it.def.hp || 0) : durLeft(it), top = it.def ? it.def.hpMax : durMax(it);
+    const pctHp = top ? Math.round((cur / top) * 100) : 0;
     const sel = presetItemId ? (it.id === presetItemId && c.id === h.id) : pieces.length === 1;
-    return `<label class="kit-piece ${it.def.broken ? "broken" : ""}"><input type="radio" name="kitpiece" value="${esc(c.id)}|${esc(it.id)}" ${sel ? "checked" : ""}>
-      <span class="kp-ico">${it.category === "escudo" ? "🔰" : "🛡️"}</span>
+    return `<label class="kit-piece ${isBrokenPiece(it) ? "broken" : ""}"><input type="radio" name="kitpiece" value="${esc(c.id)}|${esc(it.id)}" ${sel ? "checked" : ""}>
+      <span class="kp-ico">${it.atk ? "⚔️" : !it.def ? "✨" : it.category === "escudo" ? "🔰" : "🛡️"}</span>
       <span class="kp-main"><b>${esc(it.name)}</b><small>${esc(c.fullName)}${c.id === h.id ? " (você)" : ""}</small>
         <span class="kp-bar"><i style="width:${pctHp}%"></i></span></span>
-      <span class="kp-hp">${it.def.broken ? "💥 quebrada" : `${it.def.hp}/${it.def.hpMax}`}</span></label>`;
+      <span class="kp-hp">${isBrokenPiece(it) ? "💥 quebrada · 2 usos" : `${cur}/${top}`}</span></label>`;
   }).join("");
   const m = ensureModal();
   m.innerHTML = `<div class="modal-card"><div class="terminal-bar"><div class="terminal-dots"><span></span><span></span><span></span></div>
     <span class="terminal-title">/bin/oficina_hefesto</span><button class="modal-close" data-pz-close aria-label="Fechar">✕</button></div>
     <div class="modal-body kit-modal">
       <h3 class="pz-modal-title">🔧 ${esc(kit.name)}</h3>
-      <div class="kit-status"><span class="rc-pips">${pips}</span><b>${left}/${max} usos</b><small>cada conserto gasta 1 uso</small></div>
-      <ul class="pz-summary"><li>Conserto: <b>1d6 + 2 + 2×Intelecto</b> (${esc(h.fullName)}: Intelecto ${int}) → restaura de <b>${lo}</b> a <b>${hi}</b> de durabilidade.</li></ul>
-      ${pieces.length ? `<span class="modal-label">escolha a peça</span><div class="kit-list">${rows}</div>` : `<p class="pz-warn">Nenhuma armadura ou escudo precisa de conserto agora.</p>`}
+      <div class="kit-status"><span class="rc-pips">${pips}</span><b>${left}/${max} usos</b><small>1 uso por conserto, 2 se quebrada</small></div>
+      <ul class="pz-summary"><li>Conserto: <b>1d6 + 4 + 2×Intelecto</b> (${esc(h.fullName)}: Intelecto ${int}) → restaura de <b>${lo}</b> a <b>${hi}</b> de durabilidade. ${forge ? "5 ou 6" : "6"} no dado: obra-prima (conserto total).</li></ul>
+      ${pieces.length ? `<span class="modal-label">escolha a peça</span><div class="kit-list">${rows}</div>` : `<p class="pz-warn">Nada precisa de conserto agora.</p>`}
       <p class="modal-error" data-pz-err></p>
       <div class="pz-result" data-pz-result></div>
       <button class="roll-btn" data-pz-go ${pieces.length ? "" : "disabled"}><span class="roll-btn-text">CONSERTAR</span></button>
@@ -1120,6 +1171,9 @@ function openKitRepair(holder, presetItemId){
     const [cid, iid] = pick.value.split("|");
     const target = ctx.characters().find((c) => c.id === cid);
     if (!target) return;
+    const piece = (target.items || []).find((i) => i.id === iid);
+    const cost = repairCost(piece);
+    if ((findKit(fresh(h).items)?.mg.charges ?? cost) < cost && !(findKit(fresh(h).items)?.quantity > 1)) { errEl.textContent = "Peça quebrada precisa de 2 usos do kit."; return; }
     go.disabled = true; errEl.textContent = "";
     try {
       if (!await checkActionAllowed(h, true) || !useSlot(h, "item")) { go.disabled = false; return; }
@@ -1127,17 +1181,18 @@ function openKitRepair(holder, presetItemId){
       // 1) gasta o uso do kit (e rola) na ficha de quem tem o kit
       await mutateT(h, (d) => {
         spent = spendKitCharge(d.items);
+        if (!spent.error && cost > 1) spent = spendKitCharge(spent.items);
         if (spent.error) return null;
-        roll = kitRepairRoll(EN.effAttr(d, "intelecto", Date.now()), Math.random, findKit(migrateNarrativeItems(d.items) || d.items));
+        roll = kitRepairRoll(EN.effAttr(d, "intelecto", Date.now()), Math.random, findKit(migrateNarrativeItems(d.items) || d.items), forge);
         return { items: spent.items };
       });
       if (!spent || spent.error) { errEl.textContent = (spent && spent.error) || "não foi possível usar o kit."; go.disabled = false; return; }
       // 2) aplica na peça escolhida (outra ficha ou a própria)
       let done = null;
-      const apply = (d) => { done = applyRepair(d.items, iid, roll.restored); return done.error ? null : { items: done.items.map((x) => x.id === iid ? { ...x, def: { ...x.def, weldedAt: Date.now() } } : x) }; };
+      const apply = (d) => { done = applyRepair(d.items, iid, roll.restored, roll.masterwork); return done.error ? null : { items: done.items.map((x) => x.id === iid && x.def ? { ...x, def: { ...x.def, weldedAt: Date.now() } } : x) }; };
       try { await mutateT(target, apply); } catch (e) { done = { error: "falha ao gravar" }; console.error("kit:", e); }
       if (!done || done.error) {
-        await mutateT(h, (d) => ({ items: refundKitCharge(d.items, spent.kitId) })).catch(() => {});
+        await mutateT(h, (d) => ({ items: cost > 1 ? refundKitCharge(refundKitCharge(d.items, spent.kitId), spent.kitId) : refundKitCharge(d.items, spent.kitId) })).catch(() => {});
         errEl.textContent = `Não foi possível consertar (${(done && done.error) || "erro"}). O uso do kit foi devolvido.`;
         go.disabled = false; return;
       }
@@ -1377,9 +1432,10 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
       const iid = String(entry.id).slice(5);
       const src = data.items || [];
       const used = src.find((it) => it.id === iid);
-      const changes = used && (act.consumeItem || (used.mg && used.mg.charges != null) || (used.atk && (used.atk.ammo != null || used.atk.coated)));
-      if (changes) patch.items = src.flatMap((it) => {
-        if (it.id !== iid) return [it];
+      const changes = used && (act.consumeItem || (used.mg && used.mg.charges != null) || (used.atk && (used.atk.ammo != null || used.atk.coated)) || (isPercy(campaign) && wears(used)));
+      if (changes) patch.items = src.flatMap((orig) => {
+        if (orig.id !== iid) return [orig];
+        const it = isPercy(campaign) && !act.consumeItem ? addWear(orig, plan.test?.die === 1) : orig;
         if (act.consumeItem) return it.quantity > 1 ? [{ ...it, quantity: it.quantity - 1 }] : [];
         if (it.mg && it.mg.charges != null) {
           const charges = Math.max(0, it.mg.charges - 1);
@@ -1450,6 +1506,10 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
     if (act.consumeItem) selfChips.push({ tone: "mute", html: "🧪 item consumido" });
     else if (usedItem.mg && usedItem.mg.charges != null) { const left = Math.max(0, usedItem.mg.charges - 1); selfChips.push({ tone: left ? "mute" : "warn", html: `🔋 restam <b>${left}</b>/${usedItem.mg.chargesMax ?? usedItem.mg.charges}${left ? "" : " — o item se esgotou"}` }); }
     else if (usedItem.atk && usedItem.atk.ammo != null) selfChips.push({ tone: usedItem.atk.ammo - 1 > 0 ? "mute" : "warn", html: `🏹 munição: <b>${Math.max(0, usedItem.atk.ammo - 1)}</b>/${usedItem.atk.ammoMax ?? usedItem.atk.ammo}` });
+  }
+  if (usedItem && isPercy(campaign) && !act.consumeItem && wears(usedItem)) {
+    const left = durLeft(addWear(usedItem, plan.test?.die === 1));
+    selfChips.push({ tone: left ? "mute" : "warn", html: left ? `🔧 durabilidade: <b>${left}</b>/${durMax(usedItem)}` : "💥 <b>quebrou</b>: precisa de conserto" });
   }
   if (selfAttack) selfChips.unshift({ tone: "bad", html: "🌀 INSANO: atacou a si mesmo" });
   const isAttack = !!(act.dmg || act.melee || act.ranged);

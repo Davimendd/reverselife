@@ -1,3 +1,4 @@
+import { isWorn } from "./percy-items.js";
 // ============================================================
 // AFRODITE — Fios do Desejo: invadir a ficha de um inimigo hipnotizado.
 // O efeito no alvo guarda quem segura os fios (puppetBy) e quantas ordens restam (cmd).
@@ -45,7 +46,7 @@ function arsenal(t){
   else {
     H.powers(t).forEach(({ entry, act }) => { if (canPuppet(act)) out.push({ name: `${entry.n}: ${act.l}`, act }); });
     (t.items || []).forEach((it) => {
-      if (!it.atk || it.broken || it.atk.ammo === 0) return;
+      if (!it.atk || it.broken || isWorn(it) || it.atk.ammo === 0) return;
       out.push({ name: it.name, itemId: it.id, act: { id: "use", l: it.name, t: it.atk.attr, [it.atk.range === "ranged" ? "ranged" : "melee"]: true, foe: 1, dmg: it.atk.dmg } });
     });
   }

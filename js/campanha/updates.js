@@ -14,6 +14,22 @@ import { isPercy, isHunger } from "../percy/percy.js";
 
 export const UPDATES = [
   {
+    id: "itens-de-reparo", sistemas: ["percy"], tag: "Empório de Hermes",
+    titulo: "Novos itens de reparo",
+    texto: [
+      "Pedra de Amolar, Rebites e Tiras de Couro, Graxa do Chalé Nove, Solda de Bronze Celestial e Martelo de Ciclope de Bolso.",
+      "Toda nova leva do Empório traz pelo menos um item de reparo. O Kit de Hefesto continua sendo o mais forte."
+    ]
+  },
+  {
+    id: "desgaste-e-forja", sistemas: ["percy"], tag: "Itens",
+    titulo: "Armas agora desgastam",
+    texto: [
+      "Armas e objetos mágicos permanentes têm durabilidade: 15, 25 ou 40 usos, conforme o nível. Um 1 natural gasta 3. Zerou, quebrou até ser consertado.",
+      "O Kit de Ferramentas de Hefesto conserta tudo, tem 8 usos e custa 25 dracmas. Peça quebrada gasta 2 usos; 6 no dado é obra-prima (filhos de Hefesto: 5 ou 6)."
+    ]
+  },
+  {
     id: "mais-missoes-em-grupo", sistemas: ["percy"], tag: "Missões Divinas",
     titulo: "Muito mais missões em grupo",
     texto: [
