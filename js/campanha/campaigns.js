@@ -1924,11 +1924,11 @@ function renderNarratorsPanel(campaign){
     ${imCo ? `<button class="btn-mini" id="narrLeave">deixar de ser narrador</button>` : ""}
     <span class="narr-hint">${owner ? "Co-narradores têm as mesmas funções que você. Só você nomeia ou remove." : "Narradores têm acesso a todas as funções de administração da campanha."}</span>
     <span class="narr-err" id="narrErr"></span>`;
-  const err = (m) => { const e = document.getElementById("narrErr"); if (e) e.textContent = m || ""; };
-  const form = document.getElementById("narrAddForm");
+  const err = (m) => { const e = narratorsEl.querySelector("#narrErr"); if (e) e.textContent = m || ""; };
+  const form = narratorsEl.querySelector("#narrAddForm");
   if (form) form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const raw = document.getElementById("narrAddInput").value.trim().replace(/^@/, "");
+    const raw = narratorsEl.querySelector("#narrAddInput").value.trim().replace(/^@/, "");
     if (raw.length < 2) { err("digite o @nome do usuário."); return; }
     err("procurando…");
     try {
@@ -1953,7 +1953,7 @@ function renderNarratorsPanel(campaign){
       logEvent("🎙️", `<b>${escapeHtml(getCurrentHandle())}</b> removeu o cargo de narrador de <b>${escapeHtml(who.handle)}</b>.`);
     } catch (e) { err(describeError(e, "não foi possível remover.")); }
   }));
-  const leave = document.getElementById("narrLeave");
+  const leave = narratorsEl.querySelector("#narrLeave");
   if (leave) leave.addEventListener("click", async () => {
     if (!await showConfirm("Deixar de ser narrador desta campanha? Só o dono poderá nomear você de novo.")) return;
     try {
@@ -4004,11 +4004,6 @@ function renderRulesPanel(campaign){
   const percyRule = !!campaign.percyEnabled && d20;
   const hgRule = !!campaign.hungerGamesEnabled && d20;
 
-  if (!isNarrator && !sanityOn && !bleedOn && !herbsOn && !htOn && !d20 && !percyRule && !hgRule) {
-    rulesPanelEl.hidden = true; rulesPanelEl.innerHTML = "";
-    return;
-  }
-
   const summary = [d20 ? "D20" : "D6", percyRule && "Percy Jackson", hgRule && "Jogos Vorazes", htOn && "fome/sede", sanityOn && "sanidade", bleedOn && "sangramento", herbsOn && "ervas"].filter(Boolean).join(" · ");
 
   const row = (key, on, label, desc, disabled) => `
@@ -4066,6 +4061,8 @@ function renderRulesPanel(campaign){
     </div>`;
 
   const errEl = rulesPanelEl.querySelector("#htError");
+  // a linha de narradores e co-narradores mora dentro da aba de regras (recolhe junto)
+  if (narratorsEl) errEl.before(narratorsEl);
 
   // recolher / expandir
   rulesPanelEl.querySelectorAll(".rule-desc").forEach((d) => d.addEventListener("click", () => d.classList.toggle("open")));

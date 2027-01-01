@@ -14,6 +14,16 @@ import { isPercy, isHunger } from "../percy/percy.js";
 
 export const UPDATES = [
   {
+    id: "emporio-banca", sistemas: ["percy"], tag: "Empório de Hermes",
+    titulo: "O Empório ganhou uma banca nova",
+    texto: ["Toldo, balcão e mercadorias com visual novo, com a raridade destacada em cada peça."]
+  },
+  {
+    id: "narradores-nas-regras", sistemas: ["todos"], tag: "Campanha",
+    titulo: "Narradores agora ficam nas regras",
+    texto: ["A linha de narradores e co-narradores foi para a aba de regras e recolhe junto com ela."]
+  },
+  {
     id: "itens-de-reparo", sistemas: ["percy"], tag: "Empório de Hermes",
     titulo: "Novos itens de reparo",
     texto: [
