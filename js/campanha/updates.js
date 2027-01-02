@@ -14,6 +14,34 @@ import { isPercy, isHunger } from "../percy/percy.js";
 
 export const UPDATES = [
   {
+    id: "sorteio-visual", sistemas: ["percy"], tag: "Bestiário",
+    titulo: "A caçada ganhou visual novo",
+    texto: ["Indicações com retrato e barra de chance, sorteio animado, aviso de tela redesenhado e regras mais fáceis de ler."],
+  },
+  {
+    id: "sorteio-explicado", sistemas: ["percy"], tag: "Bestiário",
+    titulo: "Sorteio dos monstros à vista de todos",
+    texto: ["Cada sorteio agora aparece na tela, no card do monstro e no histórico, com a chance e os motivos do escolhido.", "Veja as regras e os bônus no bestiário (“Quem os monstros atacam”) ou em Guias > Caçada."],
+  },
+  {
+    id: "monstros-cacam", sistemas: ["percy"], tag: "Bestiário",
+    titulo: "Os monstros agora escolhem a presa",
+    texto: ["Ao atacar com um monstro, o narrador vê indicações de alvo e pode sortear. Filhos dos Três Grandes, quem mais o feriu, os mais ricos, os de maior nível e outros chamam mais atenção.", "Um monstro não ataca o mesmo semideus duas vezes seguidas, a menos que não haja outra opção."],
+  },
+  {
+    id: "monstros-reforcados", sistemas: ["percy"], tag: "Bestiário",
+    titulo: "Os monstros ficaram mais fortes",
+    texto: ["Todos os modelos ganharam mais vida, couraça, atributos e dano, para acompanhar os itens e dons de nível.", "Narradores: use o botão “reforçar todos os monstros” no bestiário para atualizar os que já estão na campanha."],
+  },
+  {
+    id: "missoes-so-em-grupo", sistemas: ["percy"], tag: "Missões Divinas",
+    titulo: "Agora todas as missões são em grupo",
+    texto: [
+      "As 24 missões individuais viraram missões para duplas, trios ou quartetos, com o mesmo deus, título e raridade.",
+      "Se uma missão individual já estava no quadro, ela continua até ser feita ou o tempo dela acabar.",
+    ],
+  },
+  {
     id: "precos-15", sistemas: ["percy"], tag: "Empório",
     titulo: "Preços reajustados",
     texto: ["Os itens do Empório ficaram cerca de 15% mais caros, e os baratos muito úteis (curas, antídotos, controle e itens de uso repetível) subiram mais, a partir da próxima leva. A venda continua pagando metade do preço do catálogo, então também rende um pouco mais."],

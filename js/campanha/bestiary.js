@@ -15,6 +15,7 @@ import { MONSTER_TEMPLATES, TEMPLATE_BY_ID, TIERS, RESIST_TYPES, DAMAGE_TYPES } 
 import { explain, narration } from "./monster-lore.js";
 import * as EN from "../percy/percy-engine.js";
 import { isPercy } from "../percy/percy.js";
+import { huntRulesHtml, announceDraws, lastDrawHtml } from "../percy/monster-target.js";
 import { settleBounties, takeLoot, bountyRulesHtml, lootHtml } from "../percy/bounty.js";
 
 let ctx = null;
@@ -78,6 +79,9 @@ const snapshot = (m) => JSON.parse(JSON.stringify(Object.fromEntries(FIELDS.filt
 const withIds = (attacks) => (attacks || []).map((a, i) => ({ ...a, id: a.id || `at_${Date.now().toString(36)}${i}` }));
 const tplOf = (m) => (m.tpl && TEMPLATE_BY_ID[m.tpl]) || (!hg() && MONSTER_TEMPLATES.find((t) => t.fullName === m.fullName)) || null;
 const outdated = (m) => { const t = !hg() && tplOf(m); return !!(t && t.v && (m.v || 0) < t.v); };
+// troca os números pelos do modelo atual; nome, foto e dano sofrido ficam
+const upgradePatch = (m, t) => ({ ...snapshot({ ...t, fullName: m.fullName, tpl: t.id, v: t.v, attacks: withIds(t.attacks) }), cds: {} });
+const upgradable = (list) => list.filter((m) => !m.summon && outdated(m) && (m.damage || 0) < maxDamageOf(m));
 const phaseThreshold = (m) => (m.enrage ? Math.ceil(maxDamageOf(m) * (1 - (m.enrage.at || 50) / 100)) : null);
 const inPhase2 = (m) => { const t = phaseThreshold(m); return t != null && (m.damage || 0) >= t; };
 const fmtMult = (n) => String(n).replace(".", ",");
@@ -157,6 +161,7 @@ function cardHtml(m, narr, now){
     </div>
     ${narr ? `<div class="mon-attrs">${attrs}</div><div class="mon-stats">${stats}</div>${resistChips(m)}` : ""}
     ${outdated(m) && narr ? `<button type="button" class="mon-upgrade" data-mon-upgrade="${m.id}">⬆ há uma versão mais forte deste modelo — atualizar ficha</button>` : ""}
+    ${isPercy(ctx.campaign()) && m.lastDraw?.picks ? lastDrawHtml(m.lastDraw) : ""}
     ${isPercy(ctx.campaign()) ? lootHtml(m, ctx.characters().filter((c) => ctx.isMine(c) && (c.damage || 0) < maxDamageOf(c))) : ""}
     ${fxChips(m, narr, now)}
     ${summonBar}
@@ -225,7 +230,8 @@ export function renderBestiary(host, monsters){
       ${narr ? `<button class="roll-btn small-btn" data-mon-new><span class="roll-btn-text">${hg() ? "+ AMEAÇA" : "+ MONSTRO"}</span></button>` : ""}
     </div>
     <p class="bestiary-note">${narr ? (hg() ? "Seu espaço reservado: NPCs inimigos e bestantes ocultos só aparecem para você. Revele-os quando entrarem em cena. Atacam e são atacados com a mesma mecânica das fichas (D20 + atributos)." : "Seu espaço reservado: monstros ocultos só aparecem para você. Revele-os quando entrarem em cena. Atacam e são atacados com a mesma mecânica das fichas.") : (hg() ? "Ameaças reveladas pelo narrador. Escolha-as como alvo ao atacar com uma arma do inventário." : "Criaturas que o narrador revelou. Você pode escolhê-las como alvo ao atacar ou usar poderes.")}</p>
-    ${isPercy(camp) ? bountyRulesHtml() : ""}
+    ${isPercy(camp) ? `<details class="mt-rules"><summary>🎲 Quem os monstros atacam: indicações e sorteio</summary>${huntRulesHtml()}</details>${bountyRulesHtml()}` : ""}
+    ${narr && upgradable(list).length ? `<div class="mon-bulk"><button type="button" class="btn-mini" data-mon-upgrade-all>⬆ reforçar todos os monstros (${upgradable(list).length})</button></div>` : ""}
     ${list.length > 1 ? `<div class="mon-bulk"><button type="button" class="btn-mini" data-min-all="1">▸ minimizar todas</button><button type="button" class="btn-mini" data-min-all="">▾ expandir todas</button></div>` : ""}
     <div class="bestiary-grid">${list.length ? list.map((m) => cardHtml(m, narr, now)).join("") : `<p class="empty-state">${hg() ? "nenhuma ameaça ainda. Use <b>+ AMEAÇA</b> e comece por um dos modelos." : "nenhum monstro no bestiário ainda. Use <b>+ MONSTRO</b> e comece por um dos modelos."}</p>`}</div>`;
   host.querySelectorAll("article.mon-card[data-mon]").forEach((c) => {
@@ -233,6 +239,7 @@ export function renderBestiary(host, monsters){
     // jogadores veem as auras dos monstros revelados, assim como os chips de efeito
     if (m) applyAura(c, m, { dead: c.classList.contains("is-dead") });
   });
+  if (isPercy(camp)) announceDraws(list, (id) => ctx.characters().some((c) => c.id === id && ctx.isMine(c)));
   bind(host, monsters);
 }
 
@@ -279,7 +286,7 @@ function bind(host, monsters){
     });
     if (before < max && before + delta >= max) ctx.log("☠️", `<b>${esc(m.ico || "")} ${esc(m.fullName)}</b> foi derrotado!`);
   }));
-  host.querySelectorAll("[data-mon-restore]").forEach((b) => b.addEventListener("click", () => mut(b.dataset.monRestore, () => ({ damage: 0, fx: [], cds: {}, hitBy: {}, drained: false, fellAt: 0, killer: "", lootPaid: false, loot: null, rewards: [] }))));
+  host.querySelectorAll("[data-mon-restore]").forEach((b) => b.addEventListener("click", () => mut(b.dataset.monRestore, () => ({ damage: 0, fx: [], cds: {}, hitBy: {}, drained: false, fellAt: 0, killer: "", lootPaid: false, loot: null, rewards: [], lastTargets: [], roundBase: {}, lastDraw: null }))));
   host.querySelectorAll("[data-loot-take]").forEach((b) => b.addEventListener("click", async () => {
     const [id, chId] = b.dataset.lootTake.split("|");
     b.disabled = true;
@@ -308,9 +315,13 @@ function bind(host, monsters){
   host.querySelectorAll("[data-mon-upgrade]").forEach((b) => b.addEventListener("click", async () => {
     const m = find(b.dataset.monUpgrade); const t = m && tplOf(m); if (!t) return;
     if (!await showConfirm(`Atualizar "${m.fullName}" para o modelo atual? Vida máxima, atributos, resistências, fase 2 e ataques serão substituídos (o dano sofrido é mantido).`)) return;
-    const data = snapshot({ ...t, tpl: t.id, v: t.v, attacks: withIds(t.attacks) });
-    await ctx.api.updateMonster(cid, m.id, { ...data, cds: {} }).catch((e) => console.error(e));
+    await ctx.api.updateMonster(cid, m.id, upgradePatch(m, t)).catch((e) => console.error(e));
   }));
+  host.querySelector("[data-mon-upgrade-all]")?.addEventListener("click", async () => {
+    const old = upgradable((monsters || []).filter(visible));
+    if (!await showConfirm(`Reforçar ${old.length} monstro(s) com o modelo atual? Vida, couraça, atributos e ataques serão substituídos, inclusive ajustes feitos à mão. Nome, foto e dano sofrido são mantidos; derrotados não mudam.`)) return;
+    for (const m of old) await ctx.api.updateMonster(cid, m.id, upgradePatch(m, tplOf(m))).catch((e) => console.error(e));
+  });
   host.querySelectorAll("[data-mon-del]").forEach((b) => b.addEventListener("click", async () => {
     const m = find(b.dataset.monDel); if (!m) return;
     if (!await showConfirm(`Excluir "${m.fullName}" ${hg() ? "das ameaças" : "do bestiário"}? Isso não pode ser desfeito.`)) return;

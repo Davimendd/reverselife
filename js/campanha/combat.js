@@ -102,6 +102,14 @@ const turnFx = (tick, since) => syncFx((d) => {
   return patch;
 });
 
+// foto do dano sofrido por cada monstro no começo da rodada dos jogadores (base para "quem mais o feriu")
+async function markRound(campId){
+  for (const m of ctx.monsters() || []) {
+    if (m.summon || JSON.stringify(m.roundBase || {}) === JSON.stringify(m.hitBy || {})) continue;
+    await ctx.api.updateMonster(campId, m.id, { roundBase: m.hitBy || {} }).catch((e) => console.warn("rodada:", e));
+  }
+}
+
 async function command(cmd, id){
   if (busy || !ctx.isNarrator()) return;
   busy = true;
@@ -111,6 +119,7 @@ async function command(cmd, id){
       await patchCombat({ on: true, id: Date.now(), at: Date.now(), round: 1, turn: "players", out: [] });
       EN.setCombat(true);
       await turnFx(false);
+      await markRound(camp.id);
       ctx.log("⚔️", "A <b>iniciativa de combate</b> começou: rodada dos jogadores.");
     } else if (cmd === "stop") {
       if (!await showConfirm("Encerrar o combate e liberar todas as fichas?")) return;
@@ -135,6 +144,7 @@ async function command(cmd, id){
         if (ch.turn?.r === keyOf(c) && ch.turn.lost) await ctx.api.patchCharacter(camp.id, ch.id, { fx: EN.consumeBlockedAction(ch).fx });
       }
       await turnFx(true, c.at);
+      await markRound(camp.id);
       await patchCombat({ ...c, turn: "players", round: c.round + 1, at: Date.now() });
       ctx.log("🛡️", `Rodada ${c.round + 1}: vez dos <b>jogadores</b>.`);
     }

@@ -757,3 +757,73 @@ article.pz-card.afrodite .pz-relic span{ font-size:40px; line-height:1; }
   .hermes-icon .pj-ico{ width:36px; height:36px; }
   #hermesShop .hermes-card:not(.tier-4) .hermes-icon .pj-ico{ width:48px; height:48px; }
 }
+
+/* ---------- caçada dos monstros: indicações, regras, sorteio ---------- */
+.mt-thread{ display:block; height:3px; border-radius:2px; background:rgba(243,234,216,.10); overflow:hidden; }
+.mt-thread i{ display:block; height:100%; background:linear-gradient(90deg,#8f1414,#e8552f 60%,#ffd24a); }
+.mt-tags{ display:flex; flex-wrap:wrap; gap:4px; }
+.mt-tags em{ font-style:normal; font-size:.72rem; line-height:1.4; padding:1px 8px; border-radius:99px; background:rgba(168,118,62,.22); }
+.mt-tags em.mt-dano,.mt-tags em.mt-fraco,.mt-tags em.mt-rancor,.mt-tags em.mt-no{ background:rgba(216,30,30,.25); }
+.mt-tags em.mt-sangue,.mt-tags em.mt-rico,.mt-tags em.mt-nivel{ background:rgba(255,210,74,.17); }
+
+.mt-box{ display:flex; flex-direction:column; gap:6px; margin:12px 0; padding:12px; border-radius:12px; background:radial-gradient(120% 90% at 100% 0,rgba(216,30,30,.22),transparent 60%),rgba(0,0,0,.28); }
+.mt-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:4px; }
+.mt-head h4{ margin:0; font-size:1.05rem; }
+.mt-head small{ opacity:.75; }
+.mt-draw{ font:inherit; font-weight:700; cursor:pointer; padding:10px 18px; border:0; border-radius:99px; color:#1a0b06; background:linear-gradient(180deg,#ffe08a,#d99a2b); box-shadow:0 3px 0 #7a4d10; }
+.mt-draw:active{ transform:translateY(2px); box-shadow:0 1px 0 #7a4d10; }
+.mt-draw:focus-visible,.mt-row:focus-visible{ outline:2px solid #ffd24a; outline-offset:2px; }
+.mt-box.spinning .mt-draw{ opacity:.55; }
+.mt-result{ margin:0; text-align:center; font-size:1.05rem; }
+.mt-result:empty{ display:none; }
+.mt-result b{ color:#ffd24a; }
+.mt-row{ display:grid; grid-template-columns:auto 1fr auto; column-gap:10px; row-gap:7px; align-items:center; width:100%; padding:9px 10px; color:inherit; font:inherit; text-align:left; cursor:pointer; border:1px solid transparent; border-radius:10px; background:rgba(243,234,216,.05); }
+.mt-row .mt-thread{ grid-column:1/-1; }
+.mt-row.on{ border-color:#ffd24a; background:rgba(255,210,74,.12); }
+.mt-box.spinning .mt-row.on{ border-color:transparent; background:rgba(243,234,216,.05); }
+.mt-box .mt-row.lit{ border-color:#ff5a3c; background:rgba(216,30,30,.35); box-shadow:0 0 16px rgba(255,70,40,.55); }
+.mt-row.barred{ opacity:.45; cursor:not-allowed; }
+.mt-face{ width:36px; height:36px; border-radius:50%; overflow:hidden; display:grid; place-items:center; font-weight:700; background:#2a1a14; box-shadow:0 0 0 2px #a8763e; }
+.mt-face img,.mt-eye img{ width:100%; height:100%; object-fit:cover; }
+.mt-name{ min-width:0; display:flex; flex-direction:column; gap:3px; overflow-wrap:anywhere; }
+.mt-chance{ font-size:1.15rem; font-weight:800; color:#ffd24a; font-variant-numeric:tabular-nums; }
+.mt-rest summary{ cursor:pointer; padding:4px 0; }
+.mt-rest .mt-row{ margin-top:6px; }
+.pz-picker .pz-pick.barred{ opacity:.45; cursor:not-allowed; }
+
+.mt-rules{ margin:0 0 12px; padding:10px 14px; border-radius:12px; background:radial-gradient(100% 120% at 0 0,rgba(216,30,30,.18),transparent 65%),rgba(0,0,0,.25); }
+.mt-rules summary{ cursor:pointer; font-weight:700; }
+.mt-how{ max-width:640px; text-align:left; }
+.mt-how h5{ margin:18px 0 8px; font-size:1rem; color:#ffd24a; }
+.mr-lead{ font-size:1rem; }
+.mr-note{ font-size:.82rem; opacity:.75; }
+.mr-list{ list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.mr-list li{ display:grid; grid-template-columns:28px 1fr auto; gap:6px 10px; align-items:center; padding:8px 10px; border-radius:10px; background:rgba(243,234,216,.05); }
+.mr-ex li{ grid-template-columns:1fr auto; }
+.mr-list .mt-thread{ grid-column:1/-1; }
+.mr-ico{ font-size:1.25rem; text-align:center; }
+.mr-text{ display:flex; flex-direction:column; }
+.mr-text small{ opacity:.75; }
+.mr-list strong{ color:#ffd24a; font-size:1.05rem; }
+.mr-rules{ margin:0; padding-left:18px; display:grid; gap:6px; }
+
+.mt-last{ margin:8px 0; padding:10px; border-radius:10px; background:rgba(216,30,30,.12); text-align:left; }
+.mt-last>small{ display:block; margin-bottom:4px; opacity:.8; }
+.mt-lp{ display:grid; grid-template-columns:1fr auto; gap:5px; }
+.mt-lp strong{ color:#ffd24a; }
+.mt-lp .mt-thread,.mt-lp .mt-tags{ grid-column:1/-1; }
+
+.mt-toast{ position:fixed; left:50%; top:calc(16px + env(safe-area-inset-top, 0px)); transform:translateX(-50%); z-index:10000; box-sizing:border-box; width:min(360px,92vw); max-height:86vh; overflow:auto; display:flex; flex-direction:column; align-items:center; gap:8px; padding:20px 16px 14px; text-align:center; cursor:pointer; color:#f3ead8; background:radial-gradient(90% 55% at 50% 0,#4a0d0d,transparent 70%),#0f0a0a; border:1px solid #a8763e; border-radius:18px; box-shadow:0 0 0 4px #0f0a0a,0 0 0 5px #6b4a26,0 18px 60px rgba(0,0,0,.75); animation:mt-in .4s cubic-bezier(.2,1.3,.4,1); }
+.mt-eye{ width:84px; height:84px; flex:none; border-radius:50%; overflow:hidden; display:grid; place-items:center; font-size:2.8rem; background:#1c0808; box-shadow:0 0 0 2px #d81e1e,0 0 30px rgba(255,50,30,.6); }
+.mt-toast p{ margin:0; }
+.mt-prey{ display:flex; flex-direction:column; align-items:center; gap:4px; }
+.mt-prey strong{ font-size:1.7rem; line-height:1.15; color:#ffd24a; overflow-wrap:anywhere; }
+.mt-odds{ font-size:.85rem; opacity:.85; }
+.mt-prey .mt-tags{ justify-content:center; }
+.mt-toast small{ opacity:.55; }
+.mt-toast.mine{ border-color:#ff4a32; background:radial-gradient(100% 70% at 50% 0,#7a1010,transparent 75%),#0f0a0a; }
+.mt-you{ font-weight:800; font-size:1.1rem; color:#ff9a85; }
+.mt-timer{ width:100%; height:3px; flex:none; background:#a8763e; transform-origin:left; animation:mt-time 7s linear forwards; }
+@keyframes mt-in{ from{ opacity:0; transform:translate(-50%,-24px) scale(.92); } }
+@keyframes mt-time{ to{ transform:scaleX(0); } }
+@media (prefers-reduced-motion:reduce){ .mt-toast,.mt-timer{ animation:none; } }

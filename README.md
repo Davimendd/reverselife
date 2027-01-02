@@ -1222,8 +1222,8 @@ Antes, ataques do Percy Jackson contra a ficha de outro jogador ficavam "aguarda
 
 ## Missões divinas em conjunto (Percy Jackson)
 
-- Saem no mesmo quadro e sorteio das individuais. Primeiro sorteia a raridade (60% comum, 30% rara, 10% lendária), pulando os 20 últimos títulos.
-- Chamado de sangue: +50% quando a missão é do parente divino da ficha (nas em conjunto, sobre a parte; o bônus de grupo não muda).
+- Todas as missões sorteadas são em conjunto (não há mais individuais). Primeiro sorteia a raridade (60% comum, 30% rara, 10% lendária), pulando os 20 últimos títulos.
+- Chamado de sangue: +50% quando a missão é do parente divino da ficha (sobre a parte; o bônus de grupo não muda).
 - Para dupla, trio ou quarteto. Quem faz a sua parte recebe o valor da raridade (10 / 30 / 50 dracmas); com todas feitas, cada um ganha um bônus (5 / 15 / 25).
 - Uma parte por conta. Se expirar começada e incompleta, ganha metade do intervalo a mais, uma única vez; depois disso, quem já fez mantém o que recebeu.
 - **Publique novamente o `firestore.rules` no console do Firebase.**

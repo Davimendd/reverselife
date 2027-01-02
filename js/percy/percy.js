@@ -24,6 +24,7 @@ import { giftIcon } from "../ui/gift-icons.js";
 import { intercept } from "./bonds.js";
 import { initMarionete, puppetPanel, openPuppet, puppetSig } from "./marionete.js";
 import * as NRG from "./percy-energy.js";
+import { analyzeTargets, suggestionsHtml, wireSuggestions, reasonText } from "./monster-target.js";
 import { playFx, fxEnabled, setFxEnabled } from "./percy-fx.js";
 import { autoOpt, actWarnings } from "../campanha/scene.js";
 import { targetPickerHtml, wireTargetPickers } from "../ui/target-picker.js";
@@ -963,8 +964,15 @@ export async function openAction(character, kind, entryId, actId){
   if (act.cost) lines.push(`Custo: <b>${act.cost}%</b> de dano para você`);
   const cd = EN.cdLabel(act); if (cd) lines.push(`Recarga: ${cd}`);
 
+  // monstro do narrador: indicações de quem atacar (e quem não pode ser repetido)
+  const hunt = isPercy(ctx.campaign()) && character.isMonster && !character.summon && ctx.isNarrator() && act.foe
+    ? analyzeTargets(fresh(character), chars, {
+      godId: (c) => godOf(c)?.id, maxHp: maxDamageOf, slots: act.foe, out: ctx.campaign().combat?.out,
+      charmedBy: EN.liveFx(fresh(character), now).map((f) => f.charm).filter(Boolean),
+    }) : null;
+
   const pick = (name, label, max, withSelf, preSelf) => targetPickerHtml({
-    name, label, max, preSelf, meId: character.id, narrator: ctx.isNarrator(), uid: ctx.uid ? ctx.uid() : null,
+    name, label, max, preSelf, barred: name === "foe" ? hunt?.barred : null, meId: character.id, narrator: ctx.isNarrator(), uid: ctx.uid ? ctx.uid() : null,
     list: (name === "ally" ? chars : all).filter((c) => (withSelf || c.id !== character.id)),
     threatsFirst: !character.isMonster || !!character.summon,   // monstro atacando abre direto nas fichas
   });
@@ -983,6 +991,7 @@ export async function openAction(character, kind, entryId, actId){
         ${actWarnings(act, ctx.campaign(), character.id).map((w) => `<p class="pz-warn">⚠ ${esc(w)}</p>`).join("")}
         ${(act.opt || []).map((o) => { const a = autoOpt(o, ctx.campaign(), character.id); return `<label class="pz-opt"><input type="checkbox" data-opt="${o.id}" ${a ? "checked" : ""}> ${esc(o.l)}${a !== null ? ` <em class="pz-auto" title="preenchido pelo cenário da cena">${a ? "cenário" : "cenário: não"}</em>` : ""}</label>`; }).join("")}
         ${corpseHtml}
+        ${hunt ? suggestionsHtml(hunt, act.foe) : ""}
         ${act.foe ? pick("foe", "alvos (quem sofre)", act.foe, true, false) : ""}
         ${act.ally ? pick("ally", act.move === "bad" ? "aliado que carrega o efeito" : act.move ? (act.cdg === "correio" ? "quem recebe a encomenda" : "quem recebe o efeito") : "aliados / quem recebe", act.ally, !!act.self, !!act.self) : ""}
         ${act.move ? `<label class="modal-label">${act.cdg === "correio" ? "efeito que vai na carta" : "efeito que muda de dono"}</label><select class="modal-select" data-pz-move></select>` : ""}
@@ -999,6 +1008,15 @@ export async function openAction(character, kind, entryId, actId){
   m.querySelector("[data-pz-fx]").addEventListener("change", (e) => setFxEnabled(e.target.checked));
 
   wireTargetPickers(m);   // abas, limite de seleção e resumo
+  // cada sorteio é público: fica no monstro (aviso na tela de todos) e no histórico
+  let draw = fresh(character).lastDraw;
+  const monName = () => (fresh(character).revealed ? `<b>${esc(character.ico || "👹")} ${esc(character.fullName)}</b>` : "Uma <b>criatura oculta</b>");
+  if (hunt) wireSuggestions(m, hunt, act.foe, (drawn) => {
+    draw = { at: Date.now(), done: false, n: draw && !draw.done ? (draw.n || 1) + 1 : 1,
+      picks: drawn.map((x) => ({ id: x.c.id, name: x.c.fullName, chance: x.chance, reasons: x.reasons })) };
+    ctx.api.updateMonster(ctx.campaign().id, character.id, { lastDraw: draw }).catch((e) => console.error("sorteio:", e));
+    ctx.log("🎯", `🎲 Sorteio${draw.n > 1 ? ` (${draw.n}ª tentativa)` : ""}: ${monName()} mira em ${draw.picks.map((p) => `<b>${esc(p.name)}</b> (${p.chance}%: ${esc(reasonText(p.reasons))})`).join("; ")}.`);
+  });
 
   if (act.move) {
     const body = m.querySelector(".modal-body"), sel = m.querySelector("[data-pz-move]");
@@ -1045,6 +1063,13 @@ export async function openAction(character, kind, entryId, actId){
     btn.disabled = true; errEl.textContent = "";
     try {
       const resultHtml = await execute({ character: fresh(character), kind, entry, act, foes, allies, dcKey: dcSel ? dcSel.value : "normal", opts, corpse });
+      // encerra o sorteio pendente e registra se o alvo foi trocado
+      if (hunt && draw && !draw.done) {
+        const same = draw.picks.length === foes.length && draw.picks.every((p) => foes.some((f) => f.id === p.id));
+        if (!same) ctx.log("🎯", `${monName()} não atacou o sorteado: o narrador escolheu ${foes.map((f) => `<b>${esc(f.fullName)}</b>`).join(", ")}.`);
+        draw = { ...draw, done: true };
+        ctx.api.updateMonster(ctx.campaign().id, character.id, { lastDraw: draw }).catch((e) => console.error("sorteio:", e));
+      }
       m.querySelector("[data-pz-result]").innerHTML = resultHtml;
       m.querySelector("[data-pz-result]").scrollIntoView({ block: "nearest", behavior: "smooth" });
       const fresh2 = btn.cloneNode(true);
@@ -1438,6 +1463,8 @@ async function execute({ character, kind, entry, act, foes, allies, dcKey, opts,
   await mutateT(character, (data) => {
     const t0 = Date.now();
     const patch = { cds: EN.startCd(data.cds, entry, act, t0, cdf(data, kind)) };
+    // lembra quem o monstro atacou, para não repetir no próximo ataque
+    if (character.isMonster && !character.summon && act.foe && foes.length && ctx.isNarrator()) patch.lastTargets = foes.filter((f) => !f.isMonster).map((f) => f.id);
     if (plan.betrayed) patch.impostor = { ...data.impostor, betrayed: true };
     if (character.isMonster && character.summon && !plan.failed) patch.actsLeft = Math.max(0, (data.actsLeft != null ? data.actsLeft : (character.summon.acts || 3)) - 1);
     if (entry.id === "punch" || String(entry.id).startsWith("item:") || (String(entry.id).startsWith("mon:") && !act.cd)) delete patch.cds;

@@ -1,6 +1,7 @@
 import { GODS } from "./olympus-data.js";
 import { energyCost } from "./percy-energy.js";
 
+import { huntRulesHtml } from "./monster-target.js";
 const host = document.getElementById("tabGuides");
 const navGuides = document.getElementById("navGuides");
 const navCampaigns = document.getElementById("navCampaigns");
@@ -166,10 +167,14 @@ function renderBonds() {
   return `<section class="guide-journey"><h2>Vínculos: os fios do destino</h2>${sec.map(([t, ps]) => `<h3>${t}</h3>${ps.map((p) => `<p class="guide-step-text">${p}</p>`).join("")}`).join("")}</section>`;
 }
 
+function renderHunt() {
+  return `<section class="guide-journey"><h2>A caçada: quem os monstros atacam</h2>${huntRulesHtml()}</section>`;
+}
+
 function render() {
-  const panels = { journey: renderTutorial, pantheon: renderPantheon, training: renderTraining, compare: renderCompare, glossary: renderGlossary, bonds: renderBonds };
+  const panels = { hunt: renderHunt, journey: renderTutorial, pantheon: renderPantheon, training: renderTraining, compare: renderCompare, glossary: renderGlossary, bonds: renderBonds };
   const guidePanel = (panels[view] || renderTutorial)();
-  const routes = [["journey", "Treinar"], ["pantheon", "Panteão"], ["training", "Arena"], ["compare", "Comparar"], ["glossary", "Glossário"], ["bonds", "Vínculos"]];
+  const routes = [["journey", "Treinar"], ["pantheon", "Panteão"], ["training", "Arena"], ["compare", "Comparar"], ["glossary", "Glossário"], ["bonds", "Vínculos"], ["hunt", "Caçada"]];
   host.innerHTML = `<div class="guide-world"><header class="guide-hero"><div class="guide-hero-symbol">${temple}</div><div class="guide-hero-copy"><span class="guide-kicker">Acampamento meio-sangue, manual do semideus</span><h1>Crônicas do Olimpo</h1><p>Aprenda a sobreviver às suas primeiras profecias. Treine na arena, consulte as linhagens e compare as bênçãos do Olimpo.</p></div></header><div class="guide-switch" role="tablist" aria-label="Seções do guia">${routes.map(([id, label]) => `<button type="button" role="tab" aria-selected="${view === id}" class="${view === id ? "on" : ""}" data-view="${id}">${label}</button>`).join("")}</div><div class="guide-body">${guidePanel}</div><footer class="guide-footer"><span>✦</span> Regras do sistema Percy Jackson de Reverse Life. A descrição narrativa é sua: os efeitos e limites seguem as regras listadas em cada bênção.</footer></div>`;
 }
 

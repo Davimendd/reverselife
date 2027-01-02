@@ -26,7 +26,7 @@ import { DISTRICT_BY_N } from "../hunger/hunger-data.js";
 import { specialIcon, lookOf, upgradeText, levelSeal, levelName } from "../percy/upgrades.js";
 import { percyIcon } from "../ui/percy-item-icons.js";
 import { sellValue, itemEffects, percyPresetOptions, percyItemInfo, buildPercyItem, addPercyItem, PERCY_BY_KEY, PERCY_CATALOG, TIER_LABEL } from "../percy/percy-items.js";
-import { DIVINE_MISSIONS, MISSION_TIERS, MISSION_GODS, pickMission, recentTitles, extendedState, isBloodCall, bloodBonus, bloodCallText } from "../percy/divine-missions.js";
+import { MISSION_TIERS, MISSION_GODS, pickMission, recentTitles, extendedState, isBloodCall, bloodBonus, bloodCallText } from "../percy/divine-missions.js";
 import { JOINT_MISSIONS } from "../percy/joint-missions.js";
 import { jointCardHtml, openJointPart, planJointPart, jointEvents } from "../percy/joint-board.js";
 import { deathScreen } from "../percy/percy-screens.js";
@@ -1714,11 +1714,10 @@ function renderHermesShop(){
   if(hermesTimer) clearInterval(hermesTimer); hermesTimer=setInterval(()=>{if(!currentCampaign?.hermesShop)return;const remain=Math.max(0,currentCampaign.hermesShop.nextAt-Date.now());if(!remain){renderHermesShop();return;}const h=String(Math.floor(remain/3600000)).padStart(2,'0'),m=String(Math.floor(remain%3600000/60000)).padStart(2,'0'),s=String(Math.floor(remain%60000/1000)).padStart(2,'0');const clock=hermesHost.querySelector('#hermesCountdown');if(clock)clock.textContent=`${h}:${m}:${s}`;},1000);
 }
 let divineMissionTimer=null;
-// Missões individuais e em conjunto dividem o mesmo sorteio (raridade primeiro, sem repetir as recentes).
-const MISSION_POOL=[...Object.entries(DIVINE_MISSIONS).flatMap(([godId,list])=>list.map(pick=>({godId,...pick}))),...JOINT_MISSIONS];
+// Todas as missões sorteadas são em grupo. O cartão individual mais abaixo só atende uma missão antiga que ainda esteja no quadro.
 function nextDivineMissionCandidate(intervalMinutes=360){
-  const pick=pickMission(MISSION_POOL,recentTitles(currentCampaign?.divineMission)), god=[...GODS,...MISSION_GODS].find(g=>g.id===pick.godId);
-  return {intervalMinutes,mission:{id:`dm_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,godId:god.id,godName:god.n,icon:god.ico,tier:pick.tier,title:pick.title,task:pick.task,...(pick.parts?{parts:pick.parts}:{guide:pick.guide})}};
+  const pick=pickMission(JOINT_MISSIONS,recentTitles(currentCampaign?.divineMission)), god=[...GODS,...MISSION_GODS].find(g=>g.id===pick.godId);
+  return {intervalMinutes,mission:{id:`dm_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,godId:god.id,godName:god.n,icon:god.ico,tier:pick.tier,title:pick.title,task:pick.task,parts:pick.parts}};
 }
 function missionWordCount(value){return (String(value||"").match(/\p{L}+/gu)||[]).length;}
 function godColor(id){return [...GODS,...MISSION_GODS].find(g=>g.id===id)?.color||'#d9b365';}
@@ -2008,6 +2007,7 @@ const EVENT_ICON_CATEGORY = {
   "⛔": "combat", "⏳": "combat", "🌀": "combat", "🥀": "combat",
   "🎒": "items", "🔁": "items", "💉": "items", "🍽️": "items", "🪙": "items", "🔧": "items", "🧪": "items",
   "🌿": "items", "🥣": "items", "🏹": "items", "🤢": "items", "🏺": "items",
+  "🎯": "events",
   "↺": "events", "📦": "events", "🗑️": "events", "📝": "events", "🪂": "events",
 };
 

@@ -4,17 +4,17 @@ import { maxDamageOf } from "../base/rules.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const isThreat = (c) => !!c.isMonster && !c.summon;   // invocados são aliados: ficam junto das fichas
 
-function card(c, { name, meId, preSelf, narrator, uid }){
+function card(c, { name, meId, preSelf, narrator, uid, barred }){
   const me = c.id === meId, max = maxDamageOf(c);
   const hp = Math.max(0, max - (c.damage || 0)), pct = Math.round((hp / max) * 100);
-  const dead = hp <= 0;
+  const dead = hp <= 0, no = !!barred?.has(c.id);
   const state = dead ? "caído" : pct > 66 ? "firme" : pct > 33 ? "ferido" : "por um fio";
   // jogadores não veem os pontos de vida dos monstros, só a barra (como no card do bestiário)
   const hpText = c.isMonster && !narrator && !(uid && c.summon?.ownerUid === uid) ? state : `${hp}/${max}`;
-  const sub = [me ? "você" : "", c.summon ? "invocado" : "", isThreat(c) ? (c.kind || "Monstro") : "", isThreat(c) && narrator && !c.revealed ? "🙈 oculto" : ""].filter(Boolean).join(" · ");
+  const sub = [me ? "você" : "", c.summon ? "invocado" : "", isThreat(c) ? (c.kind || "Monstro") : "", isThreat(c) && narrator && !c.revealed ? "🙈 oculto" : "", no ? "🚫 alvo do último ataque" : ""].filter(Boolean).join(" · ");
   const avatar = c.isMonster ? esc(c.ico || "👹") : esc(String(c.fullName || "?").trim().charAt(0).toUpperCase());
-  return `<label class="pz-pick ${isThreat(c) ? "threat" : ""} ${dead ? "dead" : ""}">
-    <input type="checkbox" data-pick="${name}" value="${esc(c.id)}" data-label="${esc(c.fullName)}" ${me && preSelf ? "checked" : ""} ${dead ? "disabled" : ""}>
+  return `<label class="pz-pick ${isThreat(c) ? "threat" : ""} ${dead ? "dead" : ""} ${no ? "barred" : ""}">
+    <input type="checkbox" data-pick="${name}" value="${esc(c.id)}" data-label="${esc(c.fullName)}" ${me && preSelf ? "checked" : ""} ${dead || no ? "disabled" : ""}>
     <span class="tp-avatar" aria-hidden="true">${avatar}</span>
     <span class="tp-main"><b>${esc(c.fullName)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<span class="tp-bar ${pct > 66 ? "" : pct > 33 ? "mid" : "low"}"><i style="width:${pct}%"></i></span></span>
     <span class="tp-hp">${hpText}</span>
@@ -22,7 +22,7 @@ function card(c, { name, meId, preSelf, narrator, uid }){
   </label>`;
 }
 
-export function targetPickerHtml({ name, label, max, list, meId, preSelf = false, narrator = false, uid = null, threatsFirst = false }){
+export function targetPickerHtml({ name, label, max, list, meId, preSelf = false, narrator = false, uid = null, threatsFirst = false, barred = null }){
   // você e os caídos vão para o fim de cada aba
   const rank = (c) => (((c.damage || 0) >= maxDamageOf(c)) ? 2 : (c.id === meId && !preSelf ? 1 : 0));
   const sorted = [...list].sort((a, b) => rank(a) - rank(b));
@@ -32,7 +32,7 @@ export function targetPickerHtml({ name, label, max, list, meId, preSelf = false
   ].filter((g) => g.items.length);
   if (!threatsFirst) groups.reverse();
   const tabs = groups.length > 1 ? `<div class="tp-tabs">${groups.map((g, i) => `<button type="button" class="tp-tab ${g.key} ${i ? "" : "on"}" data-tp-tab="${g.key}" aria-pressed="${!i}">${g.title} <span>${g.items.length}</span><em data-tp-count hidden></em></button>`).join("")}</div>` : "";
-  const panes = groups.map((g, i) => `<div class="tp-pane" data-tp-pane="${g.key}" ${i ? "hidden" : ""}>${g.items.map((c) => card(c, { name, meId, preSelf, narrator, uid })).join("")}</div>`).join("");
+  const panes = groups.map((g, i) => `<div class="tp-pane" data-tp-pane="${g.key}" ${i ? "hidden" : ""}>${g.items.map((c) => card(c, { name, meId, preSelf, narrator, uid, barred })).join("")}</div>`).join("");
   return `<div class="pz-picker">
     <span class="modal-label">${label} <small data-tp-total>(0/${max})</small></span>
     ${tabs}
@@ -52,9 +52,10 @@ export function wireTargetPickers(root){
       boxes.forEach((b) => {
         const card = b.closest(".pz-pick");
         // com limite 1, clicar em outro troca a escolha em vez de travar
-        b.disabled = card.classList.contains("dead") || (max > 1 && !b.checked && chosen.length >= max);
+        const off = card.classList.contains("dead") || card.classList.contains("barred");
+        b.disabled = off || (max > 1 && !b.checked && chosen.length >= max);
         card.classList.toggle("on", b.checked);
-        card.classList.toggle("full", b.disabled && !card.classList.contains("dead"));
+        card.classList.toggle("full", b.disabled && !off);
       });
       const total = picker.querySelector("[data-tp-total]");
       if (total) total.textContent = `(${chosen.length}/${max})`;
