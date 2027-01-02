@@ -139,7 +139,7 @@ const WHEN = {
 export function huntRulesHtml(){
   const top = Math.max(...Object.values(REASONS).map((r) => r.w));
   const rows = Object.entries(REASONS).map(([k, r]) => `<li><span class="mr-ico" aria-hidden="true">${r.ico}</span><span class="mr-text"><b>${r.l}</b><small>${WHEN[k]}</small></span><strong>+${r.w}</strong><span class="mt-thread" aria-hidden="true"><i style="width:${Math.round((r.w / top) * 100)}%"></i></span></li>`).join("");
-  const ex = [["Ana", "filha de Zeus e ilesa", "10 + 15 + 8 = 33", 52], ["Bruno", "o mais rico, já ferido", "10 + 10 = 20", 32], ["Caio", "ferido, sem bônus", "10", 16]]
+  const ex = [["Emily", "filha de Zeus e ilesa", "10 + 15 + 8 = 33", 52], ["Ethan", "o mais rico, já ferido", "10 + 10 = 20", 32], ["Mason", "ferido, sem bônus", "10", 16]]
     .map(([n, w, c, pct]) => `<li><span class="mr-text"><b>${n}</b><small>${w}: ${c}</small></span><strong>${pct}%</strong><span class="mt-thread" aria-hidden="true"><i style="width:${pct}%"></i></span></li>`).join("");
   return `<div class="mt-how">
     <p class="mr-lead">Toda ficha de pé entra no sorteio com <b>${BASE} pontos</b>. Cada motivo abaixo soma mais, e os bônus acumulam.</p>
